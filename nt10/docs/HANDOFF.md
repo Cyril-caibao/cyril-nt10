@@ -1,5 +1,7 @@
 # NT10 自研内核项目 — 并行交接文档（2026-12-30）
 
+> **2027-01-01 第十八轮（当前最新）**：并入 ReactOS 风格 RTL 扩展（路径/名称/PE RVA/handle table/FLS/memory stream/condvar，约 70 余导出）、Rtl timer queue、Win32k GDI 核心（REGION/DIB/DC）、NTH1 注册表 hive 镜像；导出 3,305，QEMU M1 `failures=0`、`NT10_SELFTEST_PASS`，Python exit 0、sqlmap 输出 `1.10.12.501#dev`；Edge 仍停在 `msedge_elf.dll+0x290b34` 无截图，Nmap 仍 `UNSUPPORTED_MACHINE`。详见 `docs/HANDOFF_20270101_ROUND18.md` 与 `docs/REACTOS_SELECTIVE_PORT.md` §11。
+>
 > **2027-01-01 合并轮（最新）**：已合并 `origin/nt10-exc-seh-port`（ReactOS I/O 管理器/RAMFS、运行时 DLL/扩展加载桥、sqlmap/Edge/Nmap 测试脚本）到 `cyril-nt10`，合并后 M1 `failures=0`、Python `stdlib-ok ... 55`/exit 0、sqlmap `1.10.12.501#dev`/exit 0 均实测通过；Edge 仍未启动（探针停在 `msedge_elf.dll+0x290b34` ImmediateCrash，无截图）。详见 `docs/HANDOFF_20270101_MERGED.md`。
 
 > 项目根目录：`/home/user/Doubao/chats/38462684163848450/nt10`

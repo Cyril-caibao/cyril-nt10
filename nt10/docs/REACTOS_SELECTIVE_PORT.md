@@ -230,3 +230,22 @@ QEMU 自测 / 回归证据：
   - 支持创建 WindowStation、Desktop、顶层/子窗口（style、class、title、rect）、父窗口关系、改标题、查询、按桌面枚举、销毁。
   - 自测：创建 `WinSta0` / `Default` / `Chrome_WidgetWin_1` + `Chrome_RenderWidgetHostHWND` 子窗并通过全部校验。
   - 边界：不是 Win32k 完整实装；无 GDI 对象/DC/表面、无 USER 输入/消息队列、无 explorer、无 NtUser/NtGdi syscall 暴露。
+
+
+## 11. 第十八轮（2027-01-01，当前最新）：RTL 扩展、Timer Queue、GDI 核心、Hive 镜像
+
+本轮继续在自研 NT10 PE10 内核上并入 ReactOS 可独立验证的领先实现，不替换内核：
+
+- **RTL 扩展**（`src/reactos_rtl_extra.c` + `reactos_rtl_extra_selftest.c`）：按 ReactOS `sdk/lib/rtl/{path,name,unicode,image,random,memstream,handle,fls}.c` 适配移植约 70 余个导出：
+  - DOS/NT 路径转换与判断（`RtlDetermineDosPathNameType_U`、`RtlIsDosDeviceName_U`、`RtlGet/SetCurrentDirectory_U`、`RtlGetFullPathName_U(Ex)`、`RtlDosPathNameToNtPathName_U(_WithStatus)`、相对路径版本等）；
+  - Unicode/通配（`RtlFindCharInUnicodeString`、`RtlDoesNameContainWildCards`、`RtlIsNameInExpression` 等）；
+  - `RtlUniform`、指针编解码、LastError/LastNtStatus、`RtlIsTextUnicode`、`RtlDoesFileExists_U`；
+  - PE RVA 辅助（`RtlImageRvaToSection`、`RtlImageRvaToVa`、`RtlAddressInSectionTable`；`RtlComputeImportTableHash` 为占位）；
+  - handle table、FLS（128 槽全局单线程）、memory stream（COM IStream 风格，Read/Seek/Stat 实装，Write/Commit/Clone 等返回 `E_NOTIMPL`）、condition variable（单核协作语义）。
+- **RTL Timer Queue**（`src/reactos_timerqueue.c`）：`RtlCreateTimerQueue`、`RtlCreateTimer`、`RtlUpdateTimer`、`RtlDeleteTimer`、`RtlDeleteTimerQueue(Ex)`，复用现有 Ke KTIMER/KDPC 时间轮，支持 one-shot/periodic/update/delete。
+- **Win32k GDI 核心**（`src/win32k_gdi.c`）：在 `win32k_core.c` 对象表旁增加 REGION（64 rect，OR/AND/XOR/DIFF/COPY/offset/point/box/equal）、DIB（16/24/32bpp，set/get pixel、fill、BitBlt）、DC（select bitmap、fill、BitBlt）对象层。
+- **注册表 Hive 持久化**（`src/reactos_hive.c`）：`nt10_reg_hive_save/load` 以紧凑 NTH1 镜像保存/恢复完整键值树（含子键、16 字节头、magic `NTH1`、损坏头拒绝）；不是 Windows regf 二进制格式。
+- **构建/自测**：`env/build_nt10.sh` 编入上述 5 个新对象，`reactos_port_selftest.c` 调用 4 个新自测。
+- **验证**：导出 **3,305**（+106 相对 3,189/较 3,226 基线 +79；以 `analysis/pe10_compare.json` 为准 3,305）、33 节、65 重定位块/10,210 项、异常函数 1,407、GFIDS 3,893；QEMU M1 `kernel selftest failures=0`、`NT10_SELFTEST_PASS`，新增四项 PASS，原有全部 reactos-port PASS；原版 Python `stdlib-ok ... 55`/exit 0；sqlmap `1.10.12.501#dev`/exit 0。
+- **边界（未实装）**：完整 Windows regf/CMLIB 兼容、USER/消息循环/explorer/显示驱动/字体文本、用户态 gdi32、WoW64/i386 执行、MSI/COM/SCM/WMI、AFD/Winsock/TLS、virtio-net、FAT/VFAT 磁盘驱动。Edge 仍未启动（探针仍停在 `msedge_elf.dll+0x290b34` 用户态异常），Nmap PE32 仍 `UNSUPPORTED_MACHINE`，无界面截图。
+- 最终产物：`dist/nt10krnl.exe` 1,077,904 B SHA-256 `a07dc4daa9327f73b817f004d39d7bf8142c00602fec23fbf7988ab83cce34ec`。
