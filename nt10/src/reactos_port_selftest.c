@@ -885,6 +885,10 @@ extern int reactos_ppb_selftest(void);
 extern int reactos_lwip_selftest(void);
 extern int reactos_rtl_extra_selftest(void);
 extern int win32k_gdi_selftest(void);
+extern int win32k_user_selftest(void);
+extern int win32k_gdi_draw_selftest(void);
+extern int nt10_agent_selftest_kernel(void);
+extern int nt10_agent_selftest_desktop(void);
 extern int reactos_timerqueue_selftest(void);
 extern int reactos_hive_selftest(void);
 extern int win32k_core_selftest(void);
@@ -924,6 +928,8 @@ int reactos_port_selftest(void)
     fail += reactos_rtl_extra_selftest();
     fail += win32k_core_selftest();
     fail += win32k_gdi_selftest();
+    fail += win32k_user_selftest();
+    fail += win32k_gdi_draw_selftest();
     fail += reactos_timerqueue_selftest();
     fail += reactos_hive_selftest();
     fail += reactos_lznt1_selftest();
@@ -939,5 +945,7 @@ int reactos_port_selftest(void)
         extern int nt10_io_selftest(void);
         fail += nt10_io_selftest();
     }
+    fail += nt10_agent_selftest_kernel();
+    fail += nt10_agent_selftest_desktop();
     return fail;
 }

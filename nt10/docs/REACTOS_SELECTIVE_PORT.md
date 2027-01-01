@@ -306,3 +306,21 @@ QEMU 自测 / 回归证据：
 - 最终产物：`dist/nt10krnl.exe` 1,104,016 B SHA-256 `c296674940c207a7e159b44228c6eb61aa776dc933bffac97a22ebe178f8f17a`。
 - 边界：仍未实装 Win32k USER/消息循环/explorer/显示驱动、字体文本、用户态 gdi32、WoW64/i386、MSI/COM/SCM/WMI、AFD/Winsock/TLS、virtio-net、FAT/VFAT 磁盘驱动；未能提供 Edge 界面截图。
 
+
+
+## 15. 第二十二轮（2027-01-01，当前最新）：Win32k USER 消息核心、GDI 绘制原语、并行 Agent 钩子
+
+本轮继续在自研 NT10 PE10 内核上补充桌面内核基础，并为后续两个并行 Agent 建立互斥工作钩子：
+
+- **Win32k USER 消息/类/定时器核心**（`src/win32k_user.c`，语义参考 ReactOS `win32ss/user/ntuser/{message.c,queue.c,class.c,timer.c}`）：
+  - 窗口类注册表 + WndProc 派发；`w32k_def_window_proc` 支持 `WM_SETTEXT`/`WM_GETTEXT`/`WM_GETTEXTLENGTH`/`WM_ERASEBKGND`；
+  - 128 项全局消息队列：`PostMessage`/`PeekMessage`/`GetMessage`/`DispatchMessage`/`SendMessage`/`PostQuitMessage` + HWND/消息区间过滤；
+  - 32 个窗口定时器：`SetTimer`/`KillTimer`/`pump_timers` 到期投递 `WM_TIMER`；
+  - 自测：类注册、创建/文本消息、Peek/Get/Dispatch、跨窗口过滤、同步 SendMessage、定时器周期/修改/销毁、WM_QUIT 全部 PASS。
+- **GDI 几何绘制原语**（`src/win32k_gdi_draw.c`，语义参考 ReactOS `win32ss/gdi/ntgdi/{line.c,region.c}`、`win32ss/gdi/eng/{engline.c,engpaint.c}`）：
+  - Bresenham 直线、矩形框/填充、整数平方根扫描线填充椭圆、4x 判别式中点椭圆轮廓、偶奇规则多边形扫描填充（像素中心采样/精确有理交点排序）、折线、单像素写读；
+  - 自测：全部几何图元像素断言 PASS（修正初版中点椭圆区域 2 判别式与多边形取整问题）。
+- **并行 Agent 钩子**：`agent_sources_kernel.txt` / `agent_sources_desktop.txt` + `agent_selftest_kernel.c` / `agent_selftest_desktop.c`，由 `build_nt10.sh`/`reactos_port_selftest.c` 自动接入，两个 Agent 不改共享文件即可编译并注册自测；文件所有权见 `docs/AGENT_OWNERSHIP.md`。
+- **验证**：导出 3,332（无新导出）、33 节、66 重定位块/10,230 项、GFIDS 3,973；QEMU M1 `kernel selftest failures=0`、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`；Python `stdlib-ok ... 55`/exit 0；sqlmap `1.10.12.501#dev`/exit 0；Edge 仍 `msedge_elf.dll+0x290b34` vector=13、无截图；Nmap 仍 `UNSUPPORTED_MACHINE`。
+- 最终产物：`dist/nt10krnl.exe` 1,116,816 B SHA-256 `2073cdec43f39982291175a8e01dceaf53d64d5da14460d8e0dd22a6f2808816`。
+- 边界：消息队列仅内核全局队列，无每线程输入队列/键鼠驱动/explorer/显示驱动/合成；用户态 user32/gdi32/win32u 与 NtUser/NtGdi syscall 桥未实装；字体文本未实现；WoW64/i386、MSI/COM/SCM/WMI、AFD/Winsock/TLS、virtio-net、完整 CMLIB/regf、FAT/VFAT 仍缺；无 Edge 界面截图。

@@ -1,0 +1,2 @@
+# Agent-KernelNetFS owned kernel sources (one basename under nt10/src per line, no .c).
+# Example: reactos_afd
