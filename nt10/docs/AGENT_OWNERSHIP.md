@@ -3,7 +3,7 @@
 两个交接 Agent 必须只写自己名下的文件，避免同文件/同文档冲突。共享框架文件为**只读**；需要扩展构建/自测时只改各自的列表和钩子文件。
 
 ## 只读共享文件（两个 Agent 都不得修改）
-- `nt10/src/nt10.h`、`nt10/src/compat_abi.h`、`nt10/src/nt10krnl.c`
+- `nt10/src/nt10.h`、`nt10/src/compat_abi.h`、`nt10/src/nt10krnl.c`、`nt10/src/ps.c`、`nt10/src/sched.c`、`nt10/src/mm.c`
 - `nt10/src/reactos_port_selftest.c`（已包含两个 Agent 自测钩子）
 - `nt10/env/build_nt10.sh`（自动读取两个 Agent 源文件清单）
 - `nt10/env/run_qemu_m1.sh`、`nt10/env/run_qemu_python.sh`
@@ -19,6 +19,7 @@
 - 网络：`nt10/src/reactos_lwip.c`、`nt10/src/lwip/**`、`nt10/env/run_qemu_sqlmap.sh`、`nt10/env/run_qemu_nmap.sh`
 - I/O 与文件系统：`nt10/src/reactos_iomgr.c`、`nt10/src/reactos_io_file.c`、`nt10/src/reactos_ramfs.c`、`nt10/src/reactos_io_selftest.c`
 - 注册表核心：`nt10/src/reactos_registry.c`、`nt10/src/reactos_hive.c`
+- PE/WoW64 所需内核核心（只归本 Agent）：`nt10/src/pe.c`、`nt10/src/syscall.c`、`nt10/src/ntapi.c`（WoW64 32 位 PE 加载/系统调用翻译可在此扩展；Desktop Agent 的 `win32k_syscall.c` 需要入口时由本 Agent 或主 Agent 合并单行钩子）
 - RTL 移植辅助（如网络/文件系统需要）：`nt10/src/reactos_error.c`、`nt10/src/reactos_network.c`、`nt10/src/reactos_strsafe.c`、`nt10/src/reactos_res.c`、`nt10/src/reactos_rangelist.c`、`nt10/src/reactos_largeint.c`、`nt10/src/reactos_lznt1.c`
 - 兼容载荷打包/桩 DLL：`nt10/env/build_stub_dlls.py`、`nt10/env/make_compat_pak.py`、`nt10/env/make_rootfs_pak.py`
 
