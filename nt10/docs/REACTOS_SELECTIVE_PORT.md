@@ -249,3 +249,23 @@ QEMU 自测 / 回归证据：
 - **验证**：导出 **3,305**（+106 相对 3,189/较 3,226 基线 +79；以 `analysis/pe10_compare.json` 为准 3,305）、33 节、65 重定位块/10,210 项、异常函数 1,407、GFIDS 3,893；QEMU M1 `kernel selftest failures=0`、`NT10_SELFTEST_PASS`，新增四项 PASS，原有全部 reactos-port PASS；原版 Python `stdlib-ok ... 55`/exit 0；sqlmap `1.10.12.501#dev`/exit 0。
 - **边界（未实装）**：完整 Windows regf/CMLIB 兼容、USER/消息循环/explorer/显示驱动/字体文本、用户态 gdi32、WoW64/i386 执行、MSI/COM/SCM/WMI、AFD/Winsock/TLS、virtio-net、FAT/VFAT 磁盘驱动。Edge 仍未启动（探针仍停在 `msedge_elf.dll+0x290b34` 用户态异常），Nmap PE32 仍 `UNSUPPORTED_MACHINE`，无界面截图。
 - 最终产物：`dist/nt10krnl.exe` 1,077,904 B SHA-256 `a07dc4daa9327f73b817f004d39d7bf8142c00602fec23fbf7988ab83cce34ec`。
+
+
+## 12. 第十九轮（2027-01-01，当前最新）：LZNT1、真实工作队列、阻塞式 KEVENT 等待
+
+本轮继续在自研 NT10 PE10 内核上并入/落地 ReactOS 内核与 RTL 能力：
+
+- **LZNT1 压缩/解压**（`src/reactos_lznt1.c`，来源 ReactOS `sdk/lib/rtl/compress.c`，GPL-2.0）：
+  - 完整移植 `lznt1_decompress_chunk`、`lznt1_decompress`、`RtlpCompressBufferLZNT1`、`RtlpWorkSpaceSizeLZNT1`；实现 `RtlCompressBuffer`、`RtlDecompressBuffer`、`RtlDecompressBufferEx/Ex2`、`RtlDecompressFragment/Ex`、`RtlGetCompressionWorkSpaceSize`，移除 `compat_more_rtl2.c` 中旧的“原样复制”占位。
+  - 压缩端按 ReactOS 上游实现输出合法未压缩 LZNT1 块（头 `0x3000|(len-1)`），解压端支持真实压缩后向引用；`RtlCompressChunks/DecompressChunks/DescribeChunk/ReserveChunk` 与 ReactOS 一样保持 `STATUS_NOT_IMPLEMENTED`。
+  - 自测：5000 B 压缩/解压往返、分片偏移 123 B、workspace 0x8010/0x1000、非法格式与目标缓冲区过小均 PASS。
+- **真实异步工作队列**（`src/reactos_workqueue.c`，语义参考 ReactOS `ntoskrnl/ex/work.c`、`iomgr/iowork.c`）：
+  - 用 NT10 真实内核线程为 Delayed/Critical/HyperCritical 三个队列各启动一个 worker（优先级 4/6/8，低于主线程 16；空队列按 tick 睡眠，避免自旋饿死主线程）。
+  - `compat_more_sys.c` 的 `ExQueueWorkItem`/`ExTryQueueWorkItem` 与 `compat_io.c` 的 `IoQueueWorkItem/Ex/ToNode` 不再同步直调，改为投递节点由 worker 异步执行；自测验证 Ex/Io 回调均在独立 worker 线程执行且参数正确。
+- **阻塞式 dispatcher 等待**（`src/sched.c` + `src/compat_ke.c` + `src/reactos_wait_selftest.c`）：
+  - 调度器新增 `THREAD_WAITING` 等待状态、`wait_obj/wait_deadline/wait_result`，`sched_block_current_locked` 真正切换线程，`sched_wake_waiters_locked` 唤醒等待者；PIT tick 检查相对超时。
+  - `KEVENT` 区分 NotificationEvent（唤醒全部、保持 signal）与 SynchronizationEvent（唤醒一个、等待成功后自动复位）；`KeWaitForSingleObject` 支持相对超时（100ns 转 PIT tick）、零超时轮询、已置位立即返回；`KeSetEvent/Reset/Clear/Pulse`、`KeReleaseMutex/Mutant/Semaphore` 接入等待唤醒。
+  - 自测：后台线程延时置位通知事件、同步事件自动复位、零超时、相对超时、已置位等待、`KeWaitForMultipleObjects` 返回索引全部 PASS。
+- **验证**：导出 **3,305**、33 节、65 重定位块/10,210 项、异常函数 1,417、GFIDS 3,908；QEMU M1 `kernel selftest failures=0`、`NT10_SELFTEST_PASS`；原版 Python `stdlib-ok ... 55`/exit 0；sqlmap `1.10.12.501#dev`/exit 0；Edge 探针仍 `msedge_elf.dll+0x290b34` 用户态异常（无截图）；Nmap 仍 `UNSUPPORTED_MACHINE`。
+- 最终产物：`dist/nt10krnl.exe` 1,083,536 B SHA-256 `d80f52a3108b7ae9c23ced116eb41a26426aae22510e6f815784ddf1bef03fb2`。
+- 边界：仍未实装 Win32k USER/消息循环/explorer/显示驱动、字体文本、用户态 gdi32、WoW64/i386、MSI/COM/SCM/WMI、AFD/Winsock/TLS、virtio-net、FAT/VFAT 磁盘驱动；未能提供 Edge 界面截图。

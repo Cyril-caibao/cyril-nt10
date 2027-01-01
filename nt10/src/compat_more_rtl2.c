@@ -236,28 +236,7 @@ EXPORT u32 RtlAddAuditAccessObjectAce(ACL *acl, u32 rev, u32 flags, u32 mask, GU
 EXPORT u32 RtlAddProcessTrustLabelAce(ACL *acl, u32 rev, u32 flags, u32 mask, SID *sid)
 { return RtlAddAccessAllowedAceEx(acl, rev, flags, mask, sid); }
 
-/* ---------- compression (real stored-block flate-like minimal: raw copy with workspace accounting) ---------- */
-EXPORT u32 RtlGetCompressionWorkSpaceSize(u16 fmt, u32 *ws, u32 *frag)
-{ (void)fmt; if (ws) *ws = 0x10000; if (frag) *frag = 0x10000; return 0; }
-EXPORT u32 RtlCompressBuffer(u16 fmt, u8 *src, u32 slen, u8 *dst, u32 dlen, u32 chunk, u32 *out, void *ws)
-{ u32 n = slen < dlen ? slen : dlen; (void)fmt; (void)chunk; (void)ws; if (chunk) n = n / chunk * chunk; if (!dst || dlen < n) return STATUS_BUFFER_TOO_SMALL; memcpy(dst, src, n); if (out) *out = n; return 0; }
-EXPORT u32 RtlCompressChunks(u8 *src, u32 slen, u8 *dst, u32 dlen, void *ws, u32 a, u32 *out)
-{ (void)ws; (void)a; return RtlCompressBuffer(0, src, slen, dst, dlen, 0, out, 0); }
-EXPORT u32 RtlDecompressBuffer(u16 fmt, u8 *dst, u32 dlen, u8 *src, u32 slen, u32 *out)
-{ u32 n = slen < dlen ? slen : dlen; (void)fmt; if (!dst || dlen < n) return STATUS_BUFFER_TOO_SMALL; memcpy(dst, src, n); if (out) *out = n; return 0; }
-EXPORT u32 RtlDecompressBufferEx(u16 fmt, u8 *dst, u32 dlen, u8 *src, u32 slen, u32 *out, void *ws)
-{ (void)ws; return RtlDecompressBuffer(fmt, dst, dlen, src, slen, out); }
-EXPORT u32 RtlDecompressBufferEx2(u16 fmt, u8 *dst, u32 dlen, u8 *src, u32 slen, u32 a, u32 b, u32 *out, void *ws)
-{ (void)a; (void)b; (void)ws; return RtlDecompressBuffer(fmt, dst, dlen, src, slen, out); }
-EXPORT u32 RtlDecompressChunks(u8 *dst, u32 dlen, u8 *src, u32 slen, void *ws, u64 a, u64 b)
-{ (void)ws; (void)a; (void)b; u32 out = 0; return RtlDecompressBuffer(0, dst, dlen, src, slen, &out); }
-EXPORT u32 RtlDecompressFragment(u16 fmt, u8 *dst, u32 dlen, u32 off, u8 *src, u32 slen, u32 *out, void *ws)
-{ (void)fmt; (void)off; (void)ws; return RtlDecompressBuffer(0, dst, dlen, src, slen, out); }
-EXPORT u32 RtlDecompressFragmentEx(u16 fmt, u8 *dst, u32 dlen, u32 off, u8 *src, u32 slen, u32 *out, u32 a, void *ws)
-{ (void)a; return RtlDecompressFragment(fmt, dst, dlen, off, src, slen, out, ws); }
-EXPORT u32 RtlDescribeChunk(u16 fmt, u8 **src, u32 *slen, u8 **dst, u32 *dlen)
-{ (void)fmt; if (!src || !slen || !dst || !dlen) return STATUS_INVALID_PARAMETER; *dst = *src; *dlen = *slen; return 0; }
-EXPORT u32 RtlReserveChunk(u16 fmt, u8 **src, u32 *slen, u8 **dst, u32 *dlen) { return RtlDescribeChunk(fmt, src, slen, dst, dlen); }
+/* ---------- compression: implemented in reactos_lznt1.c (ReactOS port) ---------- */
 
 /* ---------- code page / locale / misc string ---------- */
 EXPORT void RtlInitCodePageTable(void *info, void *tbl) { (void)tbl; if (info) memset(info, 0, 64); }

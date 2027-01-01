@@ -888,6 +888,9 @@ extern int win32k_gdi_selftest(void);
 extern int reactos_timerqueue_selftest(void);
 extern int reactos_hive_selftest(void);
 extern int win32k_core_selftest(void);
+extern int reactos_lznt1_selftest(void);
+extern int reactos_workqueue_selftest(void);
+extern int reactos_wait_selftest(void);
 
 int reactos_port_selftest(void)
 {
@@ -917,6 +920,9 @@ int reactos_port_selftest(void)
     fail += win32k_gdi_selftest();
     fail += reactos_timerqueue_selftest();
     fail += reactos_hive_selftest();
+    fail += reactos_lznt1_selftest();
+    fail += reactos_workqueue_selftest();
+    fail += reactos_wait_selftest();
     {
         extern int nt10_io_selftest(void);
         fail += nt10_io_selftest();

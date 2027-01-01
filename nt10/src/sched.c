@@ -30,6 +30,7 @@
 #define THREAD_BLOCKED 3
 #define THREAD_ZOMBIE  4
 #define THREAD_SLEEPING 5
+#define THREAD_WAITING  6
 
 typedef struct nt10_thread {
     u64 rsp;          /* saved kernel stack pointer at arch_switch_context */
@@ -45,6 +46,10 @@ typedef struct nt10_thread {
     u32 ticks_left;
     u32 is_idle;
     u64 wake_tick;
+    void *wait_obj;
+    u64 wait_deadline;
+    u32 wait_result;
+    u32 wait_pad;
     u64 ready_seq;    /* FIFO ordering within a priority */
     struct nt10_thread *joiner;
     char name[16];
@@ -304,11 +309,20 @@ static void wake_sleepers_locked(u64 now) {
     int i;
     for (i = 0; i < NT10_MAX_THREADS; i++) {
         nt10_thread_t *t = &g_threads[i];
-        if (t->state != THREAD_SLEEPING) continue;
-        if ((i64)(now - t->wake_tick) >= 0) {
-            t->wake_tick = 0;
-            t->state = THREAD_READY;
-            t->ready_seq = ++g_ready_seq;
+        if (t->state == THREAD_SLEEPING) {
+            if ((i64)(now - t->wake_tick) >= 0) {
+                t->wake_tick = 0;
+                t->state = THREAD_READY;
+                t->ready_seq = ++g_ready_seq;
+            }
+        } else if (t->state == THREAD_WAITING) {
+            if (t->wait_deadline && (i64)(now - t->wait_deadline) >= 0) {
+                t->wait_deadline = 0;
+                t->wait_obj = 0;
+                t->wait_result = 0; /* timeout */
+                t->state = THREAD_READY;
+                t->ready_seq = ++g_ready_seq;
+            }
         }
     }
 }
@@ -326,6 +340,36 @@ void thread_sleep(u64 ticks) {
     cur->state = THREAD_SLEEPING;
     sched_schedule_locked();
     irq_restore(flags);
+}
+
+/* Dispatcher wait/wake support (ReactOS KEVENT/KSEMAPHORE style blocking).
+ * Caller holds interrupts disabled; sched_block_current_locked switches away
+ * until signaled or timed out (timeout_ticks == 0 means infinite). */
+void sched_wake_waiters_locked(void *obj, int wake_all)
+{
+    int i;
+    for (i = 0; i < NT10_MAX_THREADS; i++) {
+        nt10_thread_t *t = &g_threads[i];
+        if (t->state != THREAD_WAITING || t->wait_obj != obj) continue;
+        t->wait_obj = 0;
+        t->wait_deadline = 0;
+        t->wait_result = 1; /* signaled */
+        t->state = THREAD_READY;
+        t->ready_seq = ++g_ready_seq;
+        if (!wake_all) break;
+    }
+}
+
+int sched_block_current_locked(void *obj, u64 timeout_ticks)
+{
+    nt10_thread_t *cur = g_current;
+    if (!cur || cur->is_idle) return 1;
+    cur->wait_obj = obj;
+    cur->wait_result = 0;
+    cur->wait_deadline = timeout_ticks ? (g_ticks + timeout_ticks) : 0;
+    cur->state = THREAD_WAITING;
+    sched_schedule_locked();
+    return (int)cur->wait_result;
 }
 
 /* Called from isr_dispatch() for PIT IRQ0 with interrupts disabled. */

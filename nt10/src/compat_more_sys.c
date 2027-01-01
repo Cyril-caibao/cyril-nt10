@@ -82,9 +82,24 @@ EXPORT void ExNotifyCallback(void *cb, void *a1, void *a2)
 { u32 i; (void)a1; (void)a2; for (i = 0; i < 8; i++) if (!g_ex_callback[i]) { g_ex_callback[i] = (u64)cb; break; } }
 EXPORT u32 ExRegisterExtension(void **ext, u32 a, u32 b) { (void)ext; (void)a; (void)b; return STATUS_NOT_SUPPORTED; }
 EXPORT void ExUnregisterExtension(void *ext) { (void)ext; }
+typedef struct nt10_ex_work_item {
+    void *flink;
+    void *blink;
+    void (*routine)(void *);
+    void *parameter;
+} nt10_ex_work_item;
+extern int nt10_workqueue_queue_ex(void *routine, void *parameter, u32 queue);
 EXPORT void ExQueueWorkItem(void *wi, u32 queue)
-{ void (**p)(void *) = (void (**)(void *))wi; (void)queue; if (p && *p) (*p)(wi); }
-EXPORT u8 ExTryQueueWorkItem(void *wi, u32 queue) { ExQueueWorkItem(wi, queue); return 1; }
+{
+    nt10_ex_work_item *it = (nt10_ex_work_item *)wi;
+    if (it && it->routine) nt10_workqueue_queue_ex((void *)it->routine, it->parameter, queue);
+}
+EXPORT u8 ExTryQueueWorkItem(void *wi, u32 queue)
+{
+    nt10_ex_work_item *it = (nt10_ex_work_item *)wi;
+    if (!it || !it->routine) return 0;
+    return (u8)nt10_workqueue_queue_ex((void *)it->routine, it->parameter, queue);
+}
 EXPORT u32 ExEnumHandleTable(void *table, void *cb, void *ctx, void **h) { (void)table; (void)cb; (void)ctx; if (h) *h = 0; return 0; }
 EXPORT u32 ExFetchLicenseData(void *buf, u32 *len) { (void)buf; if (len) *len = 0; return STATUS_NOT_SUPPORTED; }
 EXPORT u32 ExUpdateLicenseData(void *buf, u32 len) { (void)buf; (void)len; return STATUS_NOT_SUPPORTED; }

@@ -153,34 +153,54 @@ EXPORT u8 KeTryToAcquireQueuedSpinLock(u32 *lock)
 
 /* ---------------- dispatcher objects ---------------- */
 typedef struct { u32 type; u32 signal; u32 size; u32 pad; } ke_event_t;
+#define NT10_EVENT_MARKER 0x45564E54u /* 'EVNT' in the normally-unused pad word */
 EXPORT void KeInitializeEvent(ke_event_t *e, u32 type, u8 state)
 {
     if (!e) return;
-    e->type = type; e->signal = state ? 1 : 0; e->size = 0; e->pad = 0;
+    e->type = type; e->signal = state ? 1 : 0; e->size = 0; e->pad = NT10_EVENT_MARKER;
 }
 EXPORT u32 KeReadStateEvent(ke_event_t *e) { return e ? e->signal : 0; }
 EXPORT u32 KeSetEvent(ke_event_t *e, u32 increment, u8 wait)
 {
     u32 old;
+    u64 flags;
     (void)increment; (void)wait;
     if (!e) return 0;
+    flags = ke_irq_save();
     old = e->signal; e->signal = 1;
+    /* NotificationEvent (0) wakes all; SynchronizationEvent (1) wakes one. */
+    sched_wake_waiters_locked(e, e->type == 0 ? 1 : 0);
+    ke_irq_restore(flags);
     return old;
 }
 EXPORT u32 KeResetEvent(ke_event_t *e)
 {
     u32 old;
+    u64 flags;
     if (!e) return 0;
+    flags = ke_irq_save();
     old = e->signal; e->signal = 0;
+    ke_irq_restore(flags);
     return old;
 }
-EXPORT void KeClearEvent(ke_event_t *e) { if (e) e->signal = 0; }
+EXPORT void KeClearEvent(ke_event_t *e)
+{
+    u64 flags;
+    if (!e) return;
+    flags = ke_irq_save(); e->signal = 0; ke_irq_restore(flags);
+}
 EXPORT u32 KePulseEvent(ke_event_t *e, u32 increment, u8 wait)
 {
     u32 old;
+    u64 flags;
     (void)increment; (void)wait;
     if (!e) return 0;
-    old = e->signal; e->signal = 1; e->signal = 0;
+    flags = ke_irq_save();
+    old = e->signal;
+    e->signal = 1;
+    sched_wake_waiters_locked(e, e->type == 0 ? 1 : 0);
+    e->signal = 0;
+    ke_irq_restore(flags);
     return old;
 }
 EXPORT void KeInitializeMutex(u64 *m, u32 level)
@@ -189,8 +209,13 @@ EXPORT void KeInitializeMutex(u64 *m, u32 level)
 }
 EXPORT u32 KeReleaseMutex(u64 *m, u8 wait)
 {
+    u64 flags;
     (void)wait;
-    if (m) *(u32 *)m = 0;
+    if (!m) return 0;
+    flags = ke_irq_save();
+    *(u32 *)m = 0;
+    sched_wake_waiters_locked(m, 1);
+    ke_irq_restore(flags);
     return 0;
 }
 EXPORT u32 KeReadStateMutex(u64 *m) { return m ? *(u32 *)m : 0; }
@@ -200,8 +225,13 @@ EXPORT void KeInitializeMutant(u64 *m, u8 initial_owner)
 }
 EXPORT u32 KeReleaseMutant(u64 *m, u32 increment, u8 abandon, u8 wait)
 {
+    u64 flags;
     (void)increment; (void)abandon; (void)wait;
-    if (m) *(u32 *)m = 0;
+    if (!m) return 0;
+    flags = ke_irq_save();
+    *(u32 *)m = 0;
+    sched_wake_waiters_locked(m, 1);
+    ke_irq_restore(flags);
     return 0;
 }
 EXPORT u32 KeReadStateMutant(u64 *m) { return m ? *(u32 *)m : 0; }
@@ -211,11 +241,15 @@ EXPORT void KeInitializeSemaphore(u64 *s, u32 count, u32 limit)
 }
 EXPORT u32 KeReleaseSemaphore(u64 *s, u32 increment, u32 adjust, u8 wait)
 {
-    u32 old;
+    u32 old, i;
+    u64 flags;
     (void)wait;
     if (!s) return 0;
+    flags = ke_irq_save();
     old = *(u32 *)s;
     if (old + increment + adjust <= *((u32 *)s + 1)) *(u32 *)s = old + increment + adjust;
+    for (i = 0; i < increment + adjust; i++) sched_wake_waiters_locked(s, 0);
+    ke_irq_restore(flags);
     return old;
 }
 EXPORT u32 KeReadStateSemaphore(u64 *s) { return s ? *(u32 *)s : 0; }
@@ -576,22 +610,105 @@ EXPORT u8 KeIsExecutingDpc(void) { return (u8)(g_rx_in_dpc != 0); }
 /* ---------------- waits / delays ---------------- */
 EXPORT u32 KeWaitForSingleObject(void *obj, u32 reason, u8 mode, u8 alertable, u64 *timeout)
 {
+    u64 ticks = 0, deadline = 0;
+    int has_timeout = 0, deadline_set = 0;
     (void)reason; (void)mode; (void)alertable;
-    if (obj && *(u32 *)obj) return 0;
-    if (timeout && *timeout == 0) return 0x102; /* STATUS_TIMEOUT */
-    if (timeout && *timeout < 0) { if (timeout) *timeout = 0; return 0; }
-    thread_sleep(1);
-    return 0;
+    if (!obj) return STATUS_INVALID_PARAMETER;
+
+    if (timeout) {
+        i64 v = *(i64 *)timeout;
+        if (v > 0) {
+            ticks = (u64)((v + 9999LL) / 10000LL); /* relative 100ns -> PIT ticks */
+            if (!ticks) ticks = 1;
+            has_timeout = 1;
+        } else if (v == 0) {
+            /* zero timeout: poll once below */
+        } else {
+            /* absolute timeout is outside NT10's current wall-clock model;
+             * treat as infinite rather than returning a false success */
+            has_timeout = 0;
+        }
+    }
+
+    for (;;) {
+        u64 flags = ke_irq_save();
+        u32 is_event = (*(u32 *)((u8 *)obj + 12) == NT10_EVENT_MARKER);
+        volatile u32 *sig = is_event ? (volatile u32 *)((u8 *)obj + 4) : (volatile u32 *)obj;
+        u32 etype = is_event ? *(u32 *)obj : 0;
+
+        if (*sig) {
+            /* SynchronizationEvent is auto-reset; NotificationEvent stays set. */
+            if (is_event && etype == 1) *sig = 0;
+            ke_irq_restore(flags);
+            return 0; /* STATUS_WAIT_0 */
+        }
+        if (timeout && *(i64 *)timeout == 0) {
+            ke_irq_restore(flags);
+            return 0x102; /* STATUS_TIMEOUT */
+        }
+        if (has_timeout) {
+            u64 now = g_ticks;
+            if (!deadline_set) { deadline = now + ticks; deadline_set = 1; }
+            if ((i64)(now - deadline) >= 0) {
+                ke_irq_restore(flags);
+                if (timeout) *timeout = 0;
+                return 0x102;
+            }
+        }
+        {
+            u64 rem = 0;
+            int got;
+            if (has_timeout) {
+                u64 now = g_ticks;
+                if ((i64)(now - deadline) >= 0) { ke_irq_restore(flags); return 0x102; }
+                rem = deadline - now;
+                if (!rem) rem = 1;
+            }
+            got = sched_block_current_locked(obj, rem);
+            ke_irq_restore(flags);
+            if (got) {
+                /* Consume a SynchronizationEvent atomically on wake. */
+                if (is_event) {
+                    flags = ke_irq_save();
+                    if (*(u32 *)obj == 1) *(u32 *)((u8 *)obj + 4) = 0;
+                    ke_irq_restore(flags);
+                }
+                return 0;
+            }
+            if (has_timeout) {
+                if (timeout) *timeout = 0;
+                return 0x102;
+            }
+        }
+    }
 }
 EXPORT u32 KeWaitForMultipleObjects(u32 count, void **objs, u32 type, u32 reason,
                                     u8 mode, u8 alertable, u64 *timeout, void *wait_block)
 {
-    u32 i;
-    (void)type; (void)reason; (void)mode; (void)alertable; (void)timeout; (void)wait_block;
+    u64 ticks = 0;
+    (void)type; (void)reason; (void)mode; (void)alertable; (void)wait_block;
     if (!objs || count == 0) return STATUS_INVALID_PARAMETER;
-    for (i = 0; i < count; i++) if (objs[i] && *(u32 *)objs[i]) return i;
-    thread_sleep(1);
-    return 0;
+    if (timeout && *(i64 *)timeout > 0) {
+        ticks = (u64)((*(i64 *)timeout + 9999LL) / 10000LL);
+        if (!ticks) ticks = 1;
+    }
+    for (;;) {
+        u32 i;
+        for (i = 0; i < count; i++) {
+            if (!objs[i]) continue;
+            if (*(u32 *)((u8 *)objs[i] + 12) == NT10_EVENT_MARKER) {
+                if (*(u32 *)((u8 *)objs[i] + 4)) {
+                    if (*(u32 *)objs[i] == 1) *(u32 *)((u8 *)objs[i] + 4) = 0;
+                    return i;
+                }
+            } else if (*(u32 *)objs[i]) return i;
+        }
+        if (timeout && *(i64 *)timeout == 0) return 0x102;
+        if (ticks) {
+            if (!--ticks) return 0x102;
+        }
+        thread_sleep(1);
+    }
 }
 EXPORT u32 KeWaitForMutexObject(u64 *m, u32 reason, u8 mode, u8 alertable, u64 *timeout)
 {

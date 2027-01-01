@@ -53,18 +53,20 @@ EXPORT void IoInitializeWorkItem(void *dev, NT10_WORK_ITEM *w)
 }
 EXPORT void IoUninitializeWorkItem(NT10_WORK_ITEM *w) { (void)w; }
 EXPORT u32 IoSizeofWorkItem(void) { return (u32)sizeof(NT10_WORK_ITEM); }
+extern int nt10_workqueue_queue_io(void *routine, void *device, void *context, u32 queue);
 EXPORT void IoQueueWorkItem(NT10_WORK_ITEM *w, u64 routine, u32 queue, void *context)
 {
-    (void)queue;
     if (!w) return;
     w->Routine = (void *)routine;
     w->Context = context;
     w->Queued = 1;
     if (routine) {
-        typedef void (*wq_t)(void *);
-        ((wq_t)routine)(context);
+        /* asynchronous ReactOS iowork semantics: worker invokes
+         * WorkerRoutine(DeviceObject, Context) on its own kernel thread */
+        nt10_workqueue_queue_io((void *)routine, w->DeviceObject, context, queue);
+    } else {
+        w->Queued = 0;
     }
-    w->Queued = 0;
 }
 EXPORT void IoQueueWorkItemEx(NT10_WORK_ITEM *w, u64 routine, u32 queue, void *context)
 {

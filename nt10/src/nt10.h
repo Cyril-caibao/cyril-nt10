@@ -177,6 +177,8 @@ void sched_tick(void);
 void sched_yield(void);
 void thread_exit(u64 exit_code) __attribute__((noreturn));
 void thread_sleep(u64 ticks);
+int sched_block_current_locked(void *obj, u64 timeout_ticks);
+void sched_wake_waiters_locked(void *obj, int wake_all);
 int thread_create(const char *name, u64 (*entry)(void *), void *arg, int priority);
 int thread_join(int tid, u64 *exit_code);
 int sched_current_tid(void);
