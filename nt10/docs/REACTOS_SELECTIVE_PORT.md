@@ -208,3 +208,12 @@ QEMU 自测 / 回归证据：
 - 从 ReactOS `sdk/lib/rtl/wow64.c` 移植 `RtlWow64GetProcessMachines`：NT10 当前没有 i386/WoW64 执行环境，因此当前进程及任意进程句柄统一返回 `IMAGE_FILE_MACHINE_AMD64`(0x8664) / NativeMachine=0x8664。
 - 导出 3,194（较第十四轮 +5）；QEMU M1 20 项 reactos-port PASS、Python 回归 exit 0。
 - 边界：本轮的 WoW64 只是查询 API，**不是** i386 执行支持；进程参数块采用 ReactOS 结构的字段布局（未含 Win10 后续扩展字段），未接入完整用户态进程创建链。
+
+
+## 9. 第十六轮（2027-01-01，当前最新）：lwIP 2.2.0 核心（TCP/IP 栈）
+
+- 来源：ReactOS `drivers/network/tcpip/lwip`（lwIP 2.2.0，BSD-3-Clause），复制到 NT10 `src/lwip/`（`include`、`core`、`core/ipv4`、`netif/ethernet.c`、`port`），共 21 个 C 源文件编入内核。
+- 端口：`src/lwip/port/lwipopts.h` + `src/lwip/port/arch/cc.h` + `src/reactos_lwip.c`；`NO_SYS=1`、`SYS_LIGHTWEIGHT_PROT=0`、无 socket/netconn 层、无 IPv6/DHCP/DNS/IGMP，启用 lwIP 内置 127.0.0.1 loopback netif。
+- 自测：`reactos_lwip_selftest()` 调 `lwip_init()`，在端口 24680 建 raw TCP 监听，`tcp_connect()` 连接 127.0.0.1，客户端写 `hello`、服务端 echo `world`；`netif_poll_all()` + `sys_check_timeouts()` 驱动，QEMU 中 1 次 poll 即完成双向数据，输出 `lwIP 2.2.0 loopback TCP ... PASS`。
+- 已构建：`logs/build_round16_e.log`（rc=0，导出 3,194，异常函数 1,249）；`dist/nt10krnl.exe` 955,024 B SHA-256 `01d0591f…a5f4`。
+- 边界：这是 TCP/IP 协议核心，不含网卡驱动（virtio-net）、AFD 设备、Winsock 用户态 socket API（`_socket.pyd`/ws2_32 真实现）、TLS/证书栈；因此还不能联网或服务 Edge。

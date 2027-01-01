@@ -12,7 +12,7 @@ CLANG=clang
 LLD=lld-link
 TARGET=x86_64-pc-windows-msvc
 CFLAGS=(-target "$TARGET" -ffreestanding -fno-builtin -funwind-tables -mno-red-zone -mno-sse -mno-mmx \
-        -mno-stack-arg-probe -O2 -Wall -Wextra -Wno-dll-attribute-on-redeclaration -Isrc)
+        -mno-stack-arg-probe -O2 -Wall -Wextra -Wno-dll-attribute-on-redeclaration -Isrc -Isrc/lwip/port -Isrc/lwip/port/include -Isrc/lwip/include)
 CFLAGS_CFG=("${CFLAGS[@]}" -Xclang -cfguard)
 
 echo "[1/7] build ring3 native test PE32+ image + blob"
@@ -30,7 +30,7 @@ for src in nt10krnl arch mm lib syscall pe ps security sched ntapi ntdata \
              compat_fsrtl compat_ob compat_misc compat_pool compat_dbg compat_vf \
              compat_bgfx compat_trace compat_kva compat_sections compat_init compat_dispatch compat_data \
              compat_more_rtl compat_more_ke compat_more_io compat_more_sys \
-             compat_more_rtl2 compat_more_fs2 compat_more_hal compat_crt compat_final_gap reactos_rtl_tree reactos_rtl_ext reactos_lookas reactos_registry reactos_desktop reactos_unwind reactos_dynfntbl reactos_except reactos_env_sync reactos_sid reactos_slist reactos_ppb reactos_port_selftest; do
+             compat_more_rtl2 compat_more_fs2 compat_more_hal compat_crt compat_final_gap reactos_rtl_tree reactos_rtl_ext reactos_lookas reactos_registry reactos_desktop reactos_unwind reactos_dynfntbl reactos_except reactos_env_sync reactos_sid reactos_slist reactos_ppb reactos_lwip reactos_port_selftest; do
   echo "  - src/$src.c"
   $CLANG "${CFLAGS_CFG[@]}" -c "src/$src.c" -o "build/m1/$src.obj"
 done
@@ -52,6 +52,14 @@ cp src/nt10.rc build/m1/nt10_all.rc
 echo '1 11 "build/m1/msg/MSG00409.bin"' >> build/m1/nt10_all.rc
 x86_64-w64-mingw32-windres -O coff -I src -i build/m1/nt10_all.rc -o build/m1/nt10.res
 
+echo "[2b/7] compile ReactOS lwIP 2.2.0 core (NO_SYS loopback)"
+LWIP_INC=(-Isrc/lwip/port -Isrc/lwip/port/include -Isrc/lwip/include)
+for src in lwip/core/init lwip/core/def lwip/core/inet_chksum lwip/core/ip lwip/core/mem lwip/core/memp lwip/core/netif lwip/core/pbuf lwip/core/raw lwip/core/stats lwip/core/tcp lwip/core/tcp_in lwip/core/tcp_out lwip/core/timeouts lwip/core/udp lwip/core/ipv4/etharp lwip/core/ipv4/icmp lwip/core/ipv4/ip4 lwip/core/ipv4/ip4_addr lwip/core/ipv4/ip4_frag lwip/netif/ethernet; do
+  obj="build/m1/$(echo "$src" | tr '/' '_').obj"
+  $CLANG -target "$TARGET" -ffreestanding -fno-builtin -funwind-tables -mno-red-zone -mno-sse -mno-mmx -mno-stack-arg-probe -O2 -w -Isrc "${LWIP_INC[@]}" -c "src/$src.c" -o "$obj"
+done
+LWIP_OBJS="build/m1/lwip_core_init.obj build/m1/lwip_core_def.obj build/m1/lwip_core_inet_chksum.obj build/m1/lwip_core_ip.obj build/m1/lwip_core_mem.obj build/m1/lwip_core_memp.obj build/m1/lwip_core_netif.obj build/m1/lwip_core_pbuf.obj build/m1/lwip_core_raw.obj build/m1/lwip_core_stats.obj build/m1/lwip_core_tcp.obj build/m1/lwip_core_tcp_in.obj build/m1/lwip_core_tcp_out.obj build/m1/lwip_core_timeouts.obj build/m1/lwip_core_udp.obj build/m1/lwip_core_ipv4_etharp.obj build/m1/lwip_core_ipv4_icmp.obj build/m1/lwip_core_ipv4_ip4.obj build/m1/lwip_core_ipv4_ip4_addr.obj build/m1/lwip_core_ipv4_ip4_frag.obj build/m1/lwip_netif_ethernet.obj"
+
 echo "[3/7] link via lld-link /guard:cf /debug (real LoadConfig + GFIDS + CodeView/PDB)"
 rm -f build/pe10/nt10krnl.pdb build/pe10/nt10krnl_lld.exe
 $LLD /machine:x64 /entry:nt10_stack_entry /subsystem:native /nodefaultlib \
@@ -68,7 +76,7 @@ $LLD /machine:x64 /entry:nt10_stack_entry /subsystem:native /nodefaultlib \
       build/m1/compat_vf.obj build/m1/compat_bgfx.obj build/m1/compat_trace.obj build/m1/compat_kva.obj \
       build/m1/compat_sections.obj build/m1/compat_init.obj build/m1/compat_dispatch.obj build/m1/compat_data.obj build/m1/compat_more_rtl.obj \
       build/m1/compat_more_ke.obj build/m1/compat_more_io.obj build/m1/compat_more_sys.obj \
-      build/m1/compat_more_rtl2.obj build/m1/compat_more_fs2.obj build/m1/compat_more_hal.obj build/m1/compat_crt.obj build/m1/compat_final_gap.obj build/m1/reactos_rtl_tree.obj build/m1/reactos_rtl_ext.obj build/m1/reactos_lookas.obj build/m1/reactos_registry.obj build/m1/reactos_desktop.obj build/m1/reactos_unwind.obj build/m1/reactos_unwind_asm.obj build/m1/reactos_dynfntbl.obj build/m1/reactos_except.obj build/m1/reactos_env_sync.obj build/m1/reactos_sid.obj build/m1/reactos_slist.obj build/m1/reactos_slist_asm.obj build/m1/reactos_ppb.obj build/m1/reactos_port_selftest.obj build/m1/retpol.obj build/m1/imageinfo.obj
+      build/m1/compat_more_rtl2.obj build/m1/compat_more_fs2.obj build/m1/compat_more_hal.obj build/m1/compat_crt.obj build/m1/compat_final_gap.obj build/m1/reactos_rtl_tree.obj build/m1/reactos_rtl_ext.obj build/m1/reactos_lookas.obj build/m1/reactos_registry.obj build/m1/reactos_desktop.obj build/m1/reactos_unwind.obj build/m1/reactos_unwind_asm.obj build/m1/reactos_dynfntbl.obj build/m1/reactos_except.obj build/m1/reactos_env_sync.obj build/m1/reactos_sid.obj build/m1/reactos_slist.obj build/m1/reactos_slist_asm.obj build/m1/reactos_ppb.obj build/m1/reactos_lwip.obj build/m1/reactos_port_selftest.obj $LWIP_OBJS build/m1/retpol.obj build/m1/imageinfo.obj
 
 echo "[4/7] pe10_post: PE10 headers, 5-byte GFIDS section, relocs, CodeView+REPRO, checksum"
 python3 env/pe10_post.py build/pe10/nt10krnl_lld.exe build/pe10/nt10krnl.map build/pe10/nt10krnl_unsigned.exe --pdb-name nt10krnl.pdb

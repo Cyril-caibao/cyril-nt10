@@ -45,3 +45,5 @@
 - MIT：`sdk/lib/rtl/amd64/unwind.c`、`sdk/lib/rtl/amd64/dynfntbl.c` 文件头 MIT 声明
 
 移植文件保留原始版权与许可证声明；完整 ReactOS 源码树仍保留在本 fork 的上游路径（`sdk/`、`ntoskrnl/` 等），未搬入 `nt10/` 的代码不在此 NOTICE 的移植清单内。
+
+| `nt10/src/lwip/**`、`nt10/src/reactos_lwip.c` | ReactOS `drivers/network/tcpip/lwip`（lwIP 2.2.0，BSD-3-Clause；`COPYING`） | BSD-3-Clause（见 `nt10/src/lwip/COPYING` 与源文件头） |
