@@ -56,7 +56,7 @@ RtlAddVectoredExceptionHandler(u32 FirstHandler, PVECTORED_EXCEPTION_HANDLER Han
     return add_veh(&g_veh_list, FirstHandler, Handler);
 }
 
-u32 NTAPI __declspec(dllexport)
+__declspec(dllexport) u32 NTAPI
 RtlRemoveVectoredExceptionHandler(void *Handle)
 {
     return remove_veh(&g_veh_list, Handle);
@@ -68,7 +68,7 @@ RtlAddVectoredContinueHandler(u32 FirstHandler, PVECTORED_EXCEPTION_HANDLER Hand
     return add_veh(&g_vch_list, FirstHandler, Handler);
 }
 
-u32 NTAPI __declspec(dllexport)
+__declspec(dllexport) u32 NTAPI
 RtlRemoveVectoredContinueHandler(void *Handle)
 {
     return remove_veh(&g_vch_list, Handle);
@@ -92,7 +92,7 @@ static int call_veh_list(LIST_ENTRY *head, EXCEPTION_POINTERS *ep)
     return 0;
 }
 
-u8 NTAPI __declspec(dllexport)
+__declspec(dllexport) u8 NTAPI
 RtlDispatchException(PEXCEPTION_RECORD ExceptionRecord, CONTEXT *ContextRecord)
 {
     EXCEPTION_POINTERS ep;
@@ -109,7 +109,7 @@ RtlDispatchException(PEXCEPTION_RECORD ExceptionRecord, CONTEXT *ContextRecord)
     return Handled;
 }
 
-void NTAPI __declspec(dllexport)
+__declspec(dllexport) void NTAPI
 RtlRaiseStatus(i32 Status)
 {
     EXCEPTION_RECORD rec;
@@ -218,4 +218,42 @@ int nt10_seh_dispatch_isr(void *isr_frame, u64 vec, u64 err, u64 fault_addr, CON
         ctx_to_isr(f, &local);
     }
     return 1;
+}
+
+/* Runtime function-table entries for the hand-written asm entry points that
+ * can be crossed while unwinding (RtlRaiseException and the handler thunk).
+ * They are not in the compiler-generated .pdata, so register them once. */
+extern u8 RtlRaiseException_end[];
+extern u8 RtlpExecuteHandlerForUnwind_end[];
+extern u64 g_nt10_image_base;
+static RUNTIME_FUNCTION g_rp_asm_rf[2];
+static u8 g_rp_asm_unwind[2][8];
+static int g_rp_except_inited;
+
+void reactos_except_init(void)
+{
+    u64 base = g_nt10_image_base;
+    if (g_rp_except_inited) return;
+    memset(g_rp_asm_unwind, 0, sizeof(g_rp_asm_unwind));
+    /* RtlRaiseException: sub rsp,0x4d8 (prolog 7 bytes), UWOP_ALLOC_LARGE(0x4d8/8=0x9b). */
+    g_rp_asm_unwind[0][0] = 0x01;
+    g_rp_asm_unwind[0][1] = 7;
+    g_rp_asm_unwind[0][2] = 2;
+    g_rp_asm_unwind[0][3] = 0;
+    g_rp_asm_unwind[0][4] = 7; g_rp_asm_unwind[0][5] = 0x01; /* ALLOC_LARGE, OpInfo=0 */
+    g_rp_asm_unwind[0][6] = 0x9b; g_rp_asm_unwind[0][7] = 0x00;
+    /* RtlpExecuteHandlerForUnwind: sub rsp,0x28 (prolog 4 bytes), ALLOC_SMALL OpInfo=4. */
+    g_rp_asm_unwind[1][0] = 0x01;
+    g_rp_asm_unwind[1][1] = 4;
+    g_rp_asm_unwind[1][2] = 1;
+    g_rp_asm_unwind[1][3] = 0;
+    g_rp_asm_unwind[1][4] = 4; g_rp_asm_unwind[1][5] = 0x42;
+    g_rp_asm_rf[0].BeginAddress = (u32)((u64)(void (*)(void))RtlRaiseException - base);
+    g_rp_asm_rf[0].EndAddress = (u32)((u64)RtlRaiseException_end - base);
+    g_rp_asm_rf[0].UnwindData = (u32)((u64)g_rp_asm_unwind[0] - base);
+    g_rp_asm_rf[1].BeginAddress = (u32)((u64)(void (*)(void *))RtlpExecuteHandlerForUnwind - base);
+    g_rp_asm_rf[1].EndAddress = (u32)((u64)RtlpExecuteHandlerForUnwind_end - base);
+    g_rp_asm_rf[1].UnwindData = (u32)((u64)g_rp_asm_unwind[1] - base);
+    RtlAddFunctionTable(g_rp_asm_rf, 2, base);
+    g_rp_except_inited = 1;
 }

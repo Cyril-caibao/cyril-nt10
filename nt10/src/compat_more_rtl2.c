@@ -153,11 +153,6 @@ EXPORT u8 RtlDeleteElementGenericTableAvlEx(void *tab, void *buf, void *a)
 {
     (void)a; return RtlDeleteElementGenericTableAvl(tab, buf);
 }
-EXPORT void RtlAvlInsertNodeEx(void *a, void *b, void *c, void *d) { (void)a; (void)b; (void)c; (void)d; }
-EXPORT u8 RtlAvlRemoveNode(void *a, void *b) { (void)a; (void)b; return 0; }
-EXPORT void RtlRbInsertNodeEx(void *a, void *b, void *c, void *d) { (void)a; (void)b; (void)c; (void)d; }
-EXPORT void RtlRbReplaceNode(void *a, void *b, void *c) { (void)a; (void)b; (void)c; }
-EXPORT void RtlRbRemoveNode(void *a, void *b) { (void)a; (void)b; }
 
 /* ---------- hash tables ---------- */
 typedef struct { u32 n, cap; void *el[64]; } htab_t;

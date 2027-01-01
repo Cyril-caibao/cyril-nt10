@@ -384,6 +384,15 @@ void nt10_current_stack_bounds(u64 *low, u64 *high)
     if (rsp >= (u64)g_syscall_kstack_bottom && rsp < (u64)g_syscall_kstack_top) {
         *low = (u64)g_syscall_kstack_bottom; *high = (u64)g_syscall_kstack_top; return;
     }
+    {
+        u32 i;
+        for (i = 0; i < NT10_MAX_THREADS; i++) {
+            u64 b = (u64)g_thread_stacks[i];
+            if (rsp >= b && rsp < b + NT10_KSTACK_SIZE) {
+                *low = b; *high = b + NT10_KSTACK_SIZE; return;
+            }
+        }
+    }
     if (g_current && g_current->kstack_base && rsp >= g_current->kstack_base &&
         rsp < g_current->kstack_top) {
         *low = g_current->kstack_base; *high = g_current->kstack_top; return;

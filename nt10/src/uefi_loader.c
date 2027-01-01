@@ -283,6 +283,10 @@ typedef struct {
     u64 compat_pypth;
     u64 compat_pypth_size;
     u64 compat_flags;
+    u64 compat_tool_exe;
+    u64 compat_tool_exe_size;
+    u64 compat_cmdline;
+    u64 compat_cmdline_size;
 } NT10_BOOT_INFO;
 
 static u64 apply_relocations(u8 *img, u32 reloc_rva, u32 reloc_size, u64 delta, int *ok) {
@@ -388,6 +392,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *ST) {
     u64 pyzip_addr = 0, pyzip_size = 0, pypth_addr = 0, pypth_size = 0;
     u64 nls_locale_addr = 0, nls_locale_size = 0;
     u64 compat_flags = 0, flag_addr = 0, flag_size = 0;
+    u64 tool_addr = 0, tool_size = 0, cmdline_addr = 0, cmdline_size = 0;
 
     gConOut = ST ? ST->ConOut : 0;
     bs = ST ? (EFI_BOOT_SERVICES *)ST->BootServices : 0;
@@ -543,6 +548,17 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *ST) {
         compat_flags = 0;
         flag_addr = flag_size = 0;
     }
+    if (load_optional_file(bs, root, L"\\compat\\tool.exe", 16ULL << 20, &tool_addr, &tool_size) == EFI_SUCCESS) {
+        compat_flags |= 2;
+        log_kv_dec("loader: compat tool.exe bytes = ", tool_size);
+    } else {
+        tool_addr = tool_size = 0;
+    }
+    if (load_optional_file(bs, root, L"\\compat\\cmdline.txt", 1ULL << 12, &cmdline_addr, &cmdline_size) == EFI_SUCCESS) {
+        log_kv_dec("loader: compat cmdline.txt bytes = ", cmdline_size);
+    } else {
+        cmdline_addr = cmdline_size = 0;
+    }
 
     /* Allocate a stable buffer for the UEFI memory map, then leave Boot Services.
      * The kernel owns physical memory from here on. */
@@ -582,6 +598,8 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *ST) {
     bi.compat_pyzip = pyzip_addr; bi.compat_pyzip_size = pyzip_size;
     bi.compat_pypth = pypth_addr; bi.compat_pypth_size = pypth_size;
     bi.compat_flags = compat_flags;
+    bi.compat_tool_exe = tool_addr; bi.compat_tool_exe_size = tool_size;
+    bi.compat_cmdline = cmdline_addr; bi.compat_cmdline_size = cmdline_size;
 
     entry = (u64 (*)(NT10_BOOT_INFO *))(new_base + entry_rva);
     ser_puts("loader: jumping to entry ");

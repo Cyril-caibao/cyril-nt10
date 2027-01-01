@@ -178,7 +178,7 @@ extern __declspec(dllexport) void RtlCaptureContext(CONTEXT *Context);
 extern __declspec(dllexport) PLIST_ENTRY RtlGetFunctionTableListHead(void);
 extern __declspec(dllexport) u8 RtlAddFunctionTable(PRUNTIME_FUNCTION FunctionTable, u32 EntryCount, u64 BaseAddress);
 extern __declspec(dllexport) u8 RtlInstallFunctionTableCallback(u64 TableIdentifier, u64 BaseAddress, u32 Length,
-    PRUNTIME_FUNCTION (*Callback)(u64 ControlPc, void *Context), void *Context, const WCHAR *OutOfProcessCallbackDll);
+    void *Callback, void *Context, const WCHAR *OutOfProcessCallbackDll);
 extern __declspec(dllexport) u8 RtlDeleteFunctionTable(PRUNTIME_FUNCTION FunctionTable);
 extern PRUNTIME_FUNCTION RtlpLookupDynamicFunctionEntry(u64 ControlPc, u64 *ImageBase, PUNWIND_HISTORY_TABLE HistoryTable);
 
@@ -195,6 +195,7 @@ extern __declspec(dllexport) void *RtlAddVectoredExceptionHandler(u32 FirstHandl
 extern __declspec(dllexport) u32 RtlRemoveVectoredExceptionHandler(void *Handle);
 extern __declspec(dllexport) void *RtlAddVectoredContinueHandler(u32 FirstHandler, PVECTORED_EXCEPTION_HANDLER Handler);
 extern __declspec(dllexport) u32 RtlRemoveVectoredContinueHandler(void *Handle);
+extern void reactos_except_init(void);
 extern i32 RtlpExecuteHandlerForUnwind(PEXCEPTION_RECORD ExceptionRecord, void *EstablisherFrame,
     CONTEXT *ContextRecord, DISPATCHER_CONTEXT *DispatcherContext);
 extern void RtlpRestoreContextInternal(CONTEXT *ContextRecord);

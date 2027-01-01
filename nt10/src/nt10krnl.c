@@ -457,6 +457,37 @@ __declspec(code_seg("INIT")) __attribute__((noinline)) static void compat_probe(
     pe_bind_imports("python312.dll");
 }
 
+/* Round-3: probe a user-supplied tool PE (\compat\tool.exe) inside the NT10 VM.
+ * NT10 ring3 currently runs x64 user-mode images only; report the real PE machine
+ * class and stop the run with the NT10_TOOL_PROBE_DONE marker. */
+__declspec(code_seg("INIT")) static void nt10_tool_probe(const u8 *d, u64 sz) {
+    u32 lfanew;
+    u16 machine = 0, magic = 0, nsec = 0;
+    kprintf("\n[tool] === NT10 tool PE probe (\\compat\\tool.exe, %llu bytes) ===\n", sz);
+    if (!d || sz < 0x40 || d[0] != 'M' || d[1] != 'Z') {
+        kprintf("[tool] RESULT=BAD_DOS_HEADER\nNT10_TOOL_PROBE_DONE\n");
+        qemu_exit(0x61);
+    }
+    lfanew = *(const u32 *)(d + 0x3c);
+    if ((u64)lfanew + 0x40 > sz || *(const u32 *)(d + lfanew) != 0x4550U) {
+        kprintf("[tool] RESULT=BAD_PE_HEADER lfanew=0x%x\nNT10_TOOL_PROBE_DONE\n", lfanew);
+        qemu_exit(0x62);
+    }
+    machine = *(const u16 *)(d + lfanew + 4);
+    nsec = *(const u16 *)(d + lfanew + 6);
+    magic = *(const u16 *)(d + lfanew + 24);
+    kprintf("[tool] PE machine=0x%x (%s) sections=%u optional_magic=0x%x\n",
+            (u64)machine, machine == 0x8664 ? "AMD64" : (machine == 0x14c ? "I386" : "OTHER"),
+            (u64)nsec, (u64)magic);
+    if (machine == 0x8664) {
+        kprintf("[tool] RESULT=X64_IMAGE_RECOGNIZED (needs its imported DLLs/APIs in modules.pak; not run)\n");
+    } else {
+        kprintf("[tool] RESULT=UNSUPPORTED_MACHINE (not x86_64; NT10 ring3 supports x64 only, no WoW64/32-bit subsystem; DLL imports cannot be satisfied either)\n");
+    }
+    kprintf("NT10_TOOL_PROBE_DONE\n");
+    qemu_exit(0x60);
+}
+
 __declspec(dllexport) __declspec(code_seg("PAGELK")) u64 KiSystemStartup(NT10_BOOT_INFO *bi) {
     u32 eax, ebx, ecx, edx;
     char vendor[13];
@@ -527,6 +558,13 @@ __declspec(dllexport) __declspec(code_seg("PAGELK")) u64 KiSystemStartup(NT10_BO
     test_pe10_exports_and_cfg();
 
     compat_probe(bi);
+    if (bi->compat_flags & 2) {
+        nt10_tool_probe((const u8 *)bi->compat_tool_exe, bi->compat_tool_exe_size);
+    }
+    if (bi->compat_cmdline && bi->compat_cmdline_size) {
+        extern void ps_set_cmdline_override(const char *s, u64 len);
+        ps_set_cmdline_override((const char *)bi->compat_cmdline, bi->compat_cmdline_size);
+    }
     nt10_set_py_files(bi->compat_pyzip, bi->compat_pyzip_size, bi->compat_pypth, bi->compat_pypth_size);
     if (bi->compat_nls_locale && bi->compat_nls_locale_size)
         ps_set_nls_blob(bi->compat_nls_locale, bi->compat_nls_locale_size);

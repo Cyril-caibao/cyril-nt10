@@ -121,7 +121,9 @@ RtlLookupFunctionEntry(u64 ControlPc, u64 *ImageBase, PUNWIND_HISTORY_TABLE Hist
         else if (ControlPc >= FunctionEntry->EndAddress) IndexLo = IndexMid + 1;
         else return FunctionEntry;
     }
-    return NULL;
+    /* Not in the image's .pdata: try runtime-registered function tables.
+     * ControlPc was converted to an RVA above, restore the absolute PC. */
+    return RtlpLookupDynamicFunctionEntry(ControlPc + *ImageBase, ImageBase, HistoryTable);
 }
 
 static
@@ -660,7 +662,7 @@ static void RtlpCheckLogException(PEXCEPTION_RECORD ExceptionRecord, CONTEXT *Co
     (void)ExceptionRecord; (void)Context; (void)DispatcherContext; (void)Size;
 }
 
-u8 NTAPI __declspec(dllexport)
+__declspec(dllexport) u8 NTAPI
 RtlpUnwindInternal(void *TargetFrame, void *TargetIp, PEXCEPTION_RECORD ExceptionRecord,
                    void *ReturnValue, CONTEXT *ContextRecord, UNWIND_HISTORY_TABLE *HistoryTable,
                    u32 HandlerType)
@@ -752,7 +754,7 @@ RtlpUnwindInternal(void *TargetFrame, void *TargetIp, PEXCEPTION_RECORD Exceptio
     return FALSE;
 }
 
-void NTAPI __declspec(dllexport)
+__declspec(dllexport) void NTAPI
 RtlUnwindEx(void *TargetFrame, void *TargetIp, PEXCEPTION_RECORD ExceptionRecord,
             void *ReturnValue, CONTEXT *ContextRecord, UNWIND_HISTORY_TABLE *HistoryTable)
 {
@@ -770,7 +772,7 @@ RtlUnwindEx(void *TargetFrame, void *TargetIp, PEXCEPTION_RECORD ExceptionRecord
                        ContextRecord, HistoryTable, UNW_FLAG_UHANDLER);
 }
 
-void NTAPI __declspec(dllexport)
+__declspec(dllexport) void NTAPI
 RtlUnwind(void *TargetFrame, void *TargetIp, PEXCEPTION_RECORD ExceptionRecord, void *ReturnValue)
 {
     CONTEXT Context;
@@ -784,7 +786,7 @@ typedef struct _NT10_JUMP_BUFFER {
     M128A Xmm6, Xmm7, Xmm8, Xmm9, Xmm10, Xmm11, Xmm12, Xmm13, Xmm14, Xmm15;
 } NT10_JUMP_BUFFER;
 
-void NTAPI __declspec(dllexport)
+__declspec(dllexport) void NTAPI
 RtlRestoreContext(CONTEXT *ContextRecord, PEXCEPTION_RECORD ExceptionRecord)
 {
     if (ExceptionRecord && ExceptionRecord->ExceptionCode == (i32)STATUS_LONGJUMP) {

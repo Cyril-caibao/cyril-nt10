@@ -3,6 +3,9 @@
 #include "compat_abi.h"
 
 #define EXPORT __declspec(dllexport)
+#ifndef NULL
+#define NULL ((void *)0)
+#endif
 extern u32 RtlCompareUnicodeString(const UNICODE_STRING *, const UNICODE_STRING *, u8);
 
 #pragma code_seg("PAGE")
@@ -133,53 +136,224 @@ EXPORT u32 FsRtlGetVirtualDiskNestingLevel(void *file, u32 *level, u32 *max_leve
     if (max_level) *max_level = 0;
     return 0;
 }
-EXPORT u8 FsRtlAreThereCurrentOrInProgressFileLocks(void *file) { (void)file; return 0; }
-EXPORT u8 FsRtlAreThereWaitingFileLocks(void *file) { (void)file; return 0; }
 
-/* ---------------- file locks ---------------- */
-typedef struct { u32 allocated; u32 count; u64 file; u64 links[4]; } fsrtl_file_lock_t;
-EXPORT void FsRtlInitializeFileLock(fsrtl_file_lock_t *l, u64 a1, u64 a2)
+/* ---------------- file locks ----------------
+ * Real byte-range lock list with overlap/conflict checks, per-owner
+ * unlock, unlock-all and NextFileLock enumeration.  Adapted from the
+ * FsRtl lock semantics in ReactOS ntoskrnl/fsrtl/lock.c.
+ */
+#define FSRTL_LOCK_MAGIC 0x464C4B31u
+#define STATUS_FILE_LOCK_CONFLICT 0xC0000054u
+#define STATUS_RANGE_NOT_LOCKED   0xC000007Eu
+
+typedef struct fsrtl_lock_range {
+    i64 offset;
+    u64 length;
+    u64 file_object;
+    u64 process;
+    u32 key;
+    u32 exclusive;
+    u64 context;
+    struct fsrtl_lock_range *next;
+} fsrtl_lock_range_t;
+
+typedef struct {
+    u32 magic;
+    u32 count;
+    u64 complete_routine;
+    u64 unlock_routine;
+    fsrtl_lock_range_t *ranges;
+    fsrtl_lock_range_t *cursor;
+    u32 allocated;
+    u32 pad;
+} fsrtl_file_lock_t;
+
+static int fs_lock_overlap(i64 o1, u64 l1, i64 o2, u64 l2)
 {
-    (void)a1; (void)a2;
-    if (l) { memset(l, 0, sizeof(*l)); l->file = (u64)l; }
+    u64 s1, s2, e1, e2;
+    if (o1 < 0 || o2 < 0) return 1;
+    s1 = (u64)o1; s2 = (u64)o2;
+    if (!l1) l1 = ~0ULL;
+    if (!l2) l2 = ~0ULL;
+    e1 = (s1 > ~0ULL - l1) ? ~0ULL : s1 + l1;
+    e2 = (s2 > ~0ULL - l2) ? ~0ULL : s2 + l2;
+    return s1 < e2 && s2 < e1;
 }
-EXPORT void FsRtlUninitializeFileLock(fsrtl_file_lock_t *l) { (void)l; }
-EXPORT fsrtl_file_lock_t *FsRtlAllocateFileLock(u64 a1, u64 a2)
+static fsrtl_lock_range_t *fs_lock_find_conflict(fsrtl_file_lock_t *l, i64 offset, u64 len,
+                                                 u64 file, u64 process, int for_write)
 {
-    (void)a1; (void)a2;
+    fsrtl_lock_range_t *r;
+    for (r = l->ranges; r; r = r->next) {
+        if (!fs_lock_overlap(offset, len, r->offset, r->length)) continue;
+        if (r->process == process && r->file_object == file) continue;
+        if (!for_write && !r->exclusive) continue;
+        return r;
+    }
+    return NULL;
+}
+EXPORT void FsRtlInitializeFileLock(fsrtl_file_lock_t *l, u64 complete, u64 unlock)
+{
+    if (!l) return;
+    memset(l, 0, sizeof(*l));
+    l->magic = FSRTL_LOCK_MAGIC;
+    l->complete_routine = complete;
+    l->unlock_routine = unlock;
+}
+EXPORT void FsRtlUninitializeFileLock(fsrtl_file_lock_t *l)
+{
+    fsrtl_lock_range_t *r, *n;
+    if (!l) return;
+    for (r = l->ranges; r; r = n) { n = r->next; kfree(r); }
+    l->ranges = NULL;
+    l->cursor = NULL;
+    l->count = 0;
+    l->magic = 0;
+}
+EXPORT fsrtl_file_lock_t *FsRtlAllocateFileLock(u64 complete, u64 unlock)
+{
     fsrtl_file_lock_t *l = (fsrtl_file_lock_t *)kmalloc(sizeof(fsrtl_file_lock_t));
-    if (l) { memset(l, 0, sizeof(*l)); l->allocated = 1; }
+    if (!l) return NULL;
+    FsRtlInitializeFileLock(l, complete, unlock);
+    l->allocated = 1;
     return l;
 }
-EXPORT void FsRtlFreeFileLock(fsrtl_file_lock_t *l) { if (l) kfree(l); }
+EXPORT void FsRtlFreeFileLock(fsrtl_file_lock_t *l)
+{
+    if (!l) return;
+    FsRtlUninitializeFileLock(l);
+    kfree(l);
+}
 EXPORT fsrtl_file_lock_t *FsRtlGetNextFileLock(fsrtl_file_lock_t *l, u8 restart)
 {
-    (void)restart;
+    if (!l || l->magic != FSRTL_LOCK_MAGIC) return NULL;
+    if (restart) l->cursor = l->ranges;
+    else if (l->cursor) l->cursor = l->cursor->next;
+    if (!l->cursor) return NULL;
+    /* FILE_LOCK_INFO-compatible leading fields: StartingByte, Length, Key */
+    return (fsrtl_file_lock_t *)l->cursor;
+}
+EXPORT u8 FsRtlFastCheckLockForRead(fsrtl_file_lock_t *l, i64 *file_offset, i64 *length,
+                                    u32 key, u64 file_object, void *process)
+{
+    (void)key;
+    if (!l || l->magic != FSRTL_LOCK_MAGIC) return 1;
+    if (!file_offset || !length) return 0;
+    return fs_lock_find_conflict(l, *file_offset, (u64)*length, file_object,
+                                 (u64)process, 0) ? 0 : 1;
+}
+EXPORT u8 FsRtlFastCheckLockForWrite(fsrtl_file_lock_t *l, i64 *file_offset, i64 *length,
+                                     u32 key, u64 file_object, void *process)
+{
+    (void)key;
+    if (!l || l->magic != FSRTL_LOCK_MAGIC) return 1;
+    if (!file_offset || !length) return 0;
+    return fs_lock_find_conflict(l, *file_offset, (u64)*length, file_object,
+                                 (u64)process, 1) ? 0 : 1;
+}
+EXPORT u32 FsRtlFastUnlockAll(fsrtl_file_lock_t *l, u64 file_object, void *process, void *context)
+{
+    fsrtl_lock_range_t **pp, *r;
+    (void)context;
+    if (!l || l->magic != FSRTL_LOCK_MAGIC) return STATUS_INVALID_PARAMETER;
+    pp = &l->ranges;
+    while (*pp) {
+        r = *pp;
+        if (r->process == (u64)process && r->file_object == file_object) {
+            *pp = r->next;
+            kfree(r);
+            l->count--;
+        } else pp = &r->next;
+    }
+    l->cursor = NULL;
     return 0;
 }
-EXPORT u8 FsRtlFastCheckLockForRead(fsrtl_file_lock_t *l, i64 offset, u64 len, u32 pid, u64 file, void *context)
+EXPORT u32 FsRtlFastUnlockAllByKey(fsrtl_file_lock_t *l, u64 file_object, void *process,
+                                   u32 key, void *context)
 {
-    (void)l; (void)offset; (void)len; (void)pid; (void)file; (void)context;
+    fsrtl_lock_range_t **pp, *r;
+    (void)context;
+    if (!l || l->magic != FSRTL_LOCK_MAGIC) return STATUS_INVALID_PARAMETER;
+    pp = &l->ranges;
+    while (*pp) {
+        r = *pp;
+        if (r->process == (u64)process && r->file_object == file_object && r->key == key) {
+            *pp = r->next;
+            kfree(r);
+            l->count--;
+        } else pp = &r->next;
+    }
+    l->cursor = NULL;
+    return 0;
+}
+EXPORT u32 FsRtlFastUnlockSingle(fsrtl_file_lock_t *l, u64 file_object, i64 *file_offset,
+                                 i64 *length, void *process, u32 key, void *context,
+                                 u8 already_synchronized)
+{
+    fsrtl_lock_range_t **pp, *r;
+    (void)context; (void)already_synchronized;
+    if (!l || l->magic != FSRTL_LOCK_MAGIC || !file_offset || !length)
+        return STATUS_INVALID_PARAMETER;
+    for (pp = &l->ranges; (r = *pp) != NULL; pp = &r->next) {
+        if (r->process == (u64)process && r->file_object == file_object &&
+            r->offset == *file_offset && r->length == (u64)*length && r->key == key) {
+            *pp = r->next;
+            kfree(r);
+            l->count--;
+            l->cursor = NULL;
+            return 0;
+        }
+    }
+    return STATUS_RANGE_NOT_LOCKED;
+}
+EXPORT u8 FsRtlPrivateLock(fsrtl_file_lock_t *l, u64 file_object, i64 *file_offset,
+                           i64 *length, void *process, u32 key, u8 fail_immediately,
+                           u8 exclusive, void *io_status, void *irp, void *context,
+                           u8 already_synchronized)
+{
+    fsrtl_lock_range_t *r;
+    (void)irp; (void)already_synchronized;
+    if (io_status) { *(volatile u64 *)io_status = 0; *((volatile u64 *)io_status + 1) = 0; }
+    if (!l || l->magic != FSRTL_LOCK_MAGIC || !file_offset || !length) {
+        if (io_status) *(volatile u64 *)io_status = STATUS_INVALID_PARAMETER;
+        return 0;
+    }
+    if (fs_lock_find_conflict(l, *file_offset, (u64)*length, file_object,
+                              (u64)process, 1)) {
+        if (io_status) *(volatile u64 *)io_status = STATUS_FILE_LOCK_CONFLICT;
+        return 0;
+    }
+    if (!fail_immediately) {
+        /* No IRP wait queue in the NT10 mini-FSD: caller gets an explicit
+         * conflict instead of a false success. */
+    }
+    r = (fsrtl_lock_range_t *)kmalloc(sizeof(fsrtl_lock_range_t));
+    if (!r) {
+        if (io_status) *(volatile u64 *)io_status = STATUS_INSUFFICIENT_RESOURCES;
+        return 0;
+    }
+    r->offset = *file_offset;
+    r->length = (u64)*length;
+    r->file_object = file_object;
+    r->process = (u64)process;
+    r->key = key;
+    r->exclusive = exclusive ? 1 : 0;
+    r->context = (u64)context;
+    r->next = l->ranges;
+    l->ranges = r;
+    l->count++;
+    l->cursor = NULL;
+    if (io_status) *((volatile u64 *)io_status + 1) = 1; /* Information */
     return 1;
 }
-EXPORT u8 FsRtlFastCheckLockForWrite(fsrtl_file_lock_t *l, i64 offset, u64 len, u32 pid, u64 file, void *context)
+EXPORT u8 FsRtlAreThereCurrentOrInProgressFileLocks(void *file)
 {
-    (void)l; (void)offset; (void)len; (void)pid; (void)file; (void)context;
-    return 1;
+    fsrtl_file_lock_t *l = (fsrtl_file_lock_t *)file;
+    if (!l || l->magic != FSRTL_LOCK_MAGIC) return 0;
+    return l->count ? 1 : 0;
 }
-EXPORT u32 FsRtlFastUnlockAll(fsrtl_file_lock_t *l, u64 file, u32 pid, void *context)
+EXPORT u8 FsRtlAreThereWaitingFileLocks(void *file)
 {
-    (void)l; (void)file; (void)pid; (void)context;
-    return 0;
-}
-EXPORT u32 FsRtlFastUnlockAllByKey(fsrtl_file_lock_t *l, u64 file, u32 pid, u32 key, void *context)
-{
-    (void)l; (void)file; (void)pid; (void)key; (void)context;
-    return 0;
-}
-EXPORT u32 FsRtlFastUnlockSingle(fsrtl_file_lock_t *l, u64 file, i64 offset, u64 len, u32 pid, void *context, u8 flags)
-{
-    (void)l; (void)file; (void)offset; (void)len; (void)pid; (void)context; (void)flags;
+    (void)file;
     return 0;
 }
 

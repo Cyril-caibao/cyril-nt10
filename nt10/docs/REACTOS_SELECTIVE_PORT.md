@@ -113,3 +113,67 @@ QEMU 自测 / 回归证据：
 - 动态函数表的 `OutOfProcessCallbackDll` 只保存字符串，不支持跨进程回调。
 - lookaside 只覆盖 `Ex*` 导出集合；`FsRtl*` ECP lookaside 仍是轻量实现；无每处理器 lookaside 列表。
 - 仍未移植 explorer/Win32k 实体、完整对象管理器/文件系统/注册表；桌面按“只适配不实装”的约定仍未建立适配层文件（本轮未做）。
+
+## 7. 第三轮（2027-01-01，分支 `nt10-exc-seh-port` 独立副本）：注册表 / 对象管理器 / lookaside / RTL 扩展 / 桌面适配层 + REA + sqlmap·nmap 实测
+
+> 本副本（`38462980360862466/nt10-mainline`）从主线最新本地快照（不含 `build/`）合入 ReactOS 定向移植的下一批部件，在自副本中独立构建、QEMU 与 Python 回归验证通过；未改另一 agent 的主线目录。
+
+### 7.1 本轮接入的 ReactOS 领先部件（15 项自测）
+
+| 移植项 | NT10 文件 | 说明 |
+|---|---|---|
+| 对象管理器 Ob | `src/compat_ob.c` | 由 stub 升级为真实对象管理器：`ObCreateObjectType(Ex)`、`ObCreateObject`、`ObInsertObject`、`ObReferenceObjectByHandle`、`ObReferenceObjectByPointer`、`ObOpenObjectByPointer`/`ByName`、`ObDuplicateObject`、`ObCloseHandle`、`ObQueryNameString`、`ObGetObjectType` 等；对象类型 + 引用计数 + 名字查询 + 句柄表。自测 `Ob object manager (type/ref/name/handle/duplicate) : PASS (stage=578)` |
+| 注册表核心 | `src/reactos_registry.c/.h` + `src/syscall.c` 桥接 | 键树（大小写不敏感查找）、类型值、枚举、512 项句柄表（`REG_HANDLE_BASE=0x7A000000`）、内存 volatile hive + 启动数据种子；桥接 `NtOpenKey`/`NtOpenKeyEx`/`NtCreateKey`/`NtQueryValueKey`/`NtSetValueKey`/`NtQueryKey`/`NtEnumerateKey`/`NtEnumerateValueKey`/`NtDeleteKey`/`NtDeleteValueKey`/`NtFlushKey`。自测 `registry core + desktop adapter (keys/values/handles/not-installed) : PASS (stage=654)` |
+| lookaside（重写） | `src/reactos_lookas.c/.h` | 按 ReactOS `ntoskrnl/ex/lookas.c` 语义实现 Windows x64 `GENERAL_LOOKASIDE`/`LOOKASIDE_LIST_EX` ABI：`ExInitializeLookasideListEx`/`ExAllocateFromLookasideListEx`/`ExFreeToLookasideListEx`/`ExDeleteLookasideListEx` 等；SList 空闲栈、Depth/MaximumDepth、AllocateMisses/FreeMisses 统计；删除上一轮临时 `reactos_lookaside.h`。自测 `Ex lookaside list (depth/misses/cache/flush) : PASS` |
+| RTL RB tree / AVL 补全 | `src/reactos_rtl_ext.c`、`src/reactos_rtl_tree.c` | 真实红黑树 `RtlRbInsertNodeEx`/`RtlRbRemoveNode`（ParentValue 低位 Red 编码）；补齐 `RtlAvlInsertNodeEx`/`RtlAvlRemoveNode`/`RtlGetElementGenericTableAvl`/`RtlEnumerateGenericTableLikeADirectory` 等；自测 RB 20 节点插入/删除/黑高、AVL Ex、Directory 枚举 3 项 |
+| FsRtl 扩展 | `src/compat_fsrtl.c`、`src/compat_more_fs2.c` | 动态 MCB/tunnel cache、per-file contexts、byte locks 等；自测 `FsRtl ext (dynamic MCB/tunnel, contexts, byte locks) : PASS (stage=740)` |
+| Ke DPC/Timer 动态轮 | `src/compat_ke.c` | 在 32 timer/64 DPC 静态槽之外新增动态定时器轮；自测 `Ke DPC/timer dynamic wheel (80 timers, periodic, 96 DPCs) : PASS` |
+| SEH/VEH 自测增强 | `src/reactos_unwind.c/.S`、`src/reactos_except.c`、`src/reactos_port_selftest.c` | 新增真实 SEH 分发往返自测 `RtlRaiseException→EHANDLER→RtlUnwindEx→RtlRestoreContext`（`ret=0x5678 eh=1 uh=1 tgt=1`）与 VEH 自测（`ret=0x2468 calls=1`） |
+| Win32k/explorer 桌面适配层 | `src/reactos_desktop.c/.h` | 仅“适配不实装”：注册 Session/Desktop 对象类型、1 个 console session 适配、`NtUser/NtGdi`（0x1000..0x1fff）系统调用统一门控返回 `STATUS_NOT_IMPLEMENTED`，状态 `adapted-not-installed`；不含 win32k/GDI/USER/explorer 实现 |
+
+自测由 8 项增加到 **15 项**，全部在 QEMU 串口日志中 PASS；PE 指标：导出 3,117 → **3,131**，异常函数 966 → **1,034**，重定位 10,082 → **10,084**，33 节、导入 0。
+
+### 7.2 本副本新增（REA 分析 + sqlmap/nmap 实测所需内核能力）
+
+- `src/uefi_loader.c`、`src/nt10.h`：`NT10_BOOT_INFO` 追加 `compat_tool_exe/size`、`compat_cmdline/size`；UEFI loader 加载可选 `\compat\tool.exe`（置 `compat_flags` bit1）与 `\compat\cmdline.txt`（自定义 Python 命令行）。
+- `src/ps.c`：新增 `ps_set_cmdline_override()`（允许从 ESP 传入任意 `-c` 脚本）；修复 PEB ProcessParameters 布局重叠 bug——ANSI `GetCommandLineA` 副本原在 `str+0x300`，超过约 256 字符时会覆盖 `str+0x400` 的宽字符 `GetCommandLineW` 缓冲区，导致 CPython 静默退出；现移至 `pp+0x1000`。
+- `src/nt10krnl.c`：`nt10_tool_probe()` 读取 `\compat\tool.exe` 的 PE 头并在串口报告 machine/optional_magic；非 x86_64 输出 `RESULT=UNSUPPORTED_MACHINE`，结束标记 `NT10_TOOL_PROBE_DONE`。
+- 测试脚本：`env/run_qemu_sqlmap.sh`、`env/run_qemu_nmap.sh`。
+
+### 7.3 REA 分析（当前环境的 Windows 二进制与工具 PE）
+
+证据目录 `logs/rea_round3/`：
+
+- `rea analyze extract/win10_19045/System32/advapi32.dll`（Ghidra 12.2）：10 段、**2,687 procedures**、**2,126 strings**；PDB `advapi32.pdb` GUID `635baef4-ab0d-cedc-40ed-62b11def583b`；输出 `advapi32.txt`。
+- `rea analyze compat/python/_socket.pyd`：8 段、**311 procedures**、**607 strings**；导入表含 `WS2_32.dll`(39)、`IPHLPAPI.DLL`(5)、`RPCRT4.dll`(3)、`KERNEL32.dll`(20)、`python312.dll`(93) 等（对应 Windows Python 网络的 Winsock 依赖链）。
+- `rea inspect-pe-imports compat/tools/nmap/nmap.exe`：`pe32` / machine 332 (i386) / 32-bit；**25 个 DLL、491 条导入 + 23 条延迟导入**（`wpcap.dll`、`packet.dll` 等），`imphash(md5)=8d0615b080101e262a40ae750cb108f9`；含 `WS2_32.dll`(40)、`MSVCP140.dll`(57)、`KERNEL32.dll`(61)、`ADVAPI32.dll`(10)、`libcrypto-3.dll`(86)、`libssl-3.dll`(27) 等。
+- `rea inspect-pe-imports compat/python/_sqlite3.pyd`：amd64，6 DLL / 253 imports（`python312.dll` 137、`sqlite3.dll` 88…）。
+- `rea inspect-pe-imports compat/python/_ssl.pyd`：amd64，10 DLL / 399 imports（`libcrypto-3.dll` 102、`libssl-3.dll` 100、`WS2_32.dll` 2…）。
+
+### 7.4 sqlmap / nmap 在 NT10 虚拟机中的实测（QEMU + OVMF，串口日志）
+
+**sqlmap（GitHub master `sqlmap-master.zip` 9,483,505 B，sha256 `2076eee9…7997a`）**：
+- 将 `sqlmap.py`、`lib/`、`thirdparty/`、`extra/`、`plugins/`、`tamper/` 并入 `python312.zip`（构建为 5,816,368 B 测试 zip，sha256 `bc8ed8bc…6514`），ESP 的 `\compat\cmdline.txt` 指定 `python.exe -c "...zipimporter...exec(sqlmap.py)" --version`。
+- 结果：**CPython 启动成功**，zipimport 成功读取并编译 `sqlmap.py`（32,388 B），执行到 `lib/utils/versioncheck.py`；但 NT10 没有运行时 DLL 加载器（`LdrLoadDll`/节映射），CPython 扩展模块全部 `ModuleNotFoundError`：`_bz2`、`pyexpat`、`_ssl`、`_sqlite3`、`_socket`、`select`、`_ctypes` 均加载失败（仅 `gzip`、`zlib` 可导入）；versioncheck 在格式化缺扩展错误信息时 `time.strftime('%X')` 抛 `OSError: [Errno 22] Invalid argument`，进程 `exit_status=1`。
+- 判定：**sqlmap 当前不能跑起来**（卡在 CPython 扩展模块/运行时 DLL 加载与 ucrt 时间/locale 支持，网络部分尚未触及）。
+- 日志：`logs/qemu_round3_sqlmap.log`（Traceback）、`logs/qemu_round3_sqlmap_probe.log`（逐模块 IMPORT_OK/FAIL、STRFTIME_FAIL）。
+
+**nmap（官方 `nmap-7.98-setup.exe` 36,235,096 B，sha256 `5a52826b…087d2`；解出 `nmap.exe` 2,718,648 B，sha256 `f21570db…198a`）**：
+- 放入 `\compat\tool.exe` 由 `nt10_tool_probe()` 在 NT10 VM 内解析：`PE machine=0x14c (I386) sections=5 optional_magic=0x10b` → `RESULT=UNSUPPORTED_MACHINE`（NT10 ring3 仅支持 x64，无 WoW64/32 位子系统）；且其 25 个 DLL / 491 条导入所需的 `WS2_32.dll`、`MSVCP140.dll`、`IPHLPAPI.DLL` 等组件 NT10 均未提供。
+- 判定：**nmap 不能跑起来**（32 位 PE32 + 大量 Win32/Winsock 依赖）。
+- 日志：`logs/qemu_round3_nmap.log`。
+
+### 7.5 构建与回归（2027-01-01 最终构建）
+
+- 构建：`bash env/build_nt10.sh` rc=0（`logs/build_round3_final.log`）。
+- `dist/nt10krnl.exe` 846,992 B，SHA-256 `9fcf78e1d843d3a8a5e0256e4a132cca97afa6b74d0f8a5b060d2249aff5617b`；`nt10krnl.pdb` `6be8a778387ea4878c0de5bcf259f1511e6622bac63ccd50d0fd4169bfe9844b`；`BOOTX64.EFI` `753514fe14d294c1d176d8be97be47814684e96373694cd53c7a8528073575be`；`nt10krnl-esp.img` `d71146c7754e547736c0a2aa96951578eb05a468f326181a7185f78171a25baf`。
+- QEMU M1（`logs/qemu_round3_m1.log`）：15 项 reactos-port 全 PASS、`kernel selftest failures=0`、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`。
+- 原版 Python 回归（`logs/qemu_round3_python.log`）：15 项 PASS、`stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`、`exit_status=0`、`PYTHON_ATTEMPT_EXIT status=0`。
+
+### 7.6 仍存边界（如实）
+
+- 仍未实装 Win32k/GDI/USER/win32u/explorer/显示驱动：`reactos_desktop.c` 只是“adapt-not-install”适配与系统调用门控。
+- 文件系统仍为内存/payload 特例 FS（`syscall.c` 的 `fs_lookup`），无 NTFS/FAT/cdfs、无 `Cc` 缓存、无真实驱动栈（`IoCallDriver` 仍不向驱动分发）。
+- 注册表为内存键树 + 系统调用桥，**尚无 hive 文件加载/持久化**（`SYSTEM`/`SOFTWARE`/`NTUSER.DAT` 解析未做）、无完整 `Cm*` 内核 API 与安全描述符/审计。
+- 无运行时 DLL 加载器（`LdrLoadDll`/`LdrGetProcedureAddress`/`NtCreateSection` 段映射）→ CPython `.pyd`、普通 Win32 DLL 无法按需加载；ucrt `time.strftime` 的 EINVAL 未修复（已定位到 ucrtbase 时间/locale 路径，IAT 绑定 `GetTimeZoneInformation` 的单点尝试未解决，未保留该补丁）。
+- 无 WoW64/32-bit 用户态、无 Winsock/AFD/TCP/IP、无服务/COM/WMI/窗口/GDI。

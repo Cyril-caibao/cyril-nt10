@@ -81,19 +81,20 @@ RtlAddFunctionTable(PRUNTIME_FUNCTION FunctionTable, u32 EntryCount, u64 BaseAdd
 
 BOOLEAN NTAPI
 RtlInstallFunctionTableCallback(u64 TableIdentifier, u64 BaseAddress, u32 Length,
-                                PGET_RUNTIME_FUNCTION_CALLBACK Callback, void *Context,
+                                void *Callback, void *Context,
                                 const WCHAR *OutOfProcessCallbackDll)
 {
     PDYNAMIC_FUNCTION_TABLE dt;
     u32 slen = 0, i;
     if ((TableIdentifier & 3) != 3 || !Callback) return FALSE;
+    { PGET_RUNTIME_FUNCTION_CALLBACK cb = (PGET_RUNTIME_FUNCTION_CALLBACK)Callback; (void)cb; }
     if (OutOfProcessCallbackDll) { while (OutOfProcessCallbackDll[slen]) slen++; slen++; }
     dt = (PDYNAMIC_FUNCTION_TABLE)kmalloc(sizeof(*dt) + (u64)slen * sizeof(WCHAR));
     if (!dt) return FALSE;
     memset(dt, 0, sizeof(*dt));
     dt->FunctionTable = (PRUNTIME_FUNCTION)TableIdentifier;
     dt->BaseAddress = BaseAddress;
-    dt->Callback = Callback;
+    dt->Callback = (PGET_RUNTIME_FUNCTION_CALLBACK)Callback;
     dt->Context = Context;
     dt->Type = RF_CALLBACK;
     dt->MinimumAddress = BaseAddress;

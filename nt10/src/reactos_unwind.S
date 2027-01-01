@@ -90,6 +90,8 @@ RtlpExecuteHandlerForUnwind:
     call *0x30(%r9)                /* DISPATCHER_CONTEXT.LanguageHandler */
     addq $0x28, %rsp
     ret
+.globl RtlpExecuteHandlerForUnwind_end
+RtlpExecuteHandlerForUnwind_end:
 
 /* VOID RtlRaiseException(PEXCEPTION_RECORD ExceptionRecord) */
 .globl RtlRaiseException
@@ -117,8 +119,41 @@ RtlRaiseException:
     movq %rsp, %rdx
     call nt10_unhandled_kexception
     ud2
+.globl RtlRaiseException_end
+RtlRaiseException_end:
 .section .drectve,"yn"
 .ascii " /EXPORT:RtlCaptureContext"
 .ascii " /EXPORT:RtlpRestoreContextInternal"
 .ascii " /EXPORT:RtlpExecuteHandlerForUnwind"
 .ascii " /EXPORT:RtlRaiseException"
+
+.text
+/* Test helpers for kernel SEH selftests (plain asm functions have no .pdata,
+ * so the tests register them through RtlInstallFunctionTableCallback). */
+.globl rp_seh_test_func
+rp_seh_test_func:
+    subq $0x28, %rsp
+    call RtlRaiseException
+    movl $-1, %eax
+    addq $0x28, %rsp
+    ret
+.globl rp_seh_test_recovery
+rp_seh_test_recovery:
+    addq $0x28, %rsp
+    ret
+.globl rp_seh_test_func_end
+rp_seh_test_func_end:
+.globl rp_veh_test_func
+rp_veh_test_func:
+    subq $0x28, %rsp
+    call RtlRaiseException
+    movl $-1, %eax
+    addq $0x28, %rsp
+    ret
+.globl rp_veh_test_recovery
+rp_veh_test_recovery:
+    addq $0x28, %rsp
+    movq $0x2468, %rax
+    ret
+.globl rp_veh_test_func_end
+rp_veh_test_func_end:

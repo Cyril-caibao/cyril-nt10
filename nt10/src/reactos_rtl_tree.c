@@ -1451,8 +1451,18 @@ NTAPI __declspec(dllexport)
 RtlGetElementGenericTableAvl(IN PRTL_AVL_TABLE Table,
                              IN ULONG I)
 {
-    UNIMPLEMENTED;
-	return NULL;
+    PRTL_BALANCED_LINKS Node;
+    ULONG Index = 0;
+
+    if (!Table || I >= Table->NumberGenericTableElements) return NULL;
+    Node = RtlRightChildAvl(&Table->BalancedRoot);
+    if (!Node) return NULL;
+    while (RtlLeftChildAvl(Node)) Node = RtlLeftChildAvl(Node);
+    while (Node && Index < I) {
+        Node = RtlRealSuccessorAvl(Node);
+        Index++;
+    }
+    return Node ? &((PAVL_ENTRY_HEADER)Node)->UserData : NULL;
 }
 
 /*
@@ -1888,8 +1898,50 @@ RtlEnumerateGenericTableLikeADirectory(IN PRTL_AVL_TABLE Table,
                                        IN OUT PULONG DeleteCount,
                                        IN OUT PVOID Buffer)
 {
-    UNIMPLEMENTED;
-    return 0;
+    PRTL_BALANCED_LINKS Node = NULL, Start = NULL;
+    TABLE_SEARCH_RESULT SearchResult;
+    BOOLEAN SkipEqual;
+
+    if (!Table || !RestartKey || !DeleteCount) return NULL;
+    if (!Table->NumberGenericTableElements) {
+        *RestartKey = NULL;
+        *DeleteCount = Table->DeleteCount;
+        return NULL;
+    }
+
+    /* A deletion between calls invalidates RestartKey: resume from the
+     * key described by Buffer instead. */
+    if (*RestartKey && *DeleteCount == Table->DeleteCount) {
+        Start = (PRTL_BALANCED_LINKS)*RestartKey;
+        Node = NextFlag ? RtlRealSuccessorAvl(Start) : Start;
+    } else {
+        SkipEqual = NextFlag ? TRUE : FALSE;
+        SearchResult = RtlpFindAvlTableNodeOrParent(Table, Buffer, &Start);
+        if (SearchResult == TableFoundNode) {
+            Node = SkipEqual ? RtlRealSuccessorAvl(Start) : Start;
+        } else if (SearchResult == TableInsertAsLeft) {
+            Node = Start;              /* Start > Buffer: lower bound */
+        } else if (SearchResult == TableInsertAsRight) {
+            Node = RtlRealSuccessorAvl(Start); /* Start < Buffer */
+        } else {
+            Node = NULL;
+        }
+    }
+
+    /* Apply the optional match filter in sorted order. */
+    while (Node && MatchFunction &&
+           MatchFunction(Table, &((PAVL_ENTRY_HEADER)Node)->UserData,
+                         MatchData) != 0) {
+        Node = RtlRealSuccessorAvl(Node);
+    }
+
+    *DeleteCount = Table->DeleteCount;
+    if (!Node) {
+        *RestartKey = NULL;
+        return NULL;
+    }
+    *RestartKey = Node;
+    return &((PAVL_ENTRY_HEADER)Node)->UserData;
 }
 
 /*
@@ -1987,6 +2039,78 @@ RtlGetElementGenericTable(IN PRTL_GENERIC_TABLE Table,
     return &CONTAINING_RECORD(OrderedNode,
                               TABLE_ENTRY_HEADER,
                               ListEntry)->UserData;
+}
+
+
+/*
+ * RtlAvlInsertNodeEx / RtlAvlRemoveNode
+ *
+ * Windows internal AVL-node helpers operating on an RTL_AVL_TABLE whose
+ * caller has already found the insertion parent (like RtlRbInsertNodeEx).
+ * The node layout is RTL_BALANCED_LINKS (Parent/LeftChild/RightChild/Balance)
+ * matching NT10's RTL_AVL_TABLE.
+ */
+VOID
+NTAPI __declspec(dllexport)
+RtlAvlInsertNodeEx(IN PRTL_AVL_TABLE Table,
+                   IN PRTL_BALANCED_LINKS Parent,
+                   IN BOOLEAN RightChild,
+                   IN PRTL_BALANCED_LINKS Node)
+{
+    TABLE_SEARCH_RESULT SearchResult;
+
+    if (!Table || !Node) return;
+    if (!Table->NumberGenericTableElements) {
+        SearchResult = TableEmptyTree;
+        Parent = NULL;
+    } else if (!Parent) {
+        return;
+    } else {
+        if (RightChild) {
+            if (RtlRightChildAvl(Parent)) return;
+            SearchResult = TableInsertAsRight;
+        } else {
+            if (RtlLeftChildAvl(Parent)) return;
+            SearchResult = TableInsertAsLeft;
+        }
+    }
+
+    RtlpInsertAvlTreeNode(Table, Node, Parent, SearchResult);
+    Table->WhichOrderedElement = 0;
+    Table->OrderedPointer = NULL;
+}
+
+static PRTL_BALANCED_LINKS
+RtlpFindAvlNodeByPointer(IN PRTL_BALANCED_LINKS Node,
+                         IN PRTL_BALANCED_LINKS Target)
+{
+    PRTL_BALANCED_LINKS Found;
+    if (!Node || !Target) return NULL;
+    if (Node == Target) return Node;
+    Found = RtlpFindAvlNodeByPointer(RtlLeftChildAvl(Node), Target);
+    if (Found) return Found;
+    return RtlpFindAvlNodeByPointer(RtlRightChildAvl(Node), Target);
+}
+
+BOOLEAN
+NTAPI __declspec(dllexport)
+RtlAvlRemoveNode(IN PRTL_AVL_TABLE Table,
+                 IN PRTL_BALANCED_LINKS Node)
+{
+    PRTL_BALANCED_LINKS Found;
+
+    if (!Table || !Node) return FALSE;
+    Found = RtlpFindAvlNodeByPointer(RtlRightChildAvl(&Table->BalancedRoot), Node);
+    if (!Found) return FALSE;
+
+    if (Table->RestartKey == Found)
+        Table->RestartKey = RtlRealPredecessorAvl(Found);
+    Table->DeleteCount++;
+    RtlpDeleteAvlTreeNode(Table, Found);
+    Table->NumberGenericTableElements--;
+    Table->WhichOrderedElement = 0;
+    Table->OrderedPointer = NULL;
+    return TRUE;
 }
 
 /* EOF */

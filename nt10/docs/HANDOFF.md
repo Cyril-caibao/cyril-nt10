@@ -328,3 +328,15 @@ sudo bash env/setup_env.sh          # 安装 qemu-system-x86/ovmf/mingw/mtools/d
 - PE 指标：33 节；导出 3,117；重定位 63/10,082；异常函数 966；GFIDS 3,311；LoadConfig 280B GuardFlags `0x10000500`。
 - QEMU：`logs/qemu_exc_seh_selftest.log` 8 项 reactos-port 全 PASS、`failures=0 total_ticks=62`、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`；`logs/qemu_exc_seh_python.log` 8 项 PASS、`stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`、`exit_status=0`、`PYTHON_ATTEMPT_EXIT status=0`。
 - 边界：本分支为独立副本产物，未改主线目录 `/home/user/Doubao/chats/38462684163848450/nt10`；详见 `docs/REACTOS_SELECTIVE_PORT.md` §6。仍无 ring3 异常分发、`RtlEnumerateGenericTableLikeADirectory` 保持 upstream @unimplemented、RtlRb*/RtlAvlInsertNodeEx 占位、无 Win32k/explorer/完整对象管理器/文件系统/注册表/桌面适配层。
+
+### 9.13 2027-01-01 第十二轮（分支 `nt10-exc-seh-port` 独立副本）：注册表/对象管理器/lookaside/RTL 扩展/桌面适配层 + REA + sqlmap·nmap 实测
+
+- 合入主线最新 ReactOS 定向移植快照到自副本 `38462980360862466/nt10-mainline`（未改主线目录），新增：真实对象管理器 `compat_ob.c`、注册表核心 `reactos_registry.c/.h` + syscall 桥（NtOpenKey/NtCreateKey/NtQueryValueKey/NtSetValueKey/NtEnumerateKey/NtEnumerateValueKey/NtQueryKey/NtDeleteKey/NtDeleteValueKey/NtFlushKey）、`reactos_lookas.c/.h`（GENERAL_LOOKASIDE/LOOKASIDE_LIST_EX）、`reactos_rtl_ext.c`（RtlRb* 真红黑树）与 `reactos_rtl_tree.c` AVL Ex/LikeADirectory 补全、FsRtl 扩展、Ke 动态 timer wheel、SEH/VEH 增强自测、`reactos_desktop.c/.h`（Win32k/explorer adapt-not-install + NtUser/NtGdi 门控）。
+- 自测 8 → 15 项全 PASS；PE 导出 3,131、异常函数 1,034、重定位 10,084、33 节、导入 0；`dist/nt10krnl.exe` 846,992 B sha256 `9fcf78e1…617b`，`BOOTX64.EFI` `753514fe…575be`。
+- 本副本自增内核能力：UEFI loader 装载 `\compat\tool.exe` / `\compat\cmdline.txt`；`ps_set_cmdline_override()`；修复 ANSI/宽字符命令行缓冲区重叠（>256 字符时 CPython 静默退出 0）；`nt10_tool_probe()` PE machine 探针。
+- REA：`logs/rea_round3/`（advapi32.dll Ghidra 2,687 procedures/2,126 strings；_socket.pyd 311 procedures/607 strings；nmap.exe PE32 i386 25 DLL/491 imports+23 delay；_sqlite3.pyd/_ssl.pyd 导入）。用 `rea inspect-pe-imports` 等快速命令补充，未再跑超大镜像全量 Ghidra。
+- sqlmap 实测：python.exe 在 NT10 内成功 zipimport 并执行 sqlmap.py，但 CPython 扩展（_bz2/pyexpat/_ssl/_sqlite3/_socket/select/_ctypes）全部 ModuleNotFoundError（无运行时 DLL 加载器）；versioncheck 格式化错误时 `time.strftime('%X')` 报 OSError 22，exit 1 → 不能跑。日志 `logs/qemu_round3_sqlmap.log`、`logs/qemu_round3_sqlmap_probe.log`。
+- nmap 实测：官方 7.98 Windows `nmap.exe` 为 PE32 i386（machine 0x14c），`nt10_tool_probe` 在 VM 内报 `RESULT=UNSUPPORTED_MACHINE`（无 WoW64/32 位）；且依赖 WS2_32/MSVCP140/等 25 DLL → 不能跑。日志 `logs/qemu_round3_nmap.log`。
+- 回归：`logs/qemu_round3_m1.log`（15 项 PASS、failures=0、NT10_R3_SYSCALL_PASS/NT10_SELFTEST_PASS）、`logs/qemu_round3_python.log`（15 项 PASS、stdlib-ok、PYTHON_ATTEMPT_EXIT status=0）。构建 `logs/build_round3_final.log` rc=0。
+- 仍存缺口：无 Win32k/explorer 实装（仅 adapt-not-install）、无真实 FS/hive 加载/Cc/驱动栈、无运行时 DLL 加载器、无 WoW64/Winsock/AFD/TCP-IP、ucrt time.strftime EINVAL 未修复。
+- GitHub：推送到 `Cyril-caibao/cyril-nt10` 分支 `nt10-exc-seh-port`（新 commit）；`cyril-nt10` 分支未动。

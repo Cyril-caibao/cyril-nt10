@@ -2,7 +2,6 @@
  * rundown protection, interlocked lists, lookaside lists, timers, UUID/firmware. */
 #include "nt10.h"
 #include "compat_abi.h"
-#include "reactos_lookaside.h"
 
 #define EXPORT __declspec(dllexport)
 
@@ -313,98 +312,6 @@ EXPORT u16 ExQueryDepthSList(ex_slist_t *head)
     while (p && depth < 0xffff) { depth++; p = *(u64 *)p; }
     return depth;
 }
-
-/* ---------------- lookaside (ported from ReactOS ntoskrnl/ex/lookas.c) ---------------- */
-/* Real free-list semantics: entries are parked on a lock-free SList up to
- * Depth; extra frees go back to the Free() callback (FreeMisses++), and
- * allocations pop from the SList before calling Allocate() (AllocateMisses++).
- * ReactOS initializes Depth=4 / MaximumDepth=256 regardless of the parameter. */
-static void *ex_la_default_alloc(u32 type, u64 size, u32 tag)
-{
-    (void)type; (void)tag;
-    return kmalloc(size);
-}
-static void ex_la_default_free(void *p) { kfree(p); }
-
-static void ex_la_init(nt10_lookaside_t *l, u64 alloc, u64 free, u32 type, u32 flags,
-                       u64 size, u32 tag)
-{
-    if (!l) return;
-    memset(l, 0, sizeof(*l));
-    l->type = type | flags;
-    l->tag = tag;
-    l->size = (u32)size;
-    l->depth = 4;
-    l->maximum_depth = 256;
-    l->allocate = alloc ? alloc : (u64)ex_la_default_alloc;
-    l->free = free ? free : (u64)ex_la_default_free;
-}
-
-EXPORT void ExInitializeLookasideListEx(nt10_lookaside_t *l, u64 alloc, u64 free, u32 pool, u32 flags, u64 size, u32 tag, u16 depth)
-{
-    (void)depth; (void)pool;
-    ex_la_init(l, alloc, free, 0, flags, size, tag);
-}
-EXPORT void ExInitializeNPagedLookasideList(nt10_lookaside_t *l, u64 alloc, u64 free, u32 flags, u64 size, u32 tag, u16 depth)
-{
-    (void)depth;
-    ex_la_init(l, alloc, free, 0, flags, size, tag);
-}
-EXPORT void ExInitializePagedLookasideList(nt10_lookaside_t *l, u64 alloc, u64 free, u32 flags, u64 size, u32 tag, u16 depth)
-{
-    (void)depth;
-    ex_la_init(l, alloc, free, 1, flags, size, tag);
-}
-
-static void ex_la_drain(nt10_lookaside_t *l)
-{
-    for (;;) {
-        void *e = (void *)ExpInterlockedPopEntrySList((ex_slist_t *)&l->listhead);
-        if (!e) break;
-        ((void (*)(void *))l->free)(e);
-    }
-}
-
-EXPORT void ExDeleteLookasideListEx(nt10_lookaside_t *l)
-{
-    if (!l) return;
-    ex_la_drain(l);
-}
-EXPORT void ExDeleteNPagedLookasideList(nt10_lookaside_t *l) { ExDeleteLookasideListEx(l); }
-EXPORT void ExDeletePagedLookasideList(nt10_lookaside_t *l) { ExDeleteLookasideListEx(l); }
-EXPORT void ExFlushLookasideListEx(nt10_lookaside_t *l) { if (l) ex_la_drain(l); }
-
-static void *ex_la_allocate(nt10_lookaside_t *l)
-{
-    void *e;
-    if (!l) return 0;
-    l->total_allocates++;
-    e = (void *)ExpInterlockedPopEntrySList((ex_slist_t *)&l->listhead);
-    if (!e) {
-        l->allocate_misses++;
-        e = ((void *(*)(u32, u64, u32))l->allocate)(l->type, l->size, l->tag);
-    }
-    return e;
-}
-
-static void ex_la_free(nt10_lookaside_t *l, void *entry)
-{
-    if (!l || !entry) return;
-    l->total_frees++;
-    if (ExQueryDepthSList((ex_slist_t *)&l->listhead) >= l->depth) {
-        l->free_misses++;
-        ((void (*)(void *))l->free)(entry);
-    } else {
-        ExpInterlockedPushEntrySList((ex_slist_t *)&l->listhead, (u64)entry);
-    }
-}
-
-EXPORT void *ExAllocateFromLookasideListEx(nt10_lookaside_t *l) { return ex_la_allocate(l); }
-EXPORT void ExFreeToLookasideListEx(nt10_lookaside_t *l, void *entry) { ex_la_free(l, entry); }
-EXPORT void *ExAllocateFromNPagedLookasideList(nt10_lookaside_t *l) { return ex_la_allocate(l); }
-EXPORT void ExFreeToNPagedLookasideList(nt10_lookaside_t *l, void *entry) { ex_la_free(l, entry); }
-EXPORT void *ExAllocateFromPagedLookasideList(nt10_lookaside_t *l) { return ex_la_allocate(l); }
-EXPORT void ExFreeToPagedLookasideList(nt10_lookaside_t *l, void *entry) { ex_la_free(l, entry); }
 
 /* ---------------- timers / misc ---------------- */
 EXPORT u64 ExAllocateTimer(u64 callback, u64 context, u32 attributes)

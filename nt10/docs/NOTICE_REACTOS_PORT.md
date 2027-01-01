@@ -39,3 +39,13 @@
 - AMD64 SEH 完整链路（`RtlpUnwindInternal`/`RtlUnwindEx`/`RtlUnwind`/`RtlRestoreContext`/`RtlRaiseException`/`RtlDispatchException`）改编自 ReactOS `sdk/lib/rtl/amd64/unwind.c`、`except.c`（MIT/GPL-2.0-or-later），汇编 `RtlpExecuteHandlerForUnwind`、`RtlpRestoreContextInternal`、`RtlRaiseException` 为 NT10 自写（`reactos_unwind.S`）。
 - 动态函数表 `reactos_dynfntbl.c` 改编自 ReactOS `sdk/lib/rtl/amd64/dynfntbl.c`（MIT，Timo Kreuzer），NT10 适配为 `kmalloc/kfree` 与私有自旋锁，不支持跨进程回调 DLL（`OutOfProcessCallbackDll` 仅保存字符串）。
 - lookaside list 按 ReactOS `ntoskrnl/ex/lookas.c` 语义改写（SList 空闲栈、Depth=4/MaximumDepth=256、AllocateMisses/FreeMisses 统计）；`ExAllocateFrom*`/`ExFreeTo*` 在 Windows 头文件中是内联展开、NT10 以真实导出函数提供以便自测与内部调用。
+
+## 第三轮增补（2027-01-01，分支 `nt10-exc-seh-port`）
+
+- 对象管理器 `nt10/src/compat_ob.c`：按 ReactOS `ntoskrnl/ob/`（对象类型/对象头/句柄表语义）重写为 NT10 私有对象管理器实现（GPL-2.0，见仓库根 `COPYING`）。
+- 注册表核心 `nt10/src/reactos_registry.c/.h`：键树/值/枚举/句柄表/volatile hive，参考 ReactOS `ntoskrnl/config/`（cmkey/cmvalue/cmhive 语义，GPL-2.0）。
+- lookaside `nt10/src/reactos_lookas.c/.h`：按 ReactOS `ntoskrnl/ex/lookas.c` 语义适配 Windows x64 `GENERAL_LOOKASIDE`/`LOOKASIDE_LIST_EX` ABI（GPL-2.0）；原 `nt10/src/reactos_lookaside.h` 已删除（2nd-round 临时声明由 `reactos_lookas.h` 取代）。
+- RTL 扩展 `nt10/src/reactos_rtl_ext.c`：`RtlRbInsertNodeEx`/`RtlRbRemoveNode` 按 Windows `RTL_BALANCED_NODE`/`RTL_RB_TREE` 语义与 ReactOS `sdk/lib/rtl/` 红黑树算法实现（GPL-2.0/BSD 条款见原文件头）。
+- `nt10/src/compat_ke.c` 动态定时器轮、`nt10/src/compat_fsrtl.c`/`compat_more_fs2.c` FsRtl 扩展：按 ReactOS `ntoskrnl/ke/timerobj.c`、`ntoskrnl/fsrtl/` 语义适配（GPL-2.0）。
+- 桌面适配层 `nt10/src/reactos_desktop.c/.h`：NT10 自写的 Win32k/explorer “adapt-not-install” 适配与 `NtUser/NtGdi` 门控，不含 ReactOS win32k 实现代码。
+- 工具测试新增（NT10 自写）：`uefi_loader.c`/`nt10.h` 可选 `tool.exe`/`cmdline.txt` 装载、`ps.c` `ps_set_cmdline_override()` 与 ProcessParameters 缓冲区重叠修复、`nt10krnl.c` `nt10_tool_probe()`、`env/run_qemu_sqlmap.sh`、`env/run_qemu_nmap.sh`。

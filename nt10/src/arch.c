@@ -345,7 +345,7 @@ void isr_dispatch(void *frame_ptr) {
     /* AMD64 SEH dispatch for kernel-mode exceptions (ReactOS unwind port). */
     {
         extern int nt10_kernel_exception_dispatch(void *frame, u64 vec, u64 err, u64 fault_addr);
-        if (nt10_kernel_exception_dispatch(frame_ptr, vec, f->err, (vec == 14) ? read_cr2() : 0))
+        if (nt10_kernel_exception_dispatch(f, vec, f->err, (vec == 14) ? read_cr2() : 0))
             return;
     }
     /* Unexpected kernel exception: bugcheck-style report, then stop QEMU. */

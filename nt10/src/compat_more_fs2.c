@@ -1,5 +1,5 @@
 /* compat_more_fs2.c — remaining FsRtl / Io / Mm / Cc exports with lightweight real state. */
-#include "compat_abi.h"
+#include "reactos_port.h"
 #define EXPORT __declspec(dllexport)
 #pragma code_seg("PAGE")
 
@@ -36,29 +36,137 @@ EXPORT ecp_t *FsRtlAllocateExtraCreateParameterFromLookasideList(void *l, u32 si
 { ecp_t *e; (void)l; if (size < sizeof(ecp_t)) size = sizeof(ecp_t); e = (ecp_t *)kmalloc(size); if (e) { memset(e, 0, sizeof(ecp_t)); e->size = size; e->flags = flags | 0x200; } (void)cb; (void)tag; return e; }
 EXPORT void FsRtlDeleteExtraCreateParameterLookasideList(void *l, u32 flags) { (void)l; (void)flags; }
 
-/* ---------------- MCB ---------------- */
-#define MCB_MAX 16
-typedef struct { u32 n; struct { u64 vbo, lbo, len; } r[MCB_MAX]; } mcb_t;
-static void mcb_reset(mcb_t *m) { if (m) memset(m, 0, sizeof(*m)); }
+/* ---------------- MCB ----------------
+ * Dynamically grown, sorted VBO->LBO run map (no fixed 16-entry cap).
+ */
+typedef struct { u64 vbo, lbo, len; } mcb_run_t;
+typedef struct {
+    u32 magic;      /* 0x4D434231 */
+    u32 n;
+    u32 cap;
+    u32 flags;
+    mcb_run_t *runs; /* kmalloc'd, sorted by vbo */
+} mcb_t;
+#define MCB_MAGIC 0x4D434231u
+static void mcb_sort(mcb_t *m)
+{
+    u32 i, j;
+    for (i = 1; i < m->n; i++) {
+        mcb_run_t k = m->runs[i];
+        j = i;
+        while (j > 0 && m->runs[j - 1].vbo > k.vbo) {
+            m->runs[j] = m->runs[j - 1]; j--;
+        }
+        m->runs[j] = k;
+    }
+}
+static void mcb_reset(mcb_t *m)
+{
+    if (!m) return;
+    if (m->magic == MCB_MAGIC && m->runs) kfree(m->runs);
+    memset(m, 0, sizeof(*m));
+    m->magic = MCB_MAGIC;
+}
+static int mcb_reserve(mcb_t *m, u32 need)
+{
+    u32 ncap;
+    mcb_run_t *nr;
+    if (need <= m->cap) return 1;
+    ncap = m->cap ? m->cap * 2 : 8;
+    while (ncap < need) ncap *= 2;
+    nr = (mcb_run_t *)kmalloc((u64)ncap * sizeof(mcb_run_t));
+    if (!nr) return 0;
+    if (m->runs) {
+        if (m->n) memcpy(nr, m->runs, (u64)m->n * sizeof(mcb_run_t));
+        kfree(m->runs);
+    }
+    m->runs = nr;
+    m->cap = ncap;
+    return 1;
+}
 static void mcb_add(mcb_t *m, u64 vbo, u64 lbo, u64 len)
 {
-    u32 i; if (!m || !len) return;
-    if (vbo != (u64)-1) for (i = 0; i < m->n; i++) if (m->r[i].vbo <= vbo && vbo <= m->r[i].vbo + m->r[i].len) { u64 e = vbo + len; if (e > m->r[i].vbo + m->r[i].len) m->r[i].len = e - m->r[i].vbo; return; }
-    if (m->n < MCB_MAX) { m->r[m->n].vbo = vbo; m->r[m->n].lbo = lbo; m->r[m->n].len = len; m->n++; }
+    u32 i;
+    if (!m || !len) return;
+    if (m->magic != MCB_MAGIC) mcb_reset(m);
+    if (vbo == (u64)-1) return; /* sparse placeholder */
+    for (i = 0; i < m->n; i++) {
+        u64 rs = m->runs[i].vbo, re = rs + m->runs[i].len;
+        if (vbo >= rs && vbo < re) {
+            if (vbo + len > re) m->runs[i].len = (vbo + len) - rs;
+            return;
+        }
+        if (vbo == re && lbo == m->runs[i].lbo + m->runs[i].len) {
+            m->runs[i].len += len; /* merge physically contiguous run */
+            return;
+        }
+    }
+    if (!mcb_reserve(m, m->n + 1)) return;
+    m->runs[m->n].vbo = vbo;
+    m->runs[m->n].lbo = lbo;
+    m->runs[m->n].len = len;
+    m->n++;
+    mcb_sort(m);
 }
-static u8 mcb_lookup(mcb_t *m, u64 vbo, u64 *lbo, u64 *len)
-{ u32 i; if (!m) return 0; for (i = 0; i < m->n; i++) if (vbo >= m->r[i].vbo && vbo < m->r[i].vbo + m->r[i].len) { if (lbo) *lbo = m->r[i].lbo + (vbo - m->r[i].vbo); if (len) *len = m->r[i].len - (vbo - m->r[i].vbo); return 1; } return 0; }
-static u8 mcb_lookup_last(mcb_t *m, u64 *vbo, u64 *lbo, u64 *len)
-{ u32 i; u64 bestv = 0, bestl = 0, bestn = 0; u8 f = 0; if (!m) return 0; for (i = 0; i < m->n; i++) if (!f || m->r[i].vbo + m->r[i].len > bestv + bestn) { bestv = m->r[i].vbo; bestl = m->r[i].lbo; bestn = m->r[i].len; f = 1; } if (vbo) *vbo = bestv; if (lbo) *lbo = bestl; if (len) *len = bestn; return f; }
+static u8 mcb_lookup(mcb_t *m, u64 vbo, u64 *lbo, u64 *len, u32 *idx)
+{
+    u32 i;
+    if (!m || m->magic != MCB_MAGIC) return 0;
+    for (i = 0; i < m->n; i++) {
+        u64 s = m->runs[i].vbo, e = s + m->runs[i].len;
+        if (vbo >= s && vbo < e) {
+            if (lbo) *lbo = m->runs[i].lbo + (vbo - s);
+            if (len) *len = e - vbo;
+            if (idx) *idx = i;
+            return 1;
+        }
+    }
+    return 0;
+}
+static u8 mcb_lookup_last(mcb_t *m, u64 *vbo, u64 *lbo, u64 *len, u32 *idx)
+{
+    u32 i; u64 bestv = 0, bestl = 0, bestn = 0; u8 f = 0;
+    if (!m || m->magic != MCB_MAGIC) return 0;
+    for (i = 0; i < m->n; i++) {
+        if (!f || m->runs[i].vbo + m->runs[i].len > bestv + bestn) {
+            bestv = m->runs[i].vbo; bestl = m->runs[i].lbo; bestn = m->runs[i].len; f = 1;
+            if (idx) *idx = i;
+        }
+    }
+    if (!f) return 0;
+    if (vbo) *vbo = bestv;
+    if (lbo) *lbo = bestl;
+    if (len) *len = bestn;
+    return 1;
+}
 static void mcb_remove(mcb_t *m, u64 vbo, u64 len)
 {
-    u32 i; if (!m) return;
-    for (i = 0; i < m->n; i++) if (m->r[i].vbo <= vbo && vbo < m->r[i].vbo + m->r[i].len) {
-        u64 end = m->r[i].vbo + m->r[i].len, cut = vbo + len; if (cut > end) cut = end;
-        if (vbo == m->r[i].vbo) { m->r[i].vbo = cut; m->r[i].lbo += cut - vbo; m->r[i].len = end - cut; }
-        else if (cut == end) m->r[i].len = vbo - m->r[i].vbo;
-        else { if (m->n < MCB_MAX) { m->r[m->n].vbo = cut; m->r[m->n].lbo = m->r[i].lbo + (cut - m->r[i].vbo); m->r[m->n].len = end - cut; m->n++; } m->r[i].len = vbo - m->r[i].vbo; }
-        if (m->r[i].len == 0) { m->r[i] = m->r[m->n - 1]; m->n--; }
+    u32 i;
+    if (!m || m->magic != MCB_MAGIC || !len) return;
+    for (i = 0; i < m->n; i++) {
+        u64 rs = m->runs[i].vbo, re = rs + m->runs[i].len;
+        if (vbo < rs || vbo >= re) continue;
+        if (vbo + len > re) len = re - vbo;
+        if (vbo == rs) {
+            m->runs[i].vbo = vbo + len;
+            m->runs[i].lbo += len;
+            m->runs[i].len = re - (vbo + len);
+        } else if (vbo + len == re) {
+            m->runs[i].len = vbo - rs;
+        } else {
+            u64 lbo2 = m->runs[i].lbo + (vbo + len - rs);
+            if (!mcb_reserve(m, m->n + 1)) return;
+            m->runs[m->n].vbo = vbo + len;
+            m->runs[m->n].lbo = lbo2;
+            m->runs[m->n].len = re - (vbo + len);
+            m->n++;
+            m->runs[i].len = vbo - rs;
+            mcb_sort(m);
+        }
+        if (m->runs[i].len == 0) {
+            for (u32 k = i + 1; k < m->n; k++) m->runs[k - 1] = m->runs[k];
+            m->n--;
+        }
         return;
     }
 }
@@ -66,9 +174,15 @@ EXPORT void FsRtlInitializeMcb(mcb_t *m, u32 pool) { (void)pool; mcb_reset(m); }
 EXPORT void FsRtlInitializeLargeMcb(mcb_t *m, u32 pool) { (void)pool; mcb_reset(m); }
 EXPORT void FsRtlInitializeBaseMcb(mcb_t *m, u32 pool) { (void)pool; mcb_reset(m); }
 EXPORT void FsRtlInitializeBaseMcbEx(mcb_t *m, u32 pool, u32 a) { (void)pool; (void)a; mcb_reset(m); }
-EXPORT void FsRtlUninitializeMcb(mcb_t *m) { mcb_reset(m); }
-EXPORT void FsRtlUninitializeLargeMcb(mcb_t *m) { mcb_reset(m); }
-EXPORT void FsRtlUninitializeBaseMcb(mcb_t *m) { mcb_reset(m); }
+static void mcb_uninit(mcb_t *m)
+{
+    if (!m) return;
+    if (m->magic == MCB_MAGIC && m->runs) kfree(m->runs);
+    memset(m, 0, sizeof(*m));
+}
+EXPORT void FsRtlUninitializeMcb(mcb_t *m) { mcb_uninit(m); }
+EXPORT void FsRtlUninitializeLargeMcb(mcb_t *m) { mcb_uninit(m); }
+EXPORT void FsRtlUninitializeBaseMcb(mcb_t *m) { mcb_uninit(m); }
 void FsRtlResetMcb(mcb_t *m) { mcb_reset(m); }
 EXPORT void FsRtlResetLargeMcb(mcb_t *m, u16 a) { (void)a; mcb_reset(m); }
 EXPORT void FsRtlResetBaseMcb(mcb_t *m) { mcb_reset(m); }
@@ -79,27 +193,55 @@ EXPORT void FsRtlAddBaseMcbEntryEx(mcb_t *m, u64 vbo, u64 lbo, u64 len) { mcb_ad
 EXPORT void FsRtlRemoveMcbEntry(mcb_t *m, u64 vbo, u64 len) { mcb_remove(m, vbo, len); }
 EXPORT void FsRtlRemoveLargeMcbEntry(mcb_t *m, u64 vbo, u64 len) { mcb_remove(m, vbo, len); }
 EXPORT void FsRtlRemoveBaseMcbEntry(mcb_t *m, u64 vbo, u64 len) { mcb_remove(m, vbo, len); }
-EXPORT u8 FsRtlLookupMcbEntry(mcb_t *m, u64 vbo, u64 *lbo, u64 *len, u32 *idx) { if (idx) *idx = 0; return mcb_lookup(m, vbo, lbo, len); }
-EXPORT u8 FsRtlLookupLargeMcbEntry(mcb_t *m, u64 vbo, u64 *lbo, u64 *len, u64 *a, u32 *idx) { (void)a; if (idx) *idx = 0; return mcb_lookup(m, vbo, lbo, len); }
-EXPORT u8 FsRtlLookupBaseMcbEntry(mcb_t *m, u64 vbo, u64 *lbo, u64 *len, u32 *idx) { if (idx) *idx = 0; return mcb_lookup(m, vbo, lbo, len); }
-EXPORT u8 FsRtlLookupLastMcbEntry(mcb_t *m, u64 *vbo, u64 *lbo) { return mcb_lookup_last(m, vbo, lbo, 0); }
-EXPORT u8 FsRtlLookupLastLargeMcbEntry(mcb_t *m, u64 *vbo, u64 *lbo) { return mcb_lookup_last(m, vbo, lbo, 0); }
-EXPORT u8 FsRtlLookupLastBaseMcbEntry(mcb_t *m, u64 *vbo, u64 *lbo) { return mcb_lookup_last(m, vbo, lbo, 0); }
-EXPORT u8 FsRtlLookupLastLargeMcbEntryAndIndex(mcb_t *m, u64 *vbo, u64 *lbo, u32 *idx) { if (idx) *idx = m ? m->n : 0; return mcb_lookup_last(m, vbo, lbo, 0); }
-EXPORT u8 FsRtlLookupLastBaseMcbEntryAndIndex(mcb_t *m, u64 *vbo, u64 *lbo, u32 *idx) { return FsRtlLookupLastLargeMcbEntryAndIndex(m, vbo, lbo, idx); }
-EXPORT u32 FsRtlNumberOfRunsInMcb(mcb_t *m) { return m ? m->n : 0; }
-EXPORT u32 FsRtlNumberOfRunsInLargeMcb(mcb_t *m) { return m ? m->n : 0; }
-EXPORT u32 FsRtlNumberOfRunsInBaseMcb(mcb_t *m) { return m ? m->n : 0; }
+EXPORT u8 FsRtlLookupMcbEntry(mcb_t *m, u64 vbo, u64 *lbo, u64 *len, u32 *idx) { return mcb_lookup(m, vbo, lbo, len, idx); }
+EXPORT u8 FsRtlLookupLargeMcbEntry(mcb_t *m, u64 vbo, u64 *lbo, u64 *len, u64 *a, u32 *idx) { (void)a; return mcb_lookup(m, vbo, lbo, len, idx); }
+EXPORT u8 FsRtlLookupBaseMcbEntry(mcb_t *m, u64 vbo, u64 *lbo, u64 *len, u32 *idx) { return mcb_lookup(m, vbo, lbo, len, idx); }
+EXPORT u8 FsRtlLookupLastMcbEntry(mcb_t *m, u64 *vbo, u64 *lbo) { return mcb_lookup_last(m, vbo, lbo, 0, 0); }
+EXPORT u8 FsRtlLookupLastLargeMcbEntry(mcb_t *m, u64 *vbo, u64 *lbo) { return mcb_lookup_last(m, vbo, lbo, 0, 0); }
+EXPORT u8 FsRtlLookupLastBaseMcbEntry(mcb_t *m, u64 *vbo, u64 *lbo) { return mcb_lookup_last(m, vbo, lbo, 0, 0); }
+EXPORT u8 FsRtlLookupLastLargeMcbEntryAndIndex(mcb_t *m, u64 *vbo, u64 *lbo, u32 *idx) { return mcb_lookup_last(m, vbo, lbo, 0, idx); }
+EXPORT u8 FsRtlLookupLastBaseMcbEntryAndIndex(mcb_t *m, u64 *vbo, u64 *lbo, u32 *idx) { return mcb_lookup_last(m, vbo, lbo, 0, idx); }
+EXPORT u32 FsRtlNumberOfRunsInMcb(mcb_t *m) { return (m && m->magic == MCB_MAGIC) ? m->n : 0; }
+EXPORT u32 FsRtlNumberOfRunsInLargeMcb(mcb_t *m) { return FsRtlNumberOfRunsInMcb(m); }
+EXPORT u32 FsRtlNumberOfRunsInBaseMcb(mcb_t *m) { return FsRtlNumberOfRunsInMcb(m); }
 EXPORT u8 FsRtlGetNextMcbEntry(mcb_t *m, u32 idx, u64 *vbo, u64 *lbo, u64 *len)
-{ if (!m || idx >= m->n) return 0; if (vbo) *vbo = m->r[idx].vbo; if (lbo) *lbo = m->r[idx].lbo; if (len) *len = m->r[idx].len; return 1; }
+{ if (!m || m->magic != MCB_MAGIC || idx >= m->n) return 0; if (vbo) *vbo = m->runs[idx].vbo; if (lbo) *lbo = m->runs[idx].lbo; if (len) *len = m->runs[idx].len; return 1; }
 EXPORT u8 FsRtlGetNextLargeMcbEntry(mcb_t *m, u32 idx, u64 *vbo, u64 *lbo, u64 *len) { return FsRtlGetNextMcbEntry(m, idx, vbo, lbo, len); }
 EXPORT u8 FsRtlGetNextBaseMcbEntry(mcb_t *m, u32 idx, u64 *vbo, u64 *lbo, u64 *len) { return FsRtlGetNextMcbEntry(m, idx, vbo, lbo, len); }
 EXPORT void FsRtlTruncateMcb(mcb_t *m, u64 vbo)
-{ u32 i; if (!m) return; for (i = 0; i < m->n; i++) { if (m->r[i].vbo >= vbo) { m->r[i] = m->r[m->n - 1]; m->n--; i--; } else if (m->r[i].vbo + m->r[i].len > vbo) m->r[i].len = vbo - m->r[i].vbo; } }
+{
+    u32 i;
+    if (!m || m->magic != MCB_MAGIC) return;
+    for (i = 0; i < m->n; ) {
+        u64 s = m->runs[i].vbo;
+        if (s >= vbo) { m->runs[i] = m->runs[m->n - 1]; m->n--; continue; }
+        if (s + m->runs[i].len > vbo) m->runs[i].len = vbo - s;
+        i++;
+    }
+    mcb_sort(m);
+}
 EXPORT void FsRtlTruncateLargeMcb(mcb_t *m, u64 vbo) { FsRtlTruncateMcb(m, vbo); }
 EXPORT void FsRtlTruncateBaseMcb(mcb_t *m, u64 vbo) { FsRtlTruncateMcb(m, vbo); }
 u8 FsRtlSplitMcb(mcb_t *m, u64 vbo, u64 len)
-{ u32 i; if (!m) return 0; for (i = 0; i < m->n; i++) if (vbo > m->r[i].vbo && vbo < m->r[i].vbo + m->r[i].len) { u64 e = m->r[i].vbo + m->r[i].len; if (m->n >= MCB_MAX) return 0; m->r[m->n].vbo = vbo; m->r[m->n].lbo = m->r[i].lbo + (vbo - m->r[i].vbo); m->r[m->n].len = e - vbo; m->n++; m->r[i].len = vbo - m->r[i].vbo; (void)len; return 1; } return 0; }
+{
+    u32 i;
+    (void)len;
+    if (!m || m->magic != MCB_MAGIC) return 0;
+    for (i = 0; i < m->n; i++) {
+        u64 s = m->runs[i].vbo, e = s + m->runs[i].len;
+        if (vbo > s && vbo < e) {
+            if (!mcb_reserve(m, m->n + 1)) return 0;
+            m->runs[m->n].vbo = vbo;
+            m->runs[m->n].lbo = m->runs[i].lbo + (vbo - s);
+            m->runs[m->n].len = e - vbo;
+            m->n++;
+            m->runs[i].len = vbo - s;
+            mcb_sort(m);
+            return 1;
+        }
+    }
+    return 0;
+}
 EXPORT u8 FsRtlSplitLargeMcb(mcb_t *m, u64 vbo, u64 len) { return FsRtlSplitMcb(m, vbo, len); }
 EXPORT u8 FsRtlSplitBaseMcb(mcb_t *m, u64 vbo, u64 len) { return FsRtlSplitMcb(m, vbo, len); }
 
@@ -118,40 +260,232 @@ EXPORT void FsRtlUpdateDiskCounters(void *dev, u64 a, u64 b, u64 c, u64 d) { (vo
 u32 FsRtlBlockInFileAllocation(void *a) { (void)a; return 0; }
 EXPORT void *FsRtlGetCurrentProcessLoaderList(void) { return 0; }
 
-/* ---------------- tunnel cache ---------------- */
-typedef struct { u32 used; u64 h; u8 data[128]; u32 len; } tun_t;
-static tun_t g_tunnel[32];
-EXPORT void FsRtlInitializeTunnelCache(tun_t *c) { (void)c; memset(g_tunnel, 0, sizeof(g_tunnel)); }
-EXPORT void FsRtlDeleteTunnelCache(tun_t *c) { (void)c; memset(g_tunnel, 0, sizeof(g_tunnel)); }
+/* ---------------- tunnel cache ----------------
+ * Dynamically allocated key/name -> data entries (no 32-entry/128-byte cap).
+ */
+typedef struct tun_node {
+    u64 key;
+    u32 flags;
+    u32 data_len;
+    u32 name_len;
+    u32 short_len;
+    WCHAR *name_buf;
+    WCHAR *short_buf;
+    void *data;
+    struct tun_node *next;
+} tun_node_t;
+typedef struct {
+    tun_node_t *head;
+    u32 count;
+    u32 magic;
+} tun_t;
+#define TUNNEL_MAGIC 0x54554E31u
+static tun_t g_tunnel_default;
+static tun_t *tun_use(tun_t *c)
+{
+    if (c) { c->magic = TUNNEL_MAGIC; return c; }
+    g_tunnel_default.magic = TUNNEL_MAGIC;
+    return &g_tunnel_default;
+}
+static int tun_name_eq(const WCHAR *a, u32 alen, const WCHAR *b, u32 blen)
+{
+    if (!a || !b) return 1;
+    if (alen != blen) return 0;
+    for (u32 i = 0; i < alen / 2; i++)
+        if (t_unicode_lower(a[i]) != t_unicode_lower(b[i])) return 0;
+    return 1;
+}
+static void tun_free_nodes(tun_t *c)
+{
+    tun_node_t *n = c->head, *next;
+    while (n) {
+        next = n->next;
+        if (n->name_buf) kfree(n->name_buf);
+        if (n->short_buf) kfree(n->short_buf);
+        if (n->data) kfree(n->data);
+        kfree(n);
+        n = next;
+    }
+    c->head = NULL;
+    c->count = 0;
+}
+EXPORT void FsRtlInitializeTunnelCache(tun_t *c) { tun_t *t = tun_use(c); memset(t, 0, sizeof(*t)); t->magic = TUNNEL_MAGIC; }
+EXPORT void FsRtlDeleteTunnelCache(tun_t *c) { tun_t *t = c ? c : &g_tunnel_default; if (t->magic == TUNNEL_MAGIC) tun_free_nodes(t); }
 EXPORT void FsRtlAddToTunnelCache(tun_t *c, u64 key, UNICODE_STRING *name, UNICODE_STRING *shortn, u8 a, u32 len, void *data)
-{ u32 i; (void)c; (void)a; if (!data || len > 128) return; for (i = 0; i < 32; i++) if (g_tunnel[i].used && g_tunnel[i].h == key) { memcpy(g_tunnel[i].data, data, len); g_tunnel[i].len = len; return; } for (i = 0; i < 32; i++) if (!g_tunnel[i].used) { g_tunnel[i].used = 1; g_tunnel[i].h = key; memcpy(g_tunnel[i].data, data, len); g_tunnel[i].len = len; (void)name; (void)shortn; return; } }
+{
+    tun_t *t = tun_use(c);
+    tun_node_t *n;
+    if (!data || !len) return;
+    for (n = t->head; n; n = n->next) {
+        if (n->key == key && tun_name_eq(n->name_buf, n->name_len,
+                name ? name->Buffer : NULL, name ? name->Length : 0)) {
+            void *nd = kmalloc(len);
+            if (!nd) return;
+            memcpy(nd, data, len);
+            if (n->data) kfree(n->data);
+            n->data = nd; n->data_len = len; n->flags = a;
+            if (shortn && shortn->Buffer && shortn->Length) {
+                if (n->short_buf) kfree(n->short_buf);
+                n->short_buf = (WCHAR *)kmalloc(shortn->Length);
+                if (n->short_buf) { memcpy(n->short_buf, shortn->Buffer, shortn->Length); n->short_len = shortn->Length; }
+            }
+            return;
+        }
+    }
+    n = (tun_node_t *)kmalloc(sizeof(tun_node_t));
+    if (!n) return;
+    memset(n, 0, sizeof(*n));
+    n->key = key; n->flags = a; n->data_len = len;
+    n->data = kmalloc(len);
+    if (!n->data) { kfree(n); return; }
+    memcpy(n->data, data, len);
+    if (name && name->Buffer && name->Length) {
+        n->name_buf = (WCHAR *)kmalloc(name->Length);
+        if (n->name_buf) { memcpy(n->name_buf, name->Buffer, name->Length); n->name_len = name->Length; }
+    }
+    if (shortn && shortn->Buffer && shortn->Length) {
+        n->short_buf = (WCHAR *)kmalloc(shortn->Length);
+        if (n->short_buf) { memcpy(n->short_buf, shortn->Buffer, shortn->Length); n->short_len = shortn->Length; }
+    }
+    n->next = t->head; t->head = n; t->count++;
+}
 EXPORT void FsRtlAddToTunnelCacheEx(tun_t *c, u64 key, UNICODE_STRING *name, UNICODE_STRING *shortn, u8 a, u32 len, void *data, u32 b)
 { (void)b; FsRtlAddToTunnelCache(c, key, name, shortn, a, len, data); }
 EXPORT u8 FsRtlFindInTunnelCache(tun_t *c, u64 key, UNICODE_STRING *name, UNICODE_STRING *shortn, u32 *len, void *data)
-{ u32 i; (void)c; (void)name; (void)shortn; for (i = 0; i < 32; i++) if (g_tunnel[i].used && g_tunnel[i].h == key) { memcpy(data, g_tunnel[i].data, g_tunnel[i].len); if (len) *len = g_tunnel[i].len; return 1; } return 0; }
-EXPORT u8 FsRtlFindInTunnelCacheEx(tun_t *c, u64 key, UNICODE_STRING *name, UNICODE_STRING *shortn, u32 *len, void *data, u32 a, u32 *b)
-{ (void)a; if (b) *b = 0; return FsRtlFindInTunnelCache(c, key, name, shortn, len, data); }
-EXPORT u8 FsRtlDeleteKeyFromTunnelCache(tun_t *c, u64 key)
-{ u32 i; (void)c; for (i = 0; i < 32; i++) if (g_tunnel[i].used && g_tunnel[i].h == key) { g_tunnel[i].used = 0; return 1; } return 0; }
-
-/* ---------------- per-file / per-stream context ---------------- */
-typedef struct ctx_node { void *obj; void *ctx; struct ctx_node *next; } ctx_node_t;
-static ctx_node_t g_ctx_nodes[64];
-static void *ctx_lookup(void *obj, void *outp, u8 remove)
 {
-    u32 i; for (i = 0; i < 64; i++) if (g_ctx_nodes[i].obj == obj && obj) { void *c = g_ctx_nodes[i].ctx; if (remove) { g_ctx_nodes[i].obj = 0; g_ctx_nodes[i].ctx = 0; } if (outp) *(void **)outp = c; return c; } if (outp) *(void **)outp = 0; return 0;
+    tun_t *t = c ? c : &g_tunnel_default;
+    tun_node_t *n;
+    if (t->magic != TUNNEL_MAGIC) return 0;
+    for (n = t->head; n; n = n->next) {
+        if (n->key != key) continue;
+        if (name && name->Buffer && name->Length &&
+            !tun_name_eq(n->name_buf, n->name_len, name->Buffer, name->Length)) continue;
+        if (len && *len && *len < n->data_len) return 0;
+        if (data && n->data) memcpy(data, n->data, n->data_len);
+        if (len) *len = n->data_len;
+        if (shortn && shortn->Buffer && shortn->MaximumLength >= n->short_len && n->short_buf) {
+            memcpy(shortn->Buffer, n->short_buf, n->short_len);
+            shortn->Length = (USHORT)n->short_len;
+        } else if (shortn) shortn->Length = 0;
+        return 1;
+    }
+    return 0;
 }
-EXPORT u32 FsRtlInsertPerFileContext(void *obj, void *ctx, void *hint) { (void)hint; u32 i; if (!obj) return STATUS_INVALID_PARAMETER; for (i = 0; i < 64; i++) if (g_ctx_nodes[i].obj == obj) { g_ctx_nodes[i].ctx = ctx; return 0; } for (i = 0; i < 64; i++) if (!g_ctx_nodes[i].obj) { g_ctx_nodes[i].obj = obj; g_ctx_nodes[i].ctx = ctx; return 0; } return STATUS_INSUFFICIENT_RESOURCES; }
-EXPORT u32 FsRtlInsertPerFileObjectContext(void *obj, void *ctx, void *hint) { return FsRtlInsertPerFileContext(obj, ctx, hint); }
-EXPORT u32 FsRtlInsertPerStreamContext(void *obj, void *ctx, void *hint) { return FsRtlInsertPerFileContext(obj, ctx, hint); }
-EXPORT void *FsRtlLookupPerFileContext(void *obj, void *hint) { void *c; (void)hint; ctx_lookup(obj, &c, 0); return c; }
-EXPORT void *FsRtlLookupPerFileObjectContext(void *obj, void *hint) { return FsRtlLookupPerFileContext(obj, hint); }
-EXPORT void *FsRtlLookupPerStreamContextInternal(void *obj, void *hint) { return FsRtlLookupPerFileContext(obj, hint); }
-EXPORT void *FsRtlRemovePerFileContext(void *obj, void *hint) { void *c; (void)hint; ctx_lookup(obj, &c, 1); return c; }
-EXPORT void *FsRtlRemovePerFileObjectContext(void *obj, void *hint) { return FsRtlRemovePerFileContext(obj, hint); }
-EXPORT void *FsRtlRemovePerStreamContext(void *obj, void *hint) { return FsRtlRemovePerFileContext(obj, hint); }
-EXPORT void FsRtlTeardownPerFileContexts(void *obj) { u32 i; for (i = 0; i < 64; i++) if (g_ctx_nodes[i].obj == obj) { g_ctx_nodes[i].obj = 0; g_ctx_nodes[i].ctx = 0; } }
-EXPORT void FsRtlTeardownPerStreamContexts(void *obj) { FsRtlTeardownPerFileContexts(obj); }
+EXPORT u8 FsRtlFindInTunnelCacheEx(tun_t *c, u64 key, UNICODE_STRING *name, UNICODE_STRING *shortn,
+                                   u32 *len, void *data, u32 a, u32 *b)
+{
+    (void)a; if (b) *b = 0;
+    return FsRtlFindInTunnelCache(c, key, name, shortn, len, data);
+}
+EXPORT u8 FsRtlDeleteKeyFromTunnelCache(tun_t *c, u64 key)
+{
+    tun_t *t = c ? c : &g_tunnel_default;
+    tun_node_t **pp, *n;
+    u8 removed = 0;
+    if (t->magic != TUNNEL_MAGIC) return 0;
+    pp = &t->head;
+    while ((n = *pp) != NULL) {
+        if (n->key == key) {
+            *pp = n->next;
+            if (n->name_buf) kfree(n->name_buf);
+            if (n->short_buf) kfree(n->short_buf);
+            if (n->data) kfree(n->data);
+            kfree(n);
+            t->count--;
+            removed = 1;
+        } else pp = &n->next;
+    }
+    return removed;
+}
+
+/* ---------------- per-file / per-stream context ----------------
+ * Real circular doubly-linked FSRTL_PER_FILE_CONTEXT lists rooted at the
+ * caller's PVOID* pointer; supports arbitrary count, OwnerId/InstanceId
+ * matching and FreeCallback invocation during teardown.
+ */
+typedef struct fsrtl_ctx {
+    LIST_ENTRY Links;
+    void *OwnerId;
+    void *InstanceId;
+    void (*FreeCallback)(void *);
+} fsrtl_ctx_t;
+static fsrtl_ctx_t *ctx_head(void **headp) { return (fsrtl_ctx_t *)(headp ? *headp : NULL); }
+EXPORT u32 FsRtlInsertPerFileContext(void **headp, fsrtl_ctx_t *ptr)
+{
+    fsrtl_ctx_t *head;
+    if (!headp || !ptr) return STATUS_INVALID_PARAMETER;
+    head = ctx_head(headp);
+    InitializeListHead(&ptr->Links); /* self loop if first */
+    if (!head) {
+        *headp = ptr;
+        return 0;
+    }
+    InsertTailList(&head->Links, &ptr->Links);
+    return 0;
+}
+EXPORT u32 FsRtlInsertPerFileObjectContext(void **headp, fsrtl_ctx_t *ptr)
+{ return FsRtlInsertPerFileContext(headp, ptr); }
+EXPORT u32 FsRtlInsertPerStreamContext(void **headp, fsrtl_ctx_t *ptr)
+{ return FsRtlInsertPerFileContext(headp, ptr); }
+EXPORT fsrtl_ctx_t *FsRtlLookupPerFileContext(void **headp, void *owner, void *instance)
+{
+    fsrtl_ctx_t *head = ctx_head(headp), *c;
+    if (!head) return NULL;
+    c = head;
+    do {
+        if ((!owner || c->OwnerId == owner) && (!instance || c->InstanceId == instance))
+            return c;
+        c = (fsrtl_ctx_t *)c->Links.Flink;
+    } while (c && c != head);
+    return NULL;
+}
+EXPORT fsrtl_ctx_t *FsRtlLookupPerFileObjectContext(void **headp, void *owner, void *instance)
+{ return FsRtlLookupPerFileContext(headp, owner, instance); }
+EXPORT fsrtl_ctx_t *FsRtlLookupPerStreamContextInternal(void **headp, void *owner, void *instance)
+{ return FsRtlLookupPerFileContext(headp, owner, instance); }
+EXPORT fsrtl_ctx_t *FsRtlRemovePerFileContext(void **headp, void *owner, void *instance)
+{
+    fsrtl_ctx_t *head = ctx_head(headp), *c;
+    if (!head) return NULL;
+    c = head;
+    do {
+        if ((!owner || c->OwnerId == owner) && (!instance || c->InstanceId == instance)) {
+            if (c == head) {
+                fsrtl_ctx_t *next = (fsrtl_ctx_t *)c->Links.Flink;
+                if (next == c) *headp = NULL;
+                else {
+                    c->Links.Blink->Flink = c->Links.Flink;
+                    c->Links.Flink->Blink = c->Links.Blink;
+                    *headp = next;
+                }
+            } else {
+                RemoveEntryList(&c->Links);
+            }
+            c->Links.Flink = NULL;
+            c->Links.Blink = NULL;
+            return c;
+        }
+        c = (fsrtl_ctx_t *)c->Links.Flink;
+    } while (c && c != head);
+    return NULL;
+}
+EXPORT fsrtl_ctx_t *FsRtlRemovePerFileObjectContext(void **headp, void *owner, void *instance)
+{ return FsRtlRemovePerFileContext(headp, owner, instance); }
+EXPORT fsrtl_ctx_t *FsRtlRemovePerStreamContext(void **headp, void *owner, void *instance)
+{ return FsRtlRemovePerFileContext(headp, owner, instance); }
+EXPORT void FsRtlTeardownPerFileContexts(void **headp)
+{
+    fsrtl_ctx_t *c, *n;
+    if (!headp) return;
+    for (;;) {
+        c = (fsrtl_ctx_t *)*headp;
+        if (!c) break;
+        n = (fsrtl_ctx_t *)c->Links.Flink;
+        *headp = (n == c) ? NULL : n;
+        if (c->FreeCallback) c->FreeCallback(c);
+    }
+}
+EXPORT void FsRtlTeardownPerStreamContexts(void **headp) { FsRtlTeardownPerFileContexts(headp); }
 
 /* ---------------- misc FsRtl ---------------- */
 EXPORT u8 FsRtlIsFatDbcsLegal(UNICODE_STRING *name, u8 a, u8 b, u8 c)
@@ -237,7 +571,6 @@ EXPORT u32 FsRtlKernelFsControlFile(void *file, void *a, u32 b, void *c, u32 d, 
 EXPORT void FsRtlPostPagingFileStackOverflow(void *a, void *b, void *c) { (void)a; (void)b; (void)c; }
 EXPORT void FsRtlPostStackOverflow(void *a, void *b, void *c) { (void)a; (void)b; (void)c; }
 EXPORT void FsRtlProcessFileLock(void *a, void *b, void *c) { (void)a; (void)b; (void)c; }
-EXPORT u32 FsRtlPrivateLock(void *a, void *b) { (void)a; (void)b; return 0; }
 EXPORT void FsRtlLogCcFlushError(void *a, void *b, u32 c, u64 d, u32 e) { (void)a; (void)b; (void)c; (void)d; (void)e; }
 EXPORT void FsRtlSendModernAppTermination(void *a, u32 b, void *c) { (void)a; (void)b; (void)c; }
 EXPORT u32 FsRtlSetDriverBacking(void *a, void *b) { (void)a; (void)b; return 0; }

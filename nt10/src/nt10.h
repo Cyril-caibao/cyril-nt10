@@ -40,6 +40,11 @@ typedef struct _NT10_BOOT_INFO {
     u64 compat_pypth;
     u64 compat_pypth_size;
     u64 compat_flags;
+    /* Round-3 experiment payloads: tool PE probe + custom python cmdline */
+    u64 compat_tool_exe;
+    u64 compat_tool_exe_size;
+    u64 compat_cmdline;
+    u64 compat_cmdline_size;
 } NT10_BOOT_INFO;
 
 /* arch.c / arch.S */
