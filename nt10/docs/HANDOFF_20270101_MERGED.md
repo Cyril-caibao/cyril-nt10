@@ -1,6 +1,7 @@
 # NT10 交接文档 — 合并 `origin/nt10-exc-seh-port`（2027-01-01）
 
 > 仓库：`Cyril-caibao/cyril-nt10`，目标分支：`cyril-nt10`
+> 合并提交：`50be8b28`（父提交 `b2e48ad2` + `ca5c4ae8`，已推送到 `origin/cyril-nt10`）
 > 工作副本：`/home/user/Doubao/chats/38462684163848450/cyril-nt10`
 > 内核路线：保留自研 NT10 PE10 x64 私有内核；只选择性移植 ReactOS 子系统；不使用 Wine/兼容层；不伪造 PASS/截图。
 
@@ -52,6 +53,8 @@
 | `nt10krnl.pdb` | 487,424 B | `b038f487cef9a5f70d7148ab58e6f4c0f4a12b182ab8a9b0cf74307504e75560` |
 | `BOOTX64.EFI` | 17,125 B | `054e06e6b98942e8e087a8b217f8f8303996ead5c417c09f3a3d771a503668c0` |
 | `nt10krnl-esp.img` | 134,217,728 B | `745a133c350e846b645a0e31ba4e897c2f44ee02d498cc688daf57b954ff609e` |
+
+> `nt10krnl-esp.img`（128 MiB）因超过 GitHub 单文件 100 MB 限制，已从 Git 跟踪中排除并加入 `.gitignore`（`nt10/dist/*.img`），仅作为本地/交付包产物保留；其余 `dist/` 文件随提交入库。
 
 ### 4.2 QEMU 回归（全部在合并后的 ESP/内核上实测）
 
