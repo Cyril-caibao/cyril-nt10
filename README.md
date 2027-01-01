@@ -1,132 +1,51 @@
-<p align=center>
-  <a href="https://reactos.org/">
-    <img alt="ReactOS" src="https://reactos.org/wiki/images/0/02/ReactOS_logo.png">
-  </a>
-</p>
+# cyril-nt10
 
----
+`cyril-nt10` 是基于 ReactOS 仓库的 **NT10 自研内核 + ReactOS 定向移植**工作分支。
 
-<p align=center>
-  <a href="https://reactos.org/project-news/reactos-0416-released/">
-    <img alt="ReactOS 0.4.16 Release" src="https://img.shields.io/badge/release-0.4.16-0688CB.svg"></a>
-  <a href="https://reactos.org/download/">
-    <img alt="Download ReactOS" src="https://img.shields.io/badge/download-latest-0688CB.svg"></a>
-  <a href="https://sourceforge.net/projects/reactos/">
-    <img alt="SourceForge Download" src="https://img.shields.io/sourceforge/dm/reactos.svg?colorB=0688CB"></a>
-  <a href="https://github.com/reactos/reactos/blob/master/COPYING">
-    <img alt="License" src="https://img.shields.io/badge/license-GNU_GPL_2.0-0688CB.svg"></a>
-  <a href="https://reactos.org/donate/">
-    <img alt="Donate" src="https://img.shields.io/badge/%24-donate-E44E4A.svg"></a>
-  <a href="https://twitter.com/reactos">
-    <img alt="Follow on Twitter" src="https://img.shields.io/twitter/follow/reactos.svg?style=social&label=Follow%20%40reactos"></a>
-</p>
+- 当前主线分支：`cyril-nt10`（默认分支）
+- 上游参考：`reactos/reactos`（本仓库保留了完整 fork 关系，便于对照/挑选 ReactOS 实现）
+- 当前内核完整交接与源码快照：`nt10/`（原 NT10 项目 r7w，未丢弃）
+- ReactOS 定向移植说明：`nt10/docs/REACTOS_SELECTIVE_PORT.md`
 
-## Quick Links
-[Website](https://reactos.org/) &bull;
-[Official chat](https://chat.reactos.org/) &bull;
-[Wiki](https://reactos.org/wiki/) &bull;
-[Forum](https://reactos.org/forum/) &bull;
-[Community Discord](https://discord.gg/7knjvhT) &bull;
-[JIRA Bug Tracker](https://jira.reactos.org/issues/) &bull;
-[ReactOS Git mirror](https://git.reactos.org/) &bull;
-[Testman](https://reactos.org/testman/)
+## 路线说明
 
-## What is ReactOS?
+NT10 主线仍是自研 x64 PE10 内核 `nt10krnl.exe`，不是全量 ReactOS 替换。
+ReactOS 只作为**定向移植来源**：把对当前内核真实有帮助、边界清晰的子系统/算法搬进
+`nt10/src/`，同时保留原有启动链、PE10 布局、ring3 系统调用、调度与原版 Python 回归。
 
-ReactOS™ is an Open Source effort to develop a quality operating system that is compatible with applications and drivers written for the Microsoft® Windows™ NT family of operating systems (NT4, 2000, XP, 2003, Vista, 7).
+已挑选的 ReactOS 移植项（详见 `nt10/docs/REACTOS_SELECTIVE_PORT.md`）：
 
-The ReactOS project, although currently focused on Windows Server 2003 compatibility, is always keeping an eye toward compatibility with Windows Vista and future Windows NT releases.
+1. ReactOS AMD64 `RtlLookupFunctionEntry` / `RtlVirtualUnwind` / `RtlWalkFrameChain`（MIT）真实栈展开；
+2. ReactOS RTL AVL / Generic Table 真实树实现（BSD）；
+3. ReactOS lookaside list 缓存分配器语义（GPL，按 NT10 结构适配）；
+4. ReactOS DPC/Timer 队列语义（GPL，按 NT10 中断与调度适配）。
 
-The code of ReactOS is licensed under [GNU GPL 2.0](https://github.com/reactos/reactos/blob/master/COPYING).
+未移植桌面前端、explorer、Win32k、完整内核对象管理器/文件系统/注册表等大块代码；
+这些继续由 NT10 原生路径与后续迭代处理。
 
-### Product quality warning
+## 目录
 
-**ReactOS is currently an Alpha quality operating system.** This means that ReactOS is under heavy development and you have to be ready to encounter some problems. Different things may not work well and it can corrupt the data present on your hard disk. It is HIGHLY recommended to test ReactOS on a virtual machine or on a computer with no sensitive or critical data!
+- `nt10/`：NT10 自研内核源码、脚本、文档、测试证据与成品
+  - `src/`、`env/`、`docs/`、`logs/`、`analysis/`
+  - `dist/`：`nt10krnl.exe`、`nt10krnl.pdb`、`BOOTX64.EFI`、`SHA256SUMS.txt`
+- `nt10/docs/HANDOFF.md`：NT10 完整交接文档（历史 + 最新 §9.10）
+- `nt10/docs/PE10_ALIGNMENT.md`：与 Win10 19045 `ntoskrnl.exe` 的 PE10 对齐报告
+- 其余目录：ReactOS 上游源码树（未全量搬入 NT10，保留用于对照与溯源）
 
-## Building
+## 重建与回归
 
-![Build](https://github.com/reactos/reactos/workflows/Build/badge.svg) [![rosbewin.badge]][rosbewin.link] [![rosbeunix.badge]][rosbeunix.link] [![coverity.badge]][coverity.link]
+```bash
+cd nt10
+./env/build_nt10.sh
+timeout 130 ./env/run_qemu_m1.sh
+timeout 230 ./env/run_qemu_python.sh
+```
 
-To build the system it is strongly advised to use the _ReactOS Build Environment (RosBE)._
-Up-to-date versions for Windows and for Unix/GNU-Linux are available from our download page at: ["Build Environment"](https://reactos.org/wiki/Build_Environment).
+Linux 依赖见 `nt10/docs/ENV_STATUS.md` 与 `nt10/env/setup_env.sh`。
+原版 Python/JRE 与 Win10 提取文件不纳入 git，按 `nt10/docs/HANDOFF.md` 从既有资产/官方来源恢复。
 
-Alternatively one can use Microsoft Visual C++ (MSVC) version 2019+. Building with MSVC is covered here: ["Visual Studio or Microsoft Visual C++"](https://reactos.org/wiki/CMake#Visual_Studio_or_Microsoft_Visual_C.2B.2B).
+## 许可证
 
-See ["Building ReactOS"](https://reactos.org/wiki/Building_ReactOS) article for more details.
-
-### Binaries
-
-To build ReactOS you must run the `configure` script in the directory you want to have your build files. Choose `configure.cmd` or `configure.sh` depending on your system. Then run `ninja <modulename>` to build a module you want or just `ninja` to build all modules.
-
-### Bootable images
-
-To build a bootable CD image run `ninja bootcd` from the build directory. This will create a CD image with a filename `bootcd.iso`.
-
-You can always download fresh binary builds of bootable images from the ["Daily builds"](https://reactos.org/getbuilds/) page.
-
-## Installing
-
-By default, ReactOS currently can only be installed on a machine that has a FAT16 or FAT32 partition as the active (bootable) partition.
-The partition on which ReactOS is to be installed (which may or may not be the bootable partition) must also be formatted as FAT16 or FAT32.
-ReactOS Setup can format the partitions if needed.
-
-Starting with 0.4.10, ReactOS can be installed using the BtrFS file system. But consider this as an experimental feature and thus regressions not triggered on FAT setup may be observed.
-
-To install ReactOS from the bootable CD distribution, extract the archive contents. Then burn the CD image, boot from it, and follow the instructions.
-
-See ["Installing ReactOS"](https://reactos.org/wiki/Installing_ReactOS) Wiki page or [INSTALL](INSTALL) for more details.
-
-## Testing
-
-If you discover a bug in ReactOS search on JIRA first - it might be reported already. If not report the bug providing logs and as much information as possible.
-
-See ["File Bugs"](https://reactos.org/wiki/File_Bugs) for a guide.
-
-__NOTE:__ The bug tracker is _not_ for discussions. Please use our [official chat](https://chat.reactos.org/) or our [forum](https://reactos.org/forum/).
-
-## Contributing  [![prwelcome.badge]](https://reactos.org/wiki/Commiting_Changes)
-
-We are always looking for developers! Check [how to contribute](CONTRIBUTING.md) if you are willing to participate.
-
-__Legal notice__: If you have seen proprietary Microsoft Windows source code (including but not limited to the leaked Windows NT 3.5, NT 4, 2000 source code and the Windows Research Kernel), your contribution won't be accepted because of potential copyright violation.
-
-__AI tools__: Write PR descriptions and commit messages yourself, and label any other AI-generated text. See [details](CONTRIBUTING.md#ai-generated-communication).
-
-Try out cloud-based ReactOS development using Gitpod and Docker:
-
-[![Open in Gitpod](https://gitpod.io/button/open-in-gitpod.svg)](https://gitpod.io/#https://github.com/reactos/reactos)
-
-You can also support ReactOS by [donating](https://reactos.org/donate/)! We rely on our backers to maintain our servers and accelerate development by [hiring full-time devs](https://reactos.org/contributing/#paid-jobs).
-
-## More information
-
-ReactOS is a Free and Open Source operating system based on the Windows architecture,
-providing support for existing applications and drivers, and an alternative to the current dominant consumer operating system.
-
-It is not another wrapper built on Linux, like WINE. It does not attempt or plan to compete with WINE; in fact, the user-mode part of ReactOS is almost entirely WINE-based and our two teams have cooperated closely in the past.
-
-ReactOS is also not "yet another OS". It does not attempt to be a third player like any other alternative OS out there. People are not meant to uninstall Linux and use ReactOS instead; ReactOS is a replacement for Windows users who want a Windows replacement that behaves just like Windows.
-
-More information is available at: [reactos.org](https://reactos.org/).
-
-Also see the [media/doc](/media/doc/) subdirectory for some sparse notes.
-
-## Who is responsible
-
-Active devs are listed as members of [GitHub organization](https://github.com/orgs/reactos/people).
-See also the [CREDITS](CREDITS) file for others.
-
-## Code mirrors
-
-The main development is done on [GitHub](https://github.com/reactos/reactos). We have an [alternative mirror](https://git.reactos.org/?p=reactos.git) in case GitHub is down.
-
-There is also an obsolete [SVN archive repository](https://svn.reactos.org/reactos/) that is kept for historical purposes.
-
-[coverity.badge]:   https://scan.coverity.com/projects/205/badge.svg?flat=1
-[rosbewin.badge]:   https://img.shields.io/badge/RosBE_Windows-2.2.1-0688CB.svg
-[rosbeunix.badge]:  https://img.shields.io/badge/RosBE_Unix-2.2.1-0688CB.svg
-[prwelcome.badge]:  https://img.shields.io/badge/PR-welcome-0688CB.svg
-
-[coverity.link]:    https://scan.coverity.com/projects/205
-[rosbewin.link]:    https://sourceforge.net/projects/reactos/files/RosBE-Windows/i386/2.2.1/
-[rosbeunix.link]:   https://sourceforge.net/projects/reactos/files/RosBE-Unix/2.2.1/
+本仓库是 ReactOS fork，整体受 ReactOS 根目录 `COPYING` 约束。
+从 ReactOS 定向移植的文件保留原文件头许可证：`sdk/lib/rtl/amd64/unwind.c` 为 MIT，
+`sdk/lib/rtl/avltable.c` 与 `rtlavl.h` 为 BSD，其余 ReactOS 内核代码为 GPL。
