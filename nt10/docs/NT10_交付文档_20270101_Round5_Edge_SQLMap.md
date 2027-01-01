@@ -84,7 +84,7 @@
 | 导出 / 异常函数 / 重定位 / 节 / 导入 | 3,163 / 1,130 / 10,126（63 块）/ 33 节 / 0 |
 | `dist/nt10krnl.exe` | 920,208 B，SHA-256 `6d1e96b7f564847e6c42860b2a0e8b7f12b999a1af2eeae6865807469de41357` |
 | `dist/nt10krnl-esp.img`（默认 Python 包） | 67,108,864 B，SHA-256 `a0162bb8b401c036d16c8c7517b00885bd89b47278b72b8b6bdf60aac73e3ca3` |
-| QEMU 回归（python） | `PYTHON_ATTEMPT_EXIT status=0`，`NT10_SELFTEST_PASS` 自测含 reactos-port 全通过 |
+| QEMU 回归（python） | `PYTHON_ATTEMPT_EXIT status=0`，`[result] kernel selftest failures=0`，reactos-port 自测全 PASS |
 | **sqlmap** | **成功**：`1.10.12.501#dev`，退出 `PYTHON_ATTEMPT_EXIT status=0`，`SQLMAP_RUN_FINISHED`（`logs/qemu_sqlmap_serial.log`） |
 | **nmap** | 失败：`RESULT=UNSUPPORTED_MACHINE`（PE32 i386 无 WoW64）；`NMAP_PROBE_DONE`（`logs/qemu_nmap_serial.log`） |
 | **Microsoft Edge** | 失败（已从 PE 入口进入 `msedge_elf.dll` DllMain，停在 Chromium ImmediateCrash）；`logs/qemu_edge_serial.log`，脚本 `env/run_qemu_edge.sh` |
