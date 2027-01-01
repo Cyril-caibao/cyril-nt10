@@ -363,3 +363,31 @@ int sched_current_tid(void) {
 }
 u64 sched_context_switches(void) { return g_ctx_switches; }
 u64 sched_preemptions(void) { return g_preemptions; }
+
+/* NT10 SEH unwind helper: bounds of the kernel stack currently in use.
+ * Boot stack (g_kstack), IRQ stack (g_irq_kstack), syscall stack and
+ * per-thread stacks are separate mappings; unwinding must stay inside the
+ * active region. */
+extern u8 g_kstack_bottom[], g_kstack_top[];
+extern u8 g_irq_kstack_bottom[], g_irq_kstack_top[];
+extern u8 g_syscall_kstack_bottom[], g_syscall_kstack_top[];
+void nt10_current_stack_bounds(u64 *low, u64 *high)
+{
+    u64 rsp;
+    __asm__ __volatile__("movq %%rsp, %0" : "=r"(rsp));
+    if (rsp >= (u64)g_kstack_bottom && rsp < (u64)g_kstack_top) {
+        *low = (u64)g_kstack_bottom; *high = (u64)g_kstack_top; return;
+    }
+    if (rsp >= (u64)g_irq_kstack_bottom && rsp < (u64)g_irq_kstack_top) {
+        *low = (u64)g_irq_kstack_bottom; *high = (u64)g_irq_kstack_top; return;
+    }
+    if (rsp >= (u64)g_syscall_kstack_bottom && rsp < (u64)g_syscall_kstack_top) {
+        *low = (u64)g_syscall_kstack_bottom; *high = (u64)g_syscall_kstack_top; return;
+    }
+    if (g_current && g_current->kstack_base && rsp >= g_current->kstack_base &&
+        rsp < g_current->kstack_top) {
+        *low = g_current->kstack_base; *high = g_current->kstack_top; return;
+    }
+    *low = rsp - 0x10000;
+    *high = rsp + 0x40000;
+}

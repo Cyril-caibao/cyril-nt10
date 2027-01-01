@@ -83,3 +83,33 @@ QEMU 自测 / 回归证据：
   4. Ke DPC/Timer 为单核固定槽 PIT 适配，非多核真实时钟队列；
   5. 未移植 explorer/Win32k/完整对象管理器/文件系统/注册表，也未移植 lookaside list 算法（NT10 原有轻量兼容实现保留）；
   6. 其余 PE10 历史差距（0 导入、资源 3/4、Debug 2/3、GFIDS 3,279/7,176、自签证书、部分导出为轻量兼容/返回未实现）保持不变，见 `docs/PE10_ALIGNMENT.md` §10。
+
+## 6. 第二轮（2027-01-01，exc_seh）：SEH 完整链路 / 动态函数表 / VEH / lookaside
+
+本轮在保留 NT10 内核与第一轮三项移植的基础上，把 ReactOS 异常处理与动态代码表这半边补齐，并新增独立 QEMU 自测：
+
+1. **AMD64 SEH 完整链路**（`src/reactos_unwind.c`、`src/reactos_unwind.S`、`src/reactos_except.c`、`src/arch.c`）
+   - `RtlpUnwindInternal`（EHANDLER/UHANDLER 遍历、collided unwind、target frame 停止、栈指针/EstablisherFrame 校验）、`RtlUnwindEx`、`RtlUnwind`、`RtlRestoreContext`、`RtlRaiseException`、`RtlRaiseStatus`、`RtlDispatchException`。
+   - 汇编：`RtlpExecuteHandlerForUnwind`、`RtlpRestoreContextInternal`（iretq 一次恢复 GPR/EFLAGS/CS/SS/RIP/RSP）、`RtlRaiseException` 桩、`RtlCaptureContext`。
+   - 内核异常接入：`isr_dispatch` 对内核态异常（CS&3==0）调用 `nt10_kernel_exception_dispatch`，先 VEH，再真实 SEH 分发；返回 0 时打印原 bugcheck 报告。
+   - 编译修复（上轮源码未编译过）：`arch.c` 误用 `frame`→`frame_ptr`；`reactos_unwind.h` `DISPATCHER_CONTEXT.ContextRecord` 改为 `CONTEXT *`、`RtlpExecuteHandlerForUnwind` 返回 `i32`、`RtlInstallFunctionTableCallback` 回调参数改为函数指针类型；`reactos_except.c` 的 `void *NTAPI __declspec(dllexport)` 写法改为合法声明顺序。
+2. **VEH / VCH**（`src/reactos_except.c`）：`RtlAddVectoredExceptionHandler`/`RtlRemoveVectoredExceptionHandler`/`RtlAddVectoredContinueHandler`/`RtlRemoveVectoredContinueHandler`，`RtlDispatchException` 先遍历 VEH（最多 16 个，`EXCEPTION_CONTINUE_EXECUTION` 返回已处理），再走 SEH，最后调用 continue handler。
+3. **动态函数表**（`src/reactos_dynfntbl.c`）：`RtlAddFunctionTable`（RF_UNSORTED，符号/地址范围）、`RtlInstallFunctionTableCallback`（RF_CALLBACK，TableIdentifier 低 2 位须为 3）、`RtlDeleteFunctionTable`、`RtlGetFunctionTableListHead`、`RtlpLookupDynamicFunctionEntry`；`RtlLookupFunctionEntry` 在 PE `.pdata` 未命中时回退查动态表。
+4. **lookaside list**（`src/compat_ex.c` + `src/reactos_lookaside.h`）：按 ReactOS `ntoskrnl/ex/lookas.c` 语义重写 `ExInitialize/Delete/Flush...LookasideList(Ex)`，并导出 `ExAllocateFrom*/ExFreeTo*`（Windows 头文件中为内联）；真实 SList 空闲栈（LIFO）、`Depth=4`、`MaximumDepth=256`、`TotalAllocates/AllocateMisses/TotalFrees/FreeMisses` 统计，超过 Depth 的释放回退到 Free 回调。
+5. **自测**（`src/reactos_port_selftest.c`，现共 8 项，全部在 QEMU 串口日志中可见）：RTL AVL、RTL splay、AMD64 unwind、Ke DPC/Timer、SEH VEH add/dispatch/remove、SEH context restore round-trip（`RtlRestoreContext` 跳到新栈上的目标函数再恢复回原栈）、dynamic function tables add/lookup/callback/delete、lookaside alloc/free/depth/delete。
+
+### 验证结果（2027-01-01 本地副本）
+
+- 构建：`bash env/build_nt10.sh` rc=0（`logs/build_exc_seh_final.log`）。
+- `dist/nt10krnl.exe` 810,640 B，SHA-256 `3e14a9d4ba0f3849299445ce524d2b438ccef58f6c2a300735007a7fd5b538c2`；`dist/nt10krnl.pdb` `0db28ef57bf40a23197d595f28b22cb21b45e6e74cb48c4db3271624f8a792b5`；`dist/BOOTX64.EFI` `8d67ad13d8e8d26165f05d8551b518d6bd09fb124a45ad4e660d74b5394b6b82`。
+- PE 指标：33/33 节；导出 3,117（第一轮 3,099；新增动态函数表/VEH/lookaside 等导出）；导入 0；重定位 63 块 / 10,082 项；异常函数 966（第一轮 942）；GFIDS 3,311；LoadConfig 280 B、GuardFlags `0x10000500`；资源 3 类型、Debug 2 项。
+- QEMU 自测（`logs/qemu_exc_seh_selftest.log`）：8 项 reactos-port 自测全部 PASS，`kernel selftest failures=0 total_ticks=62`，`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`。
+- 原版 Python 回归（`logs/qemu_exc_seh_python.log`）：8 项 PASS、`failures=0`、`stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`、`[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=0, ticks_while_CPL3=94`、`PYTHON_ATTEMPT_EXIT status=0`。
+
+### 仍存边界（如实）
+
+- `RtlUnwindEx`/`RtlRestoreContext` 已实现并通过 round-trip，但没有用户态（ring3）异常分发路径，也未在 x64 真实语言级 try/except 帧上做测试。
+- `RtlEnumerateGenericTableLikeADirectory` 仍为 ReactOS 上游 `@unimplemented`（返回 NULL）；`RtlAvlInsertNodeEx`/`RtlAvlRemoveNode`/`RtlRb*` 仍为占位（ReactOS 本身没有这些函数的实现）。
+- 动态函数表的 `OutOfProcessCallbackDll` 只保存字符串，不支持跨进程回调。
+- lookaside 只覆盖 `Ex*` 导出集合；`FsRtl*` ECP lookaside 仍是轻量实现；无每处理器 lookaside 列表。
+- 仍未移植 explorer/Win32k 实体、完整对象管理器/文件系统/注册表；桌面按“只适配不实装”的约定仍未建立适配层文件（本轮未做）。

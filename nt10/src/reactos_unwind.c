@@ -2,9 +2,11 @@
  * reactos_unwind.c — selective port of ReactOS AMD64 unwind core into NT10.
  * Source: reactos/reactos sdk/lib/rtl/amd64/unwind.c
  * LICENSE: MIT (Copyright 2010-2025 Timo Kreuzer <timo.kreuzer@reactos.org>)
- * Ported subset: RtlLookupFunctionEntry, RtlVirtualUnwind, helper unwind ops.
+ * Ported subset: RtlLookupFunctionEntry, RtlVirtualUnwind, RtlWalkFrameChain,
+ * RtlpUnwindInternal, RtlUnwindEx, RtlUnwind, RtlRestoreContext and helper ops.
  * NT10 adaptations: own PE module lookup (kernel image + pe.c loaded modules),
- * no dynamic function table fallback, simple RtlWalkFrameChain without SEH.
+ * dynamic function tables (reactos_dynfntbl.c), stack limits from sched.c,
+ * no SEH frame around internal bookkeeping.
  */
 #include "reactos_unwind.h"
 
@@ -96,13 +98,6 @@ RtlLookupFunctionTable(u64 ControlPc, u64 *ImageBase, u32 *Length)
         *Length = exc_size / 12;
         return (PRUNTIME_FUNCTION)(base + exc_rva);
     }
-    return NULL;
-}
-
-static PRUNTIME_FUNCTION
-RtlpLookupDynamicFunctionEntry(u64 ControlPc, u64 *ImageBase, PUNWIND_HISTORY_TABLE HistoryTable)
-{
-    (void)ControlPc; (void)ImageBase; (void)HistoryTable;
     return NULL;
 }
 
@@ -643,4 +638,170 @@ RtlWalkFrameChain(void **Callers, u32 Count, u32 Flags)
         if (i >= FramesToSkip) Callers[Saved++] = (void *)Context.Rip;
     }
     return Saved;
+}
+
+
+/* ------------------------------------------------------------------------
+ * Full AMD64 SEH unwind path (adapted from ReactOS unwind.c lines 640-1332).
+ * ------------------------------------------------------------------------ */
+static __inline int RtlpIsStackPointerValid(u64 StackPointer, u64 StackLow, u64 StackHigh)
+{
+    return (StackPointer >= StackLow) && (StackPointer < StackHigh) && ((StackPointer & 7) == 0);
+}
+
+static void RtlpGetStackLimits(u64 *StackLow, u64 *StackHigh)
+{
+    nt10_current_stack_bounds(StackLow, StackHigh);
+}
+
+static void RtlpCheckLogException(PEXCEPTION_RECORD ExceptionRecord, CONTEXT *Context,
+                                  DISPATCHER_CONTEXT *DispatcherContext, u32 Size)
+{
+    (void)ExceptionRecord; (void)Context; (void)DispatcherContext; (void)Size;
+}
+
+u8 NTAPI __declspec(dllexport)
+RtlpUnwindInternal(void *TargetFrame, void *TargetIp, PEXCEPTION_RECORD ExceptionRecord,
+                   void *ReturnValue, CONTEXT *ContextRecord, UNWIND_HISTORY_TABLE *HistoryTable,
+                   u32 HandlerType)
+{
+    DISPATCHER_CONTEXT DispatcherContext;
+    PEXCEPTION_ROUTINE ExceptionRoutine;
+    i32 Disposition;
+    PRUNTIME_FUNCTION FunctionEntry;
+    u64 StackLow, StackHigh, ImageBase, EstablisherFrame;
+    CONTEXT UnwindContext;
+
+    RtlpGetStackLimits(&StackLow, &StackHigh);
+    if (TargetFrame != NULL) StackHigh = (u64)TargetFrame + 1;
+
+    UnwindContext = *ContextRecord;
+    DispatcherContext.ContextRecord = (HandlerType == UNW_FLAG_UHANDLER) ? ContextRecord : &UnwindContext;
+    DispatcherContext.HistoryTable = HistoryTable;
+    DispatcherContext.TargetIp = (u64)TargetIp;
+
+    for (;;) {
+        if (!RtlpIsStackPointerValid(UnwindContext.Rsp, StackLow, StackHigh)) return FALSE;
+        FunctionEntry = RtlLookupFunctionEntry(UnwindContext.Rip, &ImageBase, NULL);
+        if (!FunctionEntry) {
+            UnwindContext.Rip = *(u64 *)UnwindContext.Rsp;
+            UnwindContext.Rsp += 8;
+            if (HandlerType == UNW_FLAG_UHANDLER) *ContextRecord = UnwindContext;
+            continue;
+        }
+        DispatcherContext.ControlPc = UnwindContext.Rip;
+        ExceptionRoutine = RtlVirtualUnwind(HandlerType, ImageBase, UnwindContext.Rip, FunctionEntry,
+                                            &UnwindContext, &DispatcherContext.HandlerData,
+                                            &EstablisherFrame, NULL);
+        if ((EstablisherFrame < StackLow) || (EstablisherFrame >= StackHigh) || (EstablisherFrame & 7)) {
+            if (HandlerType == UNW_FLAG_EHANDLER) {
+                ExceptionRecord->ExceptionFlags |= EXCEPTION_STACK_INVALID;
+                return FALSE;
+            }
+            RtlRaiseStatus(STATUS_BAD_STACK);
+        }
+        if (ExceptionRoutine) {
+            if (EstablisherFrame == (u64)TargetFrame)
+                ExceptionRecord->ExceptionFlags |= EXCEPTION_TARGET_UNWIND;
+            RtlpCheckLogException(ExceptionRecord, &UnwindContext, &DispatcherContext, sizeof(DispatcherContext));
+            DispatcherContext.ImageBase = ImageBase;
+            DispatcherContext.FunctionEntry = FunctionEntry;
+            DispatcherContext.LanguageHandler = (void *)ExceptionRoutine;
+            DispatcherContext.EstablisherFrame = EstablisherFrame;
+            DispatcherContext.ScopeIndex = 0;
+            UnwindContext.Rax = (u64)ReturnValue;
+            do {
+                Disposition = RtlpExecuteHandlerForUnwind(ExceptionRecord, (void *)EstablisherFrame,
+                                                          ContextRecord, &DispatcherContext);
+                ExceptionRecord->ExceptionFlags &= ~(EXCEPTION_TARGET_UNWIND | EXCEPTION_COLLIDED_UNWIND);
+                if (HandlerType == UNW_FLAG_EHANDLER) {
+                    if (Disposition == ExceptionContinueExecution) {
+                        if (ExceptionRecord->ExceptionFlags & EXCEPTION_NONCONTINUABLE)
+                            RtlRaiseStatus(STATUS_NONCONTINUABLE_EXCEPTION);
+                        return TRUE;
+                    } else if (Disposition == ExceptionNestedException) {
+                        RtlRaiseStatus(STATUS_INVALID_DISPOSITION);
+                    }
+                }
+                if (Disposition == ExceptionCollidedUnwind) {
+                    UnwindContext = *ContextRecord = *DispatcherContext.ContextRecord;
+                    RtlVirtualUnwind(HandlerType, DispatcherContext.ImageBase, UnwindContext.Rip,
+                                     DispatcherContext.FunctionEntry, &UnwindContext,
+                                     &DispatcherContext.HandlerData, &EstablisherFrame, NULL);
+                    DispatcherContext.ContextRecord = &UnwindContext;
+                    EstablisherFrame = DispatcherContext.EstablisherFrame;
+                    ExceptionRecord->ExceptionFlags |= EXCEPTION_COLLIDED_UNWIND;
+                    continue;
+                } else if (Disposition != ExceptionContinueSearch) {
+                    RtlRaiseStatus(STATUS_INVALID_DISPOSITION);
+                }
+            } while (ExceptionRecord->ExceptionFlags & EXCEPTION_COLLIDED_UNWIND);
+        }
+        if ((EstablisherFrame < StackLow) || (EstablisherFrame > StackHigh) || (EstablisherFrame & 7)) {
+            if (UnwindContext.Rip == ContextRecord->Rip) RtlRaiseStatus(STATUS_BAD_FUNCTION_TABLE);
+            RtlRaiseStatus(STATUS_BAD_STACK);
+        }
+        if (EstablisherFrame == (u64)TargetFrame) break;
+        if (HandlerType == UNW_FLAG_UHANDLER) *ContextRecord = UnwindContext;
+    }
+
+    if (ExceptionRecord->ExceptionCode != (i32)STATUS_UNWIND_CONSOLIDATE)
+        ContextRecord->Rip = (u64)TargetIp;
+    ContextRecord->Rax = (u64)ReturnValue;
+    RtlRestoreContext(ContextRecord, ExceptionRecord);
+    return FALSE;
+}
+
+void NTAPI __declspec(dllexport)
+RtlUnwindEx(void *TargetFrame, void *TargetIp, PEXCEPTION_RECORD ExceptionRecord,
+            void *ReturnValue, CONTEXT *ContextRecord, UNWIND_HISTORY_TABLE *HistoryTable)
+{
+    EXCEPTION_RECORD LocalExceptionRecord;
+    RtlCaptureContext(ContextRecord);
+    if (!ExceptionRecord) {
+        memset(&LocalExceptionRecord, 0, sizeof(LocalExceptionRecord));
+        LocalExceptionRecord.ExceptionCode = (i32)STATUS_UNWIND;
+        LocalExceptionRecord.ExceptionAddress = (void *)ContextRecord->Rip;
+        ExceptionRecord = &LocalExceptionRecord;
+    }
+    ExceptionRecord->ExceptionFlags = EXCEPTION_UNWINDING;
+    if (!TargetFrame) ExceptionRecord->ExceptionFlags |= EXCEPTION_EXIT_UNWIND;
+    RtlpUnwindInternal(TargetFrame, TargetIp, ExceptionRecord, ReturnValue,
+                       ContextRecord, HistoryTable, UNW_FLAG_UHANDLER);
+}
+
+void NTAPI __declspec(dllexport)
+RtlUnwind(void *TargetFrame, void *TargetIp, PEXCEPTION_RECORD ExceptionRecord, void *ReturnValue)
+{
+    CONTEXT Context;
+    RtlUnwindEx(TargetFrame, TargetIp, ExceptionRecord, ReturnValue, &Context, NULL);
+}
+
+typedef struct _NT10_JUMP_BUFFER {
+    u64 Frame, Rbx, Rsp, Rbp, Rsi, Rdi, R12, R13, R14, R15, Rip;
+    u32 MxCsr;
+    u16 FpCsr, Spare;
+    M128A Xmm6, Xmm7, Xmm8, Xmm9, Xmm10, Xmm11, Xmm12, Xmm13, Xmm14, Xmm15;
+} NT10_JUMP_BUFFER;
+
+void NTAPI __declspec(dllexport)
+RtlRestoreContext(CONTEXT *ContextRecord, PEXCEPTION_RECORD ExceptionRecord)
+{
+    if (ExceptionRecord && ExceptionRecord->ExceptionCode == (i32)STATUS_LONGJUMP) {
+        NT10_JUMP_BUFFER *jb = (NT10_JUMP_BUFFER *)ContextRecord;
+        CONTEXT Local;
+        RtlCaptureContext(&Local);
+        Local.Rbx = jb->Rbx; Local.Rsp = jb->Rsp; Local.Rbp = jb->Rbp;
+        Local.Rsi = jb->Rsi; Local.Rdi = jb->Rdi;
+        Local.R12 = jb->R12; Local.R13 = jb->R13; Local.R14 = jb->R14; Local.R15 = jb->R15;
+        Local.Rip = jb->Rip; Local.MxCsr = jb->MxCsr;
+        Local.U.Xmm.Xmm6 = jb->Xmm6; Local.U.Xmm.Xmm7 = jb->Xmm7;
+        Local.U.Xmm.Xmm8 = jb->Xmm8; Local.U.Xmm.Xmm9 = jb->Xmm9;
+        Local.U.Xmm.Xmm10 = jb->Xmm10; Local.U.Xmm.Xmm11 = jb->Xmm11;
+        Local.U.Xmm.Xmm12 = jb->Xmm12; Local.U.Xmm.Xmm13 = jb->Xmm13;
+        Local.U.Xmm.Xmm14 = jb->Xmm14; Local.U.Xmm.Xmm15 = jb->Xmm15;
+        RtlpRestoreContextInternal(&Local);
+        return;
+    }
+    RtlpRestoreContextInternal(ContextRecord);
 }

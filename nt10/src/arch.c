@@ -342,6 +342,12 @@ void isr_dispatch(void *frame_ptr) {
         kprintf("NT10_USER_EXCEPTION vector=%u rip=0x%llx\n", (u64)vec, f->rip);
         qemu_exit(0x60u + (vec & 0x1Fu));
     }
+    /* AMD64 SEH dispatch for kernel-mode exceptions (ReactOS unwind port). */
+    {
+        extern int nt10_kernel_exception_dispatch(void *frame, u64 vec, u64 err, u64 fault_addr);
+        if (nt10_kernel_exception_dispatch(frame_ptr, vec, f->err, (vec == 14) ? read_cr2() : 0))
+            return;
+    }
     /* Unexpected kernel exception: bugcheck-style report, then stop QEMU. */
     console_puts("\n!!! NT10 KERNEL BUGCHECK: unexpected exception !!!\n");
     kprintf("  vector=%u err=0x%llx rip=0x%llx cs=0x%llx rflags=0x%llx\n",

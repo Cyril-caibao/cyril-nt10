@@ -349,11 +349,6 @@ EXPORT u32 RtlQueryImageFileKeyOption(void *h, void *name, u32 cls, void *buf, u
 { (void)h; (void)name; (void)cls; (void)buf; (void)len; if (out) *out = 0; return STATUS_NOT_FOUND; }
 
 /* ---------- unwind / context / diagnostics ---------- */
-EXPORT void RtlRestoreContext(void *ctx, void *rec) { (void)ctx; (void)rec; }
-EXPORT void RtlUnwind(void *frame, void *target, void *rec, void *val) { (void)frame; (void)target; (void)rec; (void)val; }
-EXPORT void RtlUnwindEx(void *frame, void *target, void *rec, void *val, void *ctx, void *hist) { (void)frame; (void)target; (void)rec; (void)val; (void)ctx; (void)hist; }
-EXPORT void RtlRaiseException(void *rec) { (void)rec; }
-EXPORT void RtlRaiseStatus(long st) { (void)st; }
 EXPORT void RtlAssert(void *file, u32 line, void *expr, void *msg) { (void)file; (void)line; (void)expr; (void)msg; }
 EXPORT u32 RtlCreateUserThread(void *proc, void *sec, u8 suspend, u64 stack, u64 max, void *start, void *ctx, void **th, void *cid)
 { (void)proc; (void)sec; (void)suspend; (void)stack; (void)max; (void)start; (void)ctx; (void)cid; if (th) *th = 0; return STATUS_NOT_IMPLEMENTED; }

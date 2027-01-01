@@ -3,6 +3,7 @@
 #include "reactos_port.h"
 #include "reactos_unwind.h"
 #include "reactos_ke.h"
+#include "reactos_lookaside.h"
 
 /* ---------------- table tests ---------------- */
 typedef struct { u32 key; u32 value; } rp_item_t;
@@ -240,6 +241,165 @@ static int rp_test_dpc_timer(void)
     return ok ? 0 : 1;
 }
 
+
+/* ---------------- SEH / VEH / dynamic function table tests ---------------- */
+static volatile u32 g_rp_veh_calls;
+static volatile i32 g_rp_veh_ret = -1; /* EXCEPTION_CONTINUE_EXECUTION (-1) */
+static i32 rp_veh_handler(EXCEPTION_POINTERS *ep)
+{
+    if (ep && ep->ExceptionRecord && ep->ExceptionRecord->ExceptionCode == (i32)0x40000015)
+        g_rp_veh_calls++;
+    return g_rp_veh_ret;
+}
+
+static int rp_test_veh(void)
+{
+    EXCEPTION_RECORD rec;
+    CONTEXT ctx;
+    void *h;
+    u8 r;
+    int ok = 1;
+    memset(&rec, 0, sizeof(rec));
+    memset(&ctx, 0, sizeof(ctx));
+    rec.ExceptionCode = (i32)0x40000015; /* DBG_PRINTEXCEPTION_C style user code */
+    rec.ExceptionAddress = (void *)rp_test_veh;
+    g_rp_veh_calls = 0;
+    g_rp_veh_ret = -1;
+    h = RtlAddVectoredExceptionHandler(1, rp_veh_handler);
+    if (!h) ok = 0;
+    r = RtlDispatchException(&rec, &ctx);
+    if (!r || g_rp_veh_calls != 1) ok = 0;
+    if (!RtlRemoveVectoredExceptionHandler(h)) ok = 0;
+    g_rp_veh_calls = 0;
+    /* after removal the zeroed context has an invalid RSP -> dispatch returns FALSE
+       without invoking any handler (RtlpUnwindInternal stack-pointer check). */
+    r = RtlDispatchException(&rec, &ctx);
+    if (r != 0 || g_rp_veh_calls != 0) ok = 0;
+    kprintf("[reactos-port] SEH vectored handler (add/dispatch/remove) : %s\n",
+            ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
+static volatile u32 g_rp_restore_stage;
+static CONTEXT g_rp_restore_back;
+static u8 g_rp_restore_stack[0x4000] __attribute__((aligned(16)));
+
+__attribute__((noinline)) static void rp_restore_target(void)
+{
+    g_rp_restore_stage++;
+    RtlRestoreContext(&g_rp_restore_back, 0);
+    for (;;) { }
+}
+
+static int rp_test_restore_context(void)
+{
+    CONTEXT ctx;
+    int ok = 0;
+    g_rp_restore_stage = 0;
+    RtlCaptureContext(&g_rp_restore_back);
+    if (g_rp_restore_stage == 0) {
+        g_rp_restore_stage = 1;
+        memset(&ctx, 0, sizeof(ctx));
+        RtlCaptureContext(&ctx);
+        ctx.Rip = (u64)(void *)rp_restore_target;
+        ctx.Rsp = (((u64)g_rp_restore_stack + sizeof(g_rp_restore_stack)) & ~0xFULL) - 8;
+        ctx.SegCs = 0x08; ctx.SegSs = 0x10;
+        RtlRestoreContext(&ctx, 0);
+        ok = 0; /* not reached */
+    } else {
+        ok = (g_rp_restore_stage == 2) ? 1 : 0;
+    }
+    kprintf("[reactos-port] SEH context restore (RtlRestoreContext round-trip) : %s\n",
+            ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
+static volatile u32 g_rp_dyn_cb_hits;
+static PRUNTIME_FUNCTION rp_dyn_cb(u64 ControlPc, void *Context)
+{
+    (void)ControlPc; (void)Context;
+    g_rp_dyn_cb_hits++;
+    return (PRUNTIME_FUNCTION)0;
+}
+
+static int rp_test_dynamic_tables(void)
+{
+    RUNTIME_FUNCTION rf[3];
+    u64 base = 0x40000000ULL, imagebase = 0, cb_base = 0x1234000000ULL;
+    PRUNTIME_FUNCTION e;
+    int ok = 1;
+    memset(rf, 0, sizeof(rf));
+    rf[0].BeginAddress = 0x1000; rf[0].EndAddress = 0x1100; rf[0].UnwindData = 0x2000;
+    rf[1].BeginAddress = 0x1200; rf[1].EndAddress = 0x1300; rf[1].UnwindData = 0x2100;
+    rf[2].BeginAddress = 0x1400; rf[2].EndAddress = 0x1500; rf[2].UnwindData = 0x2200;
+    if (!RtlAddFunctionTable(rf, 3, base)) ok = 0;
+    e = RtlLookupFunctionEntry(base + 0x1280, &imagebase, 0);
+    if (e != &rf[1] || imagebase != base) ok = 0;
+    e = RtlLookupFunctionEntry(base + 0x1110, &imagebase, 0);
+    if (e != 0) ok = 0;
+    if (!RtlDeleteFunctionTable(rf)) ok = 0;
+    e = RtlLookupFunctionEntry(base + 0x1280, &imagebase, 0);
+    if (e != 0) ok = 0;
+    /* callback ("dynamic") table */
+    g_rp_dyn_cb_hits = 0;
+    if (!RtlInstallFunctionTableCallback(((u64)&rf[0]) | 3, cb_base, 0x1000, rp_dyn_cb, (void *)0x77, 0)) ok = 0;
+    e = RtlLookupFunctionEntry(cb_base + 0x100, &imagebase, 0);
+    if (g_rp_dyn_cb_hits != 1 || imagebase != cb_base || e != 0) ok = 0;
+    if (!RtlDeleteFunctionTable((PRUNTIME_FUNCTION)(((u64)&rf[0]) | 3))) ok = 0;
+    e = RtlLookupFunctionEntry(cb_base + 0x100, &imagebase, 0);
+    if (e != 0) ok = 0;
+    kprintf("[reactos-port] dynamic function tables (add/lookup/callback/delete) : %s\n",
+            ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
+/* ---------------- lookaside list test (ReactOS lookas.c port) ---------------- */
+static volatile u32 g_rp_la_allocs, g_rp_la_frees;
+static void *rp_la_alloc(u32 type, u64 size, u32 tag)
+{
+    (void)type; (void)tag;
+    g_rp_la_allocs++;
+    return kmalloc(size);
+}
+static void rp_la_free(void *p)
+{
+    g_rp_la_frees++;
+    kfree(p);
+}
+
+static int rp_test_lookaside(void)
+{
+    extern u16 ExQueryDepthSList(void *head);
+    nt10_lookaside_t l;
+    void *e[6];
+    u32 i;
+    int ok = 1;
+    g_rp_la_allocs = 0; g_rp_la_frees = 0;
+    ExInitializeNPagedLookasideList(&l, (u64)rp_la_alloc, (u64)rp_la_free, 0, 0x40, 0x4c414f4b, 4);
+    if (l.depth != 4 || l.maximum_depth != 256 || l.size != 0x40) ok = 0;
+    for (i = 0; i < 6; i++) {
+        e[i] = ExAllocateFromNPagedLookasideList(&l);
+        if (!e[i]) { ok = 0; break; }
+    }
+    if (g_rp_la_allocs != 6 || l.total_allocates != 6 || l.allocate_misses != 6) ok = 0;
+    for (i = 0; i < 6; i++) ExFreeToNPagedLookasideList(&l, e[i]);
+    /* Depth==4: first 4 parked in the SList, the other 2 handed back to Free() */
+    if (ExQueryDepthSList(&l.listhead) != 4) ok = 0;
+    if (g_rp_la_frees != 2 || l.free_misses != 2) ok = 0;
+    for (i = 0; i < 4; i++) {
+        e[i] = ExAllocateFromNPagedLookasideList(&l);
+        if (!e[i]) { ok = 0; break; }
+    }
+    if (g_rp_la_allocs != 6) ok = 0; /* served from the lookaside list, no new alloc */
+    for (i = 0; i < 4; i++) ExFreeToNPagedLookasideList(&l, e[i]);
+    ExDeleteNPagedLookasideList(&l);
+    if (g_rp_la_frees != 6) ok = 0; /* delete drained and freed the 4 parked entries */
+    if (ExQueryDepthSList(&l.listhead) != 0) ok = 0;
+    kprintf("[reactos-port] lookaside list (alloc/free/depth/delete) : %s\n",
+            ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
 int reactos_port_selftest(void)
 {
     int fail = 0;
@@ -248,5 +408,9 @@ int reactos_port_selftest(void)
     fail += rp_test_generic();
     fail += rp_test_unwind();
     fail += rp_test_dpc_timer();
+    fail += rp_test_veh();
+    fail += rp_test_restore_context();
+    fail += rp_test_dynamic_tables();
+    fail += rp_test_lookaside();
     return fail;
 }
