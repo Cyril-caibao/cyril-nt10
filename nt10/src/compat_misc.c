@@ -186,36 +186,6 @@ EXPORT u32 PoGetSystemWake(u32 *wake) { if (wake) *wake = 0; return 0; }
 EXPORT u32 PoSetSystemWake(u32 *wake) { if (wake) *wake = 0; return 0; }
 
 /* ---------------- loader resource helpers (not implemented for NT10 images) ---------------- */
-EXPORT u32 LdrFindResource_U(u64 base, void *info, u32 level, void **out)
-{
-    (void)base; (void)info; (void)level;
-    if (out) *out = 0;
-    return STATUS_NOT_FOUND;
-}
-EXPORT u32 LdrFindResourceEx_U(u32 flags, u64 base, void *info, u32 level, void **out)
-{
-    (void)flags;
-    return LdrFindResource_U(base, info, level, out);
-}
-EXPORT u32 LdrFindResourceDirectory_U(u64 base, void *info, u32 level, void **out)
-{
-    (void)base; (void)info; (void)level;
-    if (out) *out = 0;
-    return STATUS_NOT_FOUND;
-}
-EXPORT u32 LdrAccessResource(u64 base, void *data_entry, void **addr, u32 *size)
-{
-    (void)base; (void)data_entry;
-    if (addr) *addr = 0;
-    if (size) *size = 0;
-    return STATUS_NOT_FOUND;
-}
-EXPORT u32 LdrEnumResources(u64 base, void *info, u32 level, u32 *count, void *entries)
-{
-    (void)base; (void)info; (void)level; (void)entries;
-    if (count) *count = 0;
-    return STATUS_NOT_FOUND;
-}
 EXPORT u32 LdrResFindResource(u64 base, u64 info, u32 level, u64 out, u64 a5)
 {
     (void)base; (void)info; (void)level; (void)a5;

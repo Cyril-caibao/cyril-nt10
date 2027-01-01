@@ -574,7 +574,6 @@ EXPORT u8 RtlIsPartialPlaceholder(void *a, void *b) { (void)a; (void)b; return 0
 EXPORT u8 RtlIsPartialPlaceholderFileHandle(void *h) { (void)h; return 0; }
 EXPORT u8 RtlIsPartialPlaceholderFileInfo(void *i, u32 c) { (void)i; (void)c; return 0; }
 EXPORT u8 RtlIsNonEmptyDirectoryReparsePointAllowed(u32 tag) { return tag == 0xA0000003u || tag == 0xA000000Cu || tag == 0x8000001Bu; }
-EXPORT long RtlFindMessage(void *base, u32 type, u32 lang, u32 id, void **msg) { (void)base; (void)type; (void)lang; (void)id; if (msg) *msg = 0; return STATUS_NOT_FOUND; }
 EXPORT u32 RtlCultureNameToLCID(const UNICODE_STRING *name, u32 *flags)
 {
     static const WCHAR en[] = { 'e','n','-','U','S',0 }, zh[] = { 'z','h','-','C','N',0 };

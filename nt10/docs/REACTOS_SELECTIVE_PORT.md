@@ -269,3 +269,23 @@ QEMU 自测 / 回归证据：
 - **验证**：导出 **3,305**、33 节、65 重定位块/10,210 项、异常函数 1,417、GFIDS 3,908；QEMU M1 `kernel selftest failures=0`、`NT10_SELFTEST_PASS`；原版 Python `stdlib-ok ... 55`/exit 0；sqlmap `1.10.12.501#dev`/exit 0；Edge 探针仍 `msedge_elf.dll+0x290b34` 用户态异常（无截图）；Nmap 仍 `UNSUPPORTED_MACHINE`。
 - 最终产物：`dist/nt10krnl.exe` 1,083,536 B SHA-256 `d80f52a3108b7ae9c23ced116eb41a26426aae22510e6f815784ddf1bef03fb2`。
 - 边界：仍未实装 Win32k USER/消息循环/explorer/显示驱动、字体文本、用户态 gdi32、WoW64/i386、MSI/COM/SCM/WMI、AFD/Winsock/TLS、virtio-net、FAT/VFAT 磁盘驱动；未能提供 Edge 界面截图。
+
+## 13. 第二十轮（2027-01-01，当前最新）：PE 资源加载器、RTL Range List、Large Integer
+
+本轮在保留自研 NT10 PE10 内核的前提下继续并入 ReactOS 可独立验证的 RTL 子系统：
+
+- **PE 资源目录与消息表**（`src/reactos_res.c`，来源 ReactOS `sdk/lib/rtl/res.c`、`sdk/lib/rtl/message.c`）：
+  - 完整实现 `LdrFindResource_U`、`LdrFindResourceEx_U`、`LdrFindResourceDirectory_U`、`LdrAccessResource`、`LdrEnumResources` 与 `RtlFindMessage`，替换 `compat_misc.c`/`compat_more_rtl.c` 的占位 stub。
+  - 支持类型/名称/语言三级目录、ID 与字符串名称二分查找、命名/ID 混合表、语言回退、数据项访问与资源枚举过滤；`RtlFindMessage` 解析 RT_MESSAGETABLE 的块与条目并返回 `MESSAGE_RESOURCE_ENTRY`。
+  - 自测：读取内核自身 PE 资源（VERSION/MANIFEST/MESSAGETABLE），消息表尺寸 444 B；ID 1/4 文本、0xFFFF 语言回退、ID 99 返回 `STATUS_MESSAGE_NOT_FOUND`、资源枚举与按类型过滤全部 PASS。
+- **RTL Range List**（`src/reactos_rangelist.c`，来源 ReactOS `sdk/lib/rtl/rangelist.c`）：
+  - 以 ReactOS 真实链表实现替换 `compat_more_rtl2.c` 的 32 节点简化数组；恢复正确结构布局与 7 参数 `RtlAddRange` 等 ABI。
+  - 支持冲突检测、共享范围、属性/空 Owner/回调放宽规则、`RtlFindRange` 顶部向下查找、正向/反向迭代器与 Stamp 校验、范围反转/复制/合并/按 Owner 删除。
+  - 自测：添加/冲突/共享/可用性/查找/双向迭代/复制/删除/反转/合并全部 PASS。
+- **Large Integer**（`src/reactos_largeint.c`，来源 ReactOS `sdk/lib/rtl/largeint.c`）：
+  - 完整移植 15 个 LargeInteger 算术导出（转换、放宽乘法/除法、Extended 乘除与 MagicDivide、加减取反、64 位移位与算术移位）。
+  - 自测：多种算术/余数/移位/魔数除法结果校验 PASS。
+- **验证**：导出 **3,320**（+15）、33 节、65 重定位块/10,210 项、异常函数 1,433、GFIDS 3,928；QEMU M1 `kernel selftest failures=0`、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`；Python exit 0；sqlmap exit 0；Edge 仍在 `msedge_elf.dll+0x290b34` 触发 vector=13，无截图；Nmap 仍 `UNSUPPORTED_MACHINE`。
+- 最终产物：`dist/nt10krnl.exe` 1,093,264 B SHA-256 `1f421cc5f84370c8694b8df0e0c4df594e3589ef350543e597afe4ef6d0584bc`。
+- 边界：仍未实装 Win32k USER/消息循环/explorer/显示驱动、字体文本、用户态 gdi32、WoW64/i386、MSI/COM/SCM/WMI、AFD/Winsock/TLS、virtio-net、FAT/VFAT 磁盘驱动；未能提供 Edge 界面截图。
+

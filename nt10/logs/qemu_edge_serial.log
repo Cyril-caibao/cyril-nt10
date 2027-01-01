@@ -3,7 +3,7 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 1083536
+loader: nt10krnl.exe bytes = 1093264
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
@@ -12,7 +12,7 @@ loader: AddressOfEntryPoint= 0x00000000000024fa
 loader: ImageBase          = 0x0000000140000000
 loader: SectionAlignment   = 0x0000000000001000
 loader: FileAlignment      = 0x0000000000000200
-loader: SizeOfImage        = 0x00000000006af000
+loader: SizeOfImage        = 0x00000000006b0000
 loader: SizeOfHeaders      = 0x0000000000000800
 loader: Subsystem          = 0x0000000000000001
 loader: DllCharacteristics = 0x0000000000004160
@@ -20,9 +20,9 @@ loader: OS version         = 10
 loader: Image version      = 10
 loader: Subsystem version  = 10
 loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
-loader: .reloc RVA/size    = 0x000051cc001fe000
-loader: allocated image    = 0x000000002d7f8000
-loader: reloc delta        = 0xfffffffeed7f8000
+loader: .reloc RVA/size    = 0x000051cc001ff000
+loader: allocated image    = 0x000000002d7f7000
+loader: reloc delta        = 0xfffffffeed7f7000
 loader: relocations applied= 10171
 loader: compat python.exe bytes = 5400944
 loader: compat java.exe bytes = 60120
@@ -32,17 +32,17 @@ loader: compat python312._pth bytes = 80
 loader: compat locale.nls bytes = 795254
 loader: compat python_mode.flag bytes = 1
 loader: ExitBootServices OK, map_size=0x0000000000001770 desc_size=0x0000000000000030 version=0x0000000000000001
-loader: jumping to entry 0x000000002d7fa4fa
+loader: jumping to entry 0x000000002d7f94fa
 
 ============================================================
  NT10 KERNEL M1 selftest : KiSystemStartup reached
 ============================================================
-[boot] base=0x2d7f8000 pe_base=0x140000000 delta=0xfffffffeed7f8000 image=0x6af000
+[boot] base=0x2d7f7000 pe_base=0x140000000 delta=0xfffffffeed7f7000 image=0x6b0000
 [boot] CPU=AuthenticAMD ABI=10.0 (build 19045)
 [boot] relocation self-test=PASS
 
 [arch] initializing GDT/TSS/IDT/PIC/PIT...
-[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x2d7fa5a3 FMASK=0x700
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x2d7f95a3 FMASK=0x700
 
 [sched] initializing kernel threads (main/idle + per-thread stacks)...
 [cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
@@ -56,11 +56,11 @@ loader: jumping to entry 0x000000002d7fa4fa
 
 [mm] initializing PMM/VMM/heap...
 [mm] PMM: UEFI map entries=125, conventional ranges=8 (637 MiB)
-[mm] PMM: managed free=163147 pages (637 MiB), kernel [0x2d7f8000..0x2dea7000)
-[test] PMM alloc/free/contiguous-4 : PASS - free=163147 pages, alloc4=0x101000, count-restored=yes
+[mm] PMM: managed free=163146 pages (637 MiB), kernel [0x2d7f7000..0x2dea7000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=163146 pages, alloc4=0x101000, count-restored=yes
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
-[mm] VMM: direct-map alias check @0x2d7f8000: low=0x100785a4d high=0x100785a4d -> PASS
+[mm] VMM: direct-map alias check @0x2d7f7000: low=0x100785a4d high=0x100785a4d -> PASS
 
 [heap] initializing kernel heap...
 [mm] HEAP: arena 0x10a000 size=4096 KiB
@@ -72,7 +72,7 @@ loader: jumping to entry 0x000000002d7fa4fa
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=3331461/3605309 main=5376256 stacks=2d9186d0/2d91c6d0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6431532/6544347 main=10705152 stacks=2d9196d0/2d91d6d0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -121,6 +121,9 @@ loader: jumping to entry 0x000000002d7fa4fa
 [reactos-port] RTL LZNT1 compress/decompress/fragment (ws=0x8010) : PASS
 [reactos-port] executive/I-O work queues async worker threads (ex/io dispatch) : PASS
 [reactos-port] KEVENT blocking wait/wake + notification/sync auto-reset + timeout : PASS
+[reactos-port] LDR PE resources + RtlFindMessage (type=11 count=1 size=444) : PASS
+[reactos-port] RTL range list (add/conflict/shared/available/find/iter/copy/invert/merge) : PASS
+[reactos-port] RTL large integer arithmetic (add/sub/mul/div/shift/magic divide) : PASS
 
 [io] NT10 I/O manager selftest (ReactOS selective port)...
 [ramfs] ready device=\Device\RamFs symlink=\??\C: nodes_seeded
@@ -129,7 +132,7 @@ loader: jumping to entry 0x000000002d7fa4fa
 [reactos-port] I/O queues + device stacks + IRP builders : PASS
 
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3908 base=0x2d7f8000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3928 base=0x2d7f7000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 
@@ -272,7 +275,7 @@ loader: jumping to entry 0x000000002d7fa4fa
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 [ps] cmdline.txt absent -> built-in python command
 
-[result] kernel selftest failures=0 total_ticks=164
+[result] kernel selftest failures=0 total_ticks=167
 
 [python] boot flag set: attempting original python.exe entry
 [python] calling ntdll RtlCreateHeap @ 0x20000a8b0
@@ -469,7 +472,7 @@ loader: jumping to entry 0x000000002d7fa4fa
   vector=13 err=0x32 rip=0x201390b34 rsp=0x7001f930 cs=0x23 rflags=0x206
   rax=0x6f727272 rbx=0x20148abc0 rcx=0x7001f954 rdx=0x0
   rsi=0x8 rdi=0x7001fbc0 rbp=0xc328c48348038949 r8=0x54 r9=0x54
-  stack: c328c48348038949 7001fbc0 20148ab00 1e 3600000070 2012c320f 7001fa60 2011eb079 d2600004ea94 20148abc0 7001fbc0 410148ab00 202020726f727265 8 20148ab00 2012c319f 501d3c40 501d0100 0 0 211e2c7fffffffff 7001fbc0 20148ab00 20120597c 20148e5e8 20119ca58 501d0000 2 7001fa60 7001fbc0 20148ab00 201100000 70030000 201205e16 4 501d0150 0 0 0 ffffffffffffffff 101 0 0 0 f0000 f0000 0 0 0 0 0 0 0 f0000 f0000 0 0 0 0 0 0 0 f0000 f0000 0 0 0 0 0 0 0 d2600004e814 0 0 2013f10c0 1 20148ab00 2011f784b 501d3e50 2 14 40 0 ffffffffffffffff 101 0 0 0 f0000 f0000 0 0 0 0 0 0
+  stack: c328c48348038949 7001fbc0 20148ab00 1e 3600000070 2012c320f 7001fa60 2011eb079 ece001fa38f4 20148abc0 7001fbc0 410148ab00 202020726f727265 8 20148ab00 2012c319f 501d3c40 501d0100 0 0 211e2c7fffffffff 7001fbc0 20148ab00 20120597c 20148e5e8 20119ca58 501d0000 2 7001fa60 7001fbc0 20148ab00 201100000 70030000 201205e16 4 501d0150 0 0 0 ffffffffffffffff 101 0 0 0 f0000 f0000 0 0 0 0 0 0 0 f0000 f0000 0 0 0 0 0 0 0 f0000 f0000 0 0 0 0 0 0 0 ece001fa3a74 0 0 2013f10c0 1 20148ab00 2011f784b 501d3e50 2 14 40 0 ffffffffffffffff 101 0 0 0 f0000 f0000 0 0 0 0 0 0
   dllmain ret: kb=c0000000 ucrt=1 bcrypt=1 vcrt=1 vcrt1=1 py=0
   py stage=29
   stack-codeptrs: 7001f598:20001e2a9 7001f5c8:2006079f9 7001f5d8:20001ead2 7001f648:20001e3ad 7001f718:2000265f6 7001f788:200050800 7001f798:20001e2a9 7001f7a8:200050800 7001f7d8:200335c0d 7001f7e8:20119b956 7001f7f8:200335c0d 7001f808:200354283 7001f828:200354283 7001f868:2011eaea7 7001f968:2011eb079 7001f9f8:20119ca58 7001fa28:201100000 7001fb98:2011f784b 7001fcd8:2011706f0 7001fce8:20036c4a6 7001fd08:201160554 7001fd10:201100000 7001fd18:20034b4fb 7001fd68:201100000 7001fdc8:200000007 7001fdf8:200074929 7001fe00:201100000 7001fe38:20100369a 7001fe40:201008154 7001fe58:2000b6d76 7001fe68:2010033f1 7001fe78:201100000 7001feb8:2008087a7 7001ff00:201100000
@@ -479,9 +482,9 @@ loader: jumping to entry 0x000000002d7fa4fa
   bcryptcs: c1=ffffffffffffffff ffffffff 0 0 c2=ffffffffffffffff ffffffff 0 0
   heapdbg: seeded=501d0000 csrport=501d0000 csrflags=0 pebheap=501d0000 csrflagb=ffffffff00000000
   kb dbg: gAnsiCP=fde9 checkpoint=64 apiSetHashN=0
-  dbg f0960=fd4bc0 f0968=989680 kuser300=989680
-  ucrt[ef440]=1 cookie=4bc070068b94 lockcnt=1 cs_lockcnt=ffffffff cs_spin=ffffffff00000000 icsx_enc=2049e567068b94
+  dbg f0960=1036640 f0968=989680 kuser300=989680
+  ucrt[ef440]=1 cookie=dfa071fef314 lockcnt=1 cs_lockcnt=ffffffff cs_spin=ffffffff00000000 icsx_enc=20dd8566fef314
   ucrt[ef460]=1 [ef464]=2 [f0178]=fffffffe
-  ucrt onexit tables: f1270=4bc070068b94 4bc070068b94 4bc070068b94 | f1258=4bc070068b94 4bc070068b94 4bc070068b94
-  xi ret: 2006ef001 204de388068b01 4bc070068b01 1 1 501d0001 0 7ffde001 1 7ff90c01 1 0 0 0 1 1
+  ucrt onexit tables: f1270=dfa071fef314 dfa071fef314 dfa071fef314 | f1258=dfa071fef314 dfa071fef314 dfa071fef314
+  xi ret: 2006ef001 20d98389fef301 dfa071fef301 1 1 501d0001 0 7ffde001 1 7ff90c01 1 0 0 0 1 1
 NT10_USER_EXCEPTION vector=13 rip=0x201390b34
