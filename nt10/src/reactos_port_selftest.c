@@ -894,6 +894,9 @@ extern int reactos_wait_selftest(void);
 extern int reactos_res_selftest(void);
 extern int reactos_rangelist_selftest(void);
 extern int reactos_largeint_selftest(void);
+extern int reactos_error_selftest(void);
+extern int reactos_strsafe_selftest(void);
+extern int reactos_network_selftest(void);
 
 int reactos_port_selftest(void)
 {
@@ -929,6 +932,9 @@ int reactos_port_selftest(void)
     fail += reactos_res_selftest();
     fail += reactos_rangelist_selftest();
     fail += reactos_largeint_selftest();
+    fail += reactos_error_selftest();
+    fail += reactos_strsafe_selftest();
+    fail += reactos_network_selftest();
     {
         extern int nt10_io_selftest(void);
         fail += nt10_io_selftest();

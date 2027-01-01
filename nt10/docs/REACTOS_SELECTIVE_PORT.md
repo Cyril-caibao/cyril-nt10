@@ -289,3 +289,20 @@ QEMU 自测 / 回归证据：
 - 最终产物：`dist/nt10krnl.exe` 1,093,264 B SHA-256 `1f421cc5f84370c8694b8df0e0c4df594e3589ef350543e597afe4ef6d0584bc`。
 - 边界：仍未实装 Win32k USER/消息循环/explorer/显示驱动、字体文本、用户态 gdi32、WoW64/i386、MSI/COM/SCM/WMI、AFD/Winsock/TLS、virtio-net、FAT/VFAT 磁盘驱动；未能提供 Edge 界面截图。
 
+## 14. 第二十一轮（2027-01-01，当前最新）：完整错误码映射、IPv4/IPv6 网络转换、ntstrsafe/byteswap
+
+本轮在保留自研 NT10 PE10 内核的前提下继续并入 ReactOS 可独立验证的 RTL 子系统：
+
+- **NTSTATUS -> Win32 错误码全表**（`src/reactos_error.c`，来源 ReactOS `sdk/lib/rtl/error.c`）：
+  - 19 张查找表、1,236 个表项，替换 `compat_rtl.c` 的 8 项 switch 简化映射；同时统一提供 last-error/last-NTSTATUS 与错误模式 API（`RtlSetThreadErrorMode`/`RtlGetThreadErrorMode`）。
+  - 自测：常用状态码、未知码 317、最后错误/状态保存、非法错误模式拒绝全部 PASS。
+- **IPv4/IPv6 地址字符串转换**（`src/reactos_network.c`，来源 ReactOS `sdk/lib/rtl/network.c`，含 Wine 9.6 IPv6 解析器）：
+  - 17 个函数完整替换 `compat_more_rtl.c` 的简化 IPv4/IPv6 解析/格式化；修复 ReactOS 上游 `RtlIpv4AddressToStringExW` 长度计算笔误（`End - AddressString` -> `End - Buffer`）。
+  - 自测：IPv4/IPv6 字符串与地址互转、IPv4-mapped IPv6、带端口 Ex 输出、非法地址拒绝全部 PASS。
+- **ntstrsafe / byteswap / ULONG 溢出辅助**（`src/reactos_strsafe.c`）：
+  - 实现 `RtlStringCchPrintfExA/W`、`RtlStringCchCopyA/W`；移植 `RtlUshortByteSwap`、`RtlUlongByteSwap`、`RtlUlonglongByteSwap`；实现 `RtlULongAdd/Mult`。
+  - 自测：格式化/截断、字节交换、溢出检查全部 PASS。
+- **验证**：导出 **3,332**（+12）、33 节、65 重定位块/10,230 项、异常函数 1,445、GFIDS 3,946；QEMU M1 `kernel selftest failures=0`、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`；Python exit 0；sqlmap exit 0；Edge 仍在 `msedge_elf.dll+0x290b34` 触发 vector=13，无截图；Nmap 仍 `UNSUPPORTED_MACHINE`。
+- 最终产物：`dist/nt10krnl.exe` 1,104,016 B SHA-256 `c296674940c207a7e159b44228c6eb61aa776dc933bffac97a22ebe178f8f17a`。
+- 边界：仍未实装 Win32k USER/消息循环/explorer/显示驱动、字体文本、用户态 gdi32、WoW64/i386、MSI/COM/SCM/WMI、AFD/Winsock/TLS、virtio-net、FAT/VFAT 磁盘驱动；未能提供 Edge 界面截图。
+

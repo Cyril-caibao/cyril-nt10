@@ -1065,22 +1065,6 @@ EXPORT u32 RtlVerifyVersionInfo(void *info, u32 type_mask, u64 cond_mask)
     if (!info) return STATUS_INVALID_PARAMETER;
     return 0; /* NT10 reports Windows 10 19045, matches any 10.0 request */
 }
-EXPORT u32 RtlNtStatusToDosErrorNoTeb(u32 status);
-EXPORT u32 RtlNtStatusToDosError(u32 status) { return RtlNtStatusToDosErrorNoTeb(status); }
-EXPORT u32 RtlNtStatusToDosErrorNoTeb(u32 status)
-{
-    switch (status) {
-    case 0: return 0;
-    case STATUS_ACCESS_DENIED: return 5;
-    case STATUS_INVALID_HANDLE: return 6;
-    case STATUS_INVALID_PARAMETER: return 87;
-    case STATUS_BUFFER_TOO_SMALL: return 122;
-    case STATUS_NOT_IMPLEMENTED: return 120;
-    case STATUS_NOT_FOUND: return 2;
-    case STATUS_INVALID_INFO_CLASS: return 124;
-    default: return 317; /* ERROR_MR_MID_NOT_FOUND */
-    }
-}
 static u8 *t_image_base(u64 base, u32 *out_size)
 {
     u32 e_lfanew, nsects, opt_size; u8 *b = (u8 *)base;

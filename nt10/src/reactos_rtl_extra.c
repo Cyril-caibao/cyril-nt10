@@ -874,19 +874,6 @@ EXPORT void *RtlDecodePointer(void *Pointer) { return (void *)(rotr64((u64)Point
 EXPORT void *RtlEncodeSystemPointer(void *Pointer) { return (void *)(rotl64((u64)Pointer, 13) ^ 0x5a5a4e543130ULL); }
 EXPORT void *RtlDecodeSystemPointer(void *Pointer) { return (void *)(rotr64((u64)Pointer ^ 0x5a5a4e543130ULL, 13)); }
 
-static u32 g_last_ntstatus = 0;
-static u32 g_last_win32err = 0;
-
-EXPORT NTSTATUS RtlGetLastNtStatus(void) { return g_last_ntstatus; }
-EXPORT ULONG RtlGetLastWin32Error(void) { return g_last_win32err; }
-EXPORT void RtlSetLastWin32Error(ULONG LastError) { g_last_win32err = LastError; }
-EXPORT void RtlRestoreLastWin32Error(ULONG LastError) { g_last_win32err = LastError; }
-EXPORT void RtlSetLastWin32ErrorAndNtStatusFromNtStatus(NTSTATUS Status)
-{
-    g_last_ntstatus = Status;
-    g_last_win32err = RtlNtStatusToDosError(Status);
-}
-
 EXPORT BOOLEAN RtlIsTextUnicode(const void *Buffer, int Size, int *Flags)
 {
     const u8 *b = (const u8 *)Buffer;

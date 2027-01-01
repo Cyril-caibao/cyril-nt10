@@ -1,5 +1,7 @@
 # NT10 自研内核项目 — 并行交接文档（2026-12-30）
 
+> **2027-01-01 第二十一轮（当前最新）**：移植 ReactOS 完整 NTSTATUS->Win32 错误码映射表（`reactos_error.c`，19 表/1,236 项）、完整 IPv4/IPv6 地址转换（`reactos_network.c`，17 函数，修复上游 ExW 长度笔误）、ntstrsafe/byteswap/ULONG 溢出辅助（`reactos_strsafe.c`）；导出 3,332，QEMU M1 `failures=0`、三项新自测 PASS，Python/sqlmap exit 0；Edge 仍停在 `msedge_elf.dll+0x290b34` 无截图，Nmap 仍 `UNSUPPORTED_MACHINE`。详见 `docs/HANDOFF_20270101_ROUND21.md` 与 `docs/REACTOS_SELECTIVE_PORT.md` §14。
+>
 > **2027-01-01 第二十轮（当前最新）**：移植 ReactOS PE 资源目录加载与 `RtlFindMessage`（`reactos_res.c`）、完整 RTL Range List（`reactos_rangelist.c`）、15 个 Large Integer 导出（`reactos_largeint.c`）；导出 3,320，QEMU M1 `failures=0`、三项新自测 PASS，Python/sqlmap exit 0；Edge 仍停在 `msedge_elf.dll+0x290b34` 无截图，Nmap 仍 `UNSUPPORTED_MACHINE`。详见 `docs/HANDOFF_20270101_ROUND20.md` 与 `docs/REACTOS_SELECTIVE_PORT.md` §13。
 >
 > **2027-01-01 第十九轮（当前最新）**：移植 ReactOS LZNT1 压缩/解压（`reactos_lznt1.c`）、真实三队列内核 worker 工作队列（`reactos_workqueue.c`）、调度器阻塞式 KEVENT 等待/唤醒与超时（`sched.c`/`compat_ke.c`）；QEMU M1 `failures=0`、三项新自测 PASS，Python exit 0、sqlmap `1.10.12.501#dev`；Edge 仍停在 `msedge_elf.dll+0x290b34` 无截图，Nmap 仍 `UNSUPPORTED_MACHINE`。详见 `docs/HANDOFF_20270101_ROUND19.md` 与 `docs/REACTOS_SELECTIVE_PORT.md` §12。
