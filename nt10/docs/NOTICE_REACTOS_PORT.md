@@ -47,3 +47,6 @@
 移植文件保留原始版权与许可证声明；完整 ReactOS 源码树仍保留在本 fork 的上游路径（`sdk/`、`ntoskrnl/` 等），未搬入 `nt10/` 的代码不在此 NOTICE 的移植清单内。
 
 | `nt10/src/lwip/**`、`nt10/src/reactos_lwip.c` | ReactOS `drivers/network/tcpip/lwip`（lwIP 2.2.0，BSD-3-Clause；`COPYING`） | BSD-3-Clause（见 `nt10/src/lwip/COPYING` 与源文件头） |
+
+| `nt10/src/win32k_core.c` | ReactOS `win32ss/user/ntuser/{winsta,desktop,window}.c` 语义参考（NT10 自写对象层） | 随 NT10 项目（语义参考，未复制 ReactOS 代码） |
+| `nt10/src/reactos_edge_loader.c` | NT10 自写 Edge 私有 DLL 加载探针 | 随 NT10 项目 |

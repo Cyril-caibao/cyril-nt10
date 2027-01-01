@@ -883,6 +883,7 @@ extern int reactos_sid_selftest(void);
 extern int reactos_slist_selftest(void);
 extern int reactos_ppb_selftest(void);
 extern int reactos_lwip_selftest(void);
+extern int win32k_core_selftest(void);
 
 int reactos_port_selftest(void)
 {
@@ -907,5 +908,6 @@ int reactos_port_selftest(void)
     fail += reactos_slist_selftest();
     fail += reactos_ppb_selftest();
     fail += reactos_lwip_selftest();
+    fail += win32k_core_selftest();
     return fail;
 }

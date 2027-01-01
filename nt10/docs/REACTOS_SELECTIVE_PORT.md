@@ -217,3 +217,16 @@ QEMU 自测 / 回归证据：
 - 自测：`reactos_lwip_selftest()` 调 `lwip_init()`，在端口 24680 建 raw TCP 监听，`tcp_connect()` 连接 127.0.0.1，客户端写 `hello`、服务端 echo `world`；`netif_poll_all()` + `sys_check_timeouts()` 驱动，QEMU 中 1 次 poll 即完成双向数据，输出 `lwIP 2.2.0 loopback TCP ... PASS`。
 - 已构建：`logs/build_round16_e.log`（rc=0，导出 3,194，异常函数 1,249）；`dist/nt10krnl.exe` 955,024 B SHA-256 `01d0591f…a5f4`。
 - 边界：这是 TCP/IP 协议核心，不含网卡驱动（virtio-net）、AFD 设备、Winsock 用户态 socket API（`_socket.pyd`/ws2_32 真实现）、TLS/证书栈；因此还不能联网或服务 Edge。
+
+
+## 10. 第十七轮（2027-01-01，当前最新）：Edge 私有 DLL 加载 + Win32k 核心对象层
+
+- **Edge 私有 DLL 加载验证**（`src/reactos_edge_loader.c`）：
+  - `env/make_rootfs_pak.py` 在存在 `compat/downloads/edge/work/edge_payload/Chrome-bin/159.0.4402.78/msedge_elf.dll` 时把它加入 `NT10RF01` rootfs（可选，缺失则打印 SKIP）。
+  - QEMU 实测：`[dynload] msedge_elf.dll : mapped @0x240000000 image=0x3cd000 relocs=6330`；`SUMMARY: dlls=3 present=3 missing=0 | funcs=239 resolved=239 missing=0`；`DELAY_IMPORTS: total=109 resolved=67 stub=42`；`[edge-dll] ... PASS`。验证了真实 Edge 私有 DLL 的 PE 映射、重定位、IAT 绑定和按名导出查找。
+  - 未执行 DllMain/入口点、未启动 `msedge.exe`，也没有 Win32k/GDI/USER 窗口环境。
+- **Win32k 内核核心对象层**（`src/win32k_core.c`，语义参考 ReactOS `win32ss/user/ntuser/winsta.c`、`desktop.c`、`window.c`）：
+  - 句柄编码：WindowStation `0x10100+idx*4`、Desktop `0x20100+idx*4`、HWND `0x30100+idx*4`；最多 8/16/64 项。
+  - 支持创建 WindowStation、Desktop、顶层/子窗口（style、class、title、rect）、父窗口关系、改标题、查询、按桌面枚举、销毁。
+  - 自测：创建 `WinSta0` / `Default` / `Chrome_WidgetWin_1` + `Chrome_RenderWidgetHostHWND` 子窗并通过全部校验。
+  - 边界：不是 Win32k 完整实装；无 GDI 对象/DC/表面、无 USER 输入/消息队列、无 explorer、无 NtUser/NtGdi syscall 暴露。

@@ -20,6 +20,10 @@ def collect():
     p = os.path.join(ROOT, 'compat/system32', 'ws2_32.dll')
     if os.path.exists(p):
         files.append(('ws2_32.dll', p))
+    # Round 17: real Microsoft Edge private DLL for loader proof (optional).
+    p = os.path.join(ROOT, 'compat/downloads/edge/work/edge_payload/Chrome-bin/159.0.4402.78/msedge_elf.dll')
+    if os.path.exists(p):
+        files.append(('msedge_elf.dll', p))
     return files
 
 def main():

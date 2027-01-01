@@ -531,6 +531,10 @@ __declspec(dllexport) __declspec(code_seg("PAGELK")) u64 KiSystemStartup(NT10_BO
 
     compat_probe(bi);
     nt10_set_rootfs_blob(bi->compat_rootfs, bi->compat_rootfs_size);
+    {
+        extern int reactos_edge_loader_selftest(void);
+        g_failures += reactos_edge_loader_selftest();
+    }
     nt10_set_py_files(bi->compat_pyzip, bi->compat_pyzip_size, bi->compat_pypth, bi->compat_pypth_size);
     if (bi->compat_nls_locale && bi->compat_nls_locale_size)
         ps_set_nls_blob(bi->compat_nls_locale, bi->compat_nls_locale_size);
