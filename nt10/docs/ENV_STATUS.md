@@ -76,3 +76,13 @@ QEMU/OVMF 冒烟测试：`qemu-system-x86_64 -machine q35 -m 256` + OVMF 启动 
 - UEFI 加载器：`dist/BOOTX64.EFI`；ESP：`dist/nt10krnl-esp.img`（32MB FAT16）
 - 构建/测试脚本：`env/build_pe10.sh`、`env/run_qemu_pe10.sh`、`env/pe10ify.py`、`env/pe10_compare.py`
 - 对齐结果：`analysis/pe10_compare.json`、`docs/PE10_ALIGNMENT.md`；QEMU 串口日志 `logs/qemu_pe10_serial.log`（`run_qemu_pe10.sh` 判定 `QEMU_PE10_PASS`）
+
+---
+
+## 2027-01-01 第十三轮环境/工具更新
+
+- 已重新安装 `p7zip-full` 16.02（`/usr/bin/7z`，本轮用于列出/提取 Edge MSI 流）；`unar` 仍存在但 `unar -l` 不支持该 MSI 列表方式。
+- Python `olefile` 可用；`pefile 2024.8.26` 可用（用于 nmap/Edge PE 头检查与导出对比）。
+- REA Round13：对 `extract/win10_19045/System32/ntdll.dll` 反编译 `RtlSetEnvironmentVariable`、`RtlEnterCriticalSection`、`RtlAllocateAndInitializeSid`、`RtlAddAuditAccessAceEx`，输出在 `analysis/rea/round13/`（JSON 每个 5.6–6.8 KB，rc=0，见 `analysis/rea/round13/README.md`）。
+- 新增下载/资产核查记录见 `docs/ROUND13_COMPAT_TEST_REPORT.md`：nmap 7.92/7.993 为 PE32 i386；Edge MSI 主载荷 `MicrosoftEdgeUpdateSetup.exe` 也是 PE32 i386（临时提取目录已清理）。
+- 内核构建日志 `logs/build_round13_g.log`；测试日志 `logs/qemu_m1_serial.log`、`logs/qemu_python_serial.log`、`logs/qemu_sqlmapver18_serial.log`、`logs/qemu_nmap_probe_serial.log`。

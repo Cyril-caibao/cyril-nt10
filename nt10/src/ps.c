@@ -11,6 +11,24 @@
 #define NT10_NLS_LOCALE_VA 0x6F000000ULL
 u64 g_nls_locale_va = 0;
 u64 g_nls_locale_size = 0;
+static const u8 *g_cmdline_blob = 0;
+static u64 g_cmdline_blob_size = 0;
+
+void ps_set_cmdline_blob(u64 blob, u64 size) {
+    g_cmdline_blob = (const u8 *)blob;
+    g_cmdline_blob_size = size;
+    if (blob && size) {
+        char tmp[160]; u64 n = 0;
+        while (n < size && n + 1 < sizeof(tmp) && g_cmdline_blob[n] &&
+               g_cmdline_blob[n] != '\r' && g_cmdline_blob[n] != '\n') {
+            tmp[n] = (char)g_cmdline_blob[n]; n++;
+        }
+        tmp[n] = 0;
+        kprintf("[ps] cmdline.txt blob=0x%llx/%llu text=%s\n", blob, size, tmp);
+    } else {
+        kprintf("[ps] cmdline.txt absent -> built-in python command\n");
+    }
+}
 
 static u64 g_teb_va;
 static u64 g_peb_va = NT10_PEB_VA;
@@ -193,6 +211,11 @@ static void ps_build_loader_data(u64 peb) {
                 /* LdrpEnclaveList (0x16cbd0) empty list head */
                 wr64(ntdll + 0x16cbd0ULL, ntdll + 0x16cbd0ULL);
                 wr64(ntdll + 0x16cbd8ULL, ntdll + 0x16cbd0ULL);
+                /* RtlpFlsData sentinel list (0x16d338/0x16d340): normally set by
+                 * ntdll LdrpInitializeProcess; RtlFlsSetValue dereferences the
+                 * tail pointer on the first FLS use (CPython 3.12 lock/FLS init). */
+                wr64(ntdll + 0x16d338ULL, ntdll + 0x16d338ULL);
+                wr64(ntdll + 0x16d340ULL, ntdll + 0x16d338ULL);
                 /* Initialize other ntdll loader/process critical sections normally set by LdrpInitializeProcess. */
                 {
                     static const u32 cs_offs[] = {
@@ -572,23 +595,69 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
     /* --- RTL_USER_PROCESS_PARAMETERS (PEB+0x20) --- */
     {
         u64 pp = 0x7FF90000ULL;
-        if (vmm_user_alloc_pages(pp, 2, 0x7ULL | (1ULL << 63))) {
+        if (vmm_user_alloc_pages(pp, 3, 0x7ULL | (1ULL << 63))) {
             u64 str = pp + 0x800;
             u64 image_path = str, curdir = str + 0x100, cmdline = str + 0x400;
-            u64 env = str + 0x200, title = str + 0x220, desktop = str + 0x260;
+            u64 title = str + 0x200, desktop = str + 0x240;
+            /* Round 12: place the environment block in its own region after the
+             * cmdline/ANSI buffers; the previous str+0x200 had only 0x20 bytes,
+             * leaving Python's os.environ empty (ctypes.util.find_library then
+             * raised KeyError: 'PATH' inside sqlmap's thirdparty/magic). */
+            u64 env = str + 0x1C00;
             u32 n;
             memset((void *)pp, 0, 0x2000);
-            static const char cmdstr[] = "\"C:\\Python312\\python.exe\" -c \"import re, collections, functools; print('stdlib-ok', re.sub('NT10','kernel','hello NT10'), collections.Counter('abracadabra').most_common(2), functools.reduce(lambda a,b:a+b, range(1,11)))\"";
-            u32 clen = 0; while (cmdstr[clen]) clen++;
+            static const char default_cmdstr[] = "\"C:\\Python312\\python.exe\" -c \"import re, collections, functools; print('stdlib-ok', re.sub('NT10','kernel','hello NT10'), collections.Counter('abracadabra').most_common(2), functools.reduce(lambda a,b:a+b, range(1,11)))\"";
+            char cmdstr[2048];
+            u32 clen = 0;
+            if (g_cmdline_blob && g_cmdline_blob_size) {
+                u64 bi;
+                for (bi = 0; bi < g_cmdline_blob_size && clen < sizeof(cmdstr) - 1; bi++) {
+                    u8 c = g_cmdline_blob[bi];
+                    if (c == '\r' || c == '\n' || c == 0) break;
+                    if (c < 0x20 && c != '\t') continue;
+                    cmdstr[clen++] = (char)c;
+                }
+                while (clen > 0 && (cmdstr[clen - 1] == ' ' || cmdstr[clen - 1] == '\t')) clen--;
+                cmdstr[clen] = 0;
+            }
+            if (clen == 0) {
+                while (default_cmdstr[clen]) { cmdstr[clen] = default_cmdstr[clen]; clen++; }
+                cmdstr[clen] = 0;
+            }
             n = ascii_to_utf16(image_path, "C:\\Python312\\python.exe");
             n = ascii_to_utf16(cmdline, cmdstr);
             n = ascii_to_utf16(curdir, "C:\\Python312");
-            wr16(env, 0); wr16(env + 2, 0); /* empty environment block */
+            {
+                /* Populate a minimal Windows environment block (UTF-16, double NUL). */
+                static const char *const env_vars[] = {
+                    "PATH=C:\\Windows\\System32;C:\\Windows;C:\\Python312;C:\\Python312\\Scripts;C:\\Program Files\\Common Files\\SSL",
+                    "SystemRoot=C:\\Windows",
+                    "windir=C:\\Windows",
+                    "ComSpec=C:\\Windows\\System32\\cmd.exe",
+                    "PATHEXT=.COM;.EXE;.BAT;.CMD",
+                    "TEMP=C:\\Temp",
+                    "TMP=C:\\Temp",
+                    "USERPROFILE=C:\\Users\\User",
+                    "HOMEDRIVE=C:",
+                    "HOMEPATH=\\Users\\User",
+                    "USERNAME=User",
+                    "COMPUTERNAME=NT10",
+                    "OS=Windows_NT",
+                    "NUMBER_OF_PROCESSORS=4",
+                    "PROCESSOR_ARCHITECTURE=AMD64",
+                    0
+                };
+                u64 ep = env;
+                int ev;
+                for (ev = 0; env_vars[ev]; ev++) ep += ascii_to_utf16(ep, env_vars[ev]) + 2ULL;
+                wr16(ep, 0); /* final terminator -> double NUL */
+                kprintf("[ps] environment block @0x%llx (%llu bytes)\n", env, ep - env + 2ULL);
+            }
             n = ascii_to_utf16(title, "python.exe");
             n = ascii_to_utf16(desktop, "WinSta0\\Default");
             (void)n;
-            wr32(pp + 0x00, 0x1000); /* MaximumLength */
-            wr32(pp + 0x04, 0x1000); /* Length */
+            wr32(pp + 0x00, 0x3000); /* MaximumLength */
+            wr32(pp + 0x04, 0x3000); /* Length */
             wr32(pp + 0x08, 1);      /* Flags = NORMALIZED */
             wr64(pp + 0x10, 0);      /* ConsoleHandle = NULL: no ConDrv console attached;
                                       * GetConsoleMode fails -> CPython uses plain FileIO on
@@ -613,7 +682,7 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
                     /* KernelBase's DllMain bailed at CsrClientConnectToServer before
                      * caching GetCommandLineW/A; those exports return these globals. */
                     u64 kb = pe_find_module("KernelBase.dll");
-                    u64 ansi = str + 0x300;
+                    u64 ansi = str + 0xC00; /* after 0x400..0xC00 UTF-16 cmdline, avoid overlap for long -c */
                     u32 ci;
                     for (ci = 0; ci <= clen; ci++) *(volatile char *)(ansi + ci) = cmdstr[ci];
                     if (kb) {

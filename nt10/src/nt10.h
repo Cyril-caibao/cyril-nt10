@@ -40,6 +40,11 @@ typedef struct _NT10_BOOT_INFO {
     u64 compat_pypth;
     u64 compat_pypth_size;
     u64 compat_flags;
+    /* Round 12: configurable command line + on-demand DLL/PYD rootfs archive */
+    u64 compat_cmdline;
+    u64 compat_cmdline_size;
+    u64 compat_rootfs;
+    u64 compat_rootfs_size;
 } NT10_BOOT_INFO;
 
 /* arch.c / arch.S */
@@ -118,6 +123,7 @@ int vmm_user_range_reserved(u64 base, u64 size);
 /* ps.c */
 void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit);
 void ps_set_nls_blob(u64 blob, u64 size);
+void ps_set_cmdline_blob(u64 blob, u64 size);
 extern u64 g_nls_locale_va;
 extern u64 g_nls_locale_size;
 u64 ps_get_teb(void);
@@ -134,6 +140,11 @@ int pe_lookup_export_ordinal(u64 base, u32 ordinal, u64 *out_va);
 void pe_bind_imports(const char *tag);
 void pe_bind_all_imports(void);
 int pe_load_package(const u8 *pak, u64 size);
+int nt10_rootfs_lookup(const char *name, const u8 **data, u64 *size);
+u32 nt10_rootfs_entry_count(void);
+int nt10_rootfs_get_entry(u32 idx, const char **name, u64 *size);
+void nt10_set_rootfs_blob(u64 addr, u64 size);
+int pe_load_dynamic_module(const char *name, u64 *out_base);
 u64 pe_entry_point(u64 base);
 u32 pe_module_count(void);
 int pe_module_get(u32 index, const char **name, u64 *base, u64 *image_size, u64 *entry);

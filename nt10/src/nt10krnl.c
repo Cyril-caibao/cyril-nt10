@@ -382,7 +382,10 @@ static void probe_pe(const char *tag, u64 addr, u64 size) {
     nsec = rd16(pe + lfanew + 6);
     opt_size = rd16(pe + lfanew + 20);
     opt = lfanew + 24;
-    if (opt_size < 0xF0 || (u64)opt + opt_size >= size) {
+    /* PE32 (0x10b) has a 0xE0-byte optional header, PE32+ (0x20b) 0xF0.
+     * Parse both headers so a 32-bit payload is reported as unsupported
+     * machine/PE32 rather than mislabeled INVALID optional header. */
+    if (opt_size < 0xE0 || (u64)opt + opt_size >= size) {
         kprintf("[compat] %s : INVALID optional header\n", tag);
         return;
     }
@@ -527,9 +530,11 @@ __declspec(dllexport) __declspec(code_seg("PAGELK")) u64 KiSystemStartup(NT10_BO
     test_pe10_exports_and_cfg();
 
     compat_probe(bi);
+    nt10_set_rootfs_blob(bi->compat_rootfs, bi->compat_rootfs_size);
     nt10_set_py_files(bi->compat_pyzip, bi->compat_pyzip_size, bi->compat_pypth, bi->compat_pypth_size);
     if (bi->compat_nls_locale && bi->compat_nls_locale_size)
         ps_set_nls_blob(bi->compat_nls_locale, bi->compat_nls_locale_size);
+    ps_set_cmdline_blob(bi->compat_cmdline, bi->compat_cmdline_size);
 
     kprintf("\n[result] kernel selftest failures=%d total_ticks=%llu\n", g_failures, g_ticks);
     if (g_failures == 0 && (bi->compat_flags & 1)) {

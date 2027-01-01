@@ -878,6 +878,11 @@ static int rp_test_vectored_handler(void)
     return ok ? 0 : 1;
 }
 
+extern int reactos_env_sync_selftest(void);
+extern int reactos_sid_selftest(void);
+extern int reactos_slist_selftest(void);
+extern int reactos_ppb_selftest(void);
+
 int reactos_port_selftest(void)
 {
     int fail = 0;
@@ -896,5 +901,9 @@ int reactos_port_selftest(void)
     fail += rp_test_dynamic_function_table();
     fail += rp_test_seh_dispatch_real();
     fail += rp_test_vectored_handler();
+    fail += reactos_env_sync_selftest();
+    fail += reactos_sid_selftest();
+    fail += reactos_slist_selftest();
+    fail += reactos_ppb_selftest();
     return fail;
 }

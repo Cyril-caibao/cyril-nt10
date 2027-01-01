@@ -20,6 +20,11 @@
 | `nt10/src/compat_fsrtl.c`、`nt10/src/compat_more_fs2.c`（Mcb/tunnel/context/filelock 扩展） | `ntoskrnl/fsrtl/mcb.c`、`tunnel.c`、`filelock.c`、`perfctx.c` 语义参考 | GPL-2.0（语义参考，代码为 NT10 自写适配） |
 | `nt10/src/reactos_registry.h`、`nt10/src/reactos_registry.c` | ReactOS `ntoskrnl/config` 语义参考 | 随 NT10 项目（自写内存 hive 实现） |
 | `nt10/src/reactos_desktop.h`、`nt10/src/reactos_desktop.c` | Win32k/explorer 适配语义（仅适配层） | 随 NT10 项目 |
+| `nt10/src/reactos_env_sync.c` | `sdk/lib/rtl/env.c`、`critical.c`、`srw.c` | GPL-2.0-or-later（见仓库根 `COPYING`） |
+| `nt10/src/reactos_slist.c`、`nt10/src/reactos_slist_asm.S` | `sdk/lib/rtl/slist.c`、`sdk/lib/rtl/amd64/slist.S`（16 字节 x64 SLIST 语义与 `cmpxchg16b` 原子交换） | GPL-2.0-or-later（见仓库根 `COPYING`） |
+| `nt10/src/reactos_sid.c`（及 `compat_more_rtl2.c` 的审计 ACE 实现） | `sdk/lib/rtl/sid.c`、`acl.c` | GPL-2.0-or-later（见仓库根 `COPYING`） |
+| `nt10/src/reactos_ppb.c` | `sdk/lib/rtl/ppb.c`（进程参数 4 导出） | GPL-2.0-or-later（见仓库根 `COPYING`） |
+| `nt10/src/reactos_ppb.c`（`RtlWow64GetProcessMachines`） | `sdk/lib/rtl/wow64.c` | MIT（文件头 MIT 声明） |
 | `nt10/src/reactos_port_selftest.c` | NT10 自写回归自测 | 随 NT10 项目 |
 
 ## 修改说明

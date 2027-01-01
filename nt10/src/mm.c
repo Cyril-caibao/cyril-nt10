@@ -287,7 +287,11 @@ int vmm_user_unmap_page(u64 va) {
     u64 *pte = vmm_user_pte(va & ~0xFFFULL);
     u64 pa;
     if (!pte || !(*pte & 1ULL)) return 0;
-    pa = *pte & ~0xFFFULL;
+    /* Round 12 fix: strip the NX bit (bit 63) and all PTE flags before
+     * returning the frame to the PMM.  Previously pa included 0x8000000000000000
+     * for NX pages, so pmm_free_pages() computed an out-of-range page index
+     * and leaked every decommitted page until physical memory ran out. */
+    pa = *pte & 0x000FFFFFFFFFF000ULL;
     *pte = 0;
     invlpg(va & ~0xFFFULL);
     if (pa) pmm_free_page(pa);
@@ -378,9 +382,16 @@ u64 vmm_user_commit(u64 base, u64 size, u64 flags) {
             u64 pa = pmm_alloc_page();
             if (!pa || !vmm_map_user_page(va, pa, flags)) {
                 u64 rollback;
+                kprintf("[mm] COMMIT FAIL base=0x%llx size=0x%llx at va=0x%llx pa=0x%llx\n",
+                        base, size, va, pa);
                 if (pa) pmm_free_page(pa);
-                for (rollback = mapped_start; rollback < va; rollback += 0x1000ULL)
-                    vmm_user_unmap_page(rollback);
+                /* Only roll back pages mapped by this call.  When the very
+                 * first page fails, mapped_start is 0; the old unconditional
+                 * loop then unmapped [0, va) including the process heap. */
+                if (mapped_start) {
+                    for (rollback = mapped_start; rollback < va; rollback += 0x1000ULL)
+                        vmm_user_unmap_page(rollback);
+                }
                 return 0;
             }
             if (!mapped_start) mapped_start = va;

@@ -19,6 +19,7 @@ static volatile u64 g_r3_mem_protect_count;
 static volatile u64 g_r3_mem_query_count;
 static volatile u64 g_r3_mem_free_count;
 static volatile int g_python_mode;
+u64 g_nt10_rng_stub_va; /* shared with pe.c: ring3 BCryptGenRandom shim */
 
 #define NT_STATUS_SUCCESS                0ULL
 #define NT_STATUS_ACCESS_VIOLATION       0xC0000005ULL
@@ -32,6 +33,8 @@ static volatile int g_python_mode;
 #define NT_STATUS_INVALID_INFO_CLASS     0xC0000003ULL
 #define NT_STATUS_NOT_IMPLEMENTED        0xC0000002ULL
 #define NT_STATUS_OBJECT_NAME_NOT_FOUND  0xC0000034ULL
+#define NT_STATUS_NO_SUCH_FILE           0xC000000FULL
+#define NT_STATUS_NO_MORE_FILES          0x80000006ULL
 #define NT_STATUS_INVALID_IMAGE_HASH     0xC0000428ULL
 #define NT_STATUS_ATOM_NOT_FOUND_UNUSED  0xC0000222ULL
 #define NT_STATUS_BUFFER_OVERFLOW        0x80000005ULL
@@ -201,7 +204,11 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
     if ((alloc_type & 0x1000ULL) && !(alloc_type & 0x2000ULL)) {
         u64 hint = base & ~0xFFFULL;
         if (!hint) return NT_STATUS_INVALID_PARAMETER;
-        if (!vmm_user_commit(hint, aligned_size, flags)) return NT_STATUS_CONFLICTING_ADDRESSES;
+        if (!vmm_user_commit(hint, aligned_size, flags)) {
+            kprintf("[syscall] NtAllocateVirtualMemory commit FAIL base=0x%llx size=0x%llx pte=0x%llx mapped=%d\n",
+                    hint, aligned_size, vmm_user_get_pte(hint), vmm_user_is_mapped(hint));
+            return NT_STATUS_CONFLICTING_ADDRESSES;
+        }
         *(volatile u64 *)base_ptr = hint;
         *(volatile u64 *)size_ptr = aligned_size;
         g_r3_mem_alloc_count++;
@@ -532,6 +539,7 @@ typedef struct {
     const u8 *data;
     u64 size;
     u64 pos;
+    u64 dir_index;
     u32 attrs;
     char name[48];
 } fs_entry_t;
@@ -575,6 +583,111 @@ static int fs_has_suffix(const char *s, const char *suf) {
     return 1;
 }
 
+
+/* ---- Round 12: read-only view of entries inside python312.zip ----
+ * sqlmap derives data-file paths from __file__, which is a virtual path inside
+ * the embedded zip (e.g. C:\Python312\python312.zip\data\xml\...).  The zip is
+ * repacked with ZIP_STORED so the kernel can hand out direct pointers to its
+ * in-memory bytes without needing an inflate implementation. */
+static u32 zr16(const u8 *p) { return (u32)p[0] | ((u32)p[1] << 8); }
+static u32 zr32(const u8 *p) {
+    return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
+}
+static int zip_norm_rel(const char *in, char *out, unsigned cap) {
+    unsigned n = 0;
+    while (*in && n + 1 < cap) {
+        char c = *in++;
+        if (c == '\\') c = '/';
+        if (c >= 'A' && c <= 'Z') c += 32;
+        out[n++] = c;
+    }
+    out[n] = 0;
+    while (n > 0 && out[n-1] == '/') out[--n] = 0;
+    return (int)n;
+}
+static int zip_find_path(const char *rel, const u8 **data, u64 *size, u32 *attrs) {
+    const u8 *z = g_fs_pyzip;
+    u64 sz = g_fs_pyzip_size, cd_off = 0;
+    u32 cnt = 0, i;
+    unsigned rel_len = 0;
+    int found_dir = 0;
+    while (rel[rel_len]) rel_len++;
+    if (!z || sz < 22) return 0;
+    {
+        u64 min = sz > 65557ULL ? sz - 65557ULL : 0;
+        u64 p;
+        int ok = 0;
+        for (p = sz - 22ULL; ; p--) {
+            if (zr32(z + p) == 0x06054b50U) {
+                u32 cmt = zr16(z + p + 20);
+                if (p + 22ULL + cmt == sz) {
+                    cnt = zr16(z + p + 10);
+                    cd_off = zr32(z + p + 16);
+                    if (cd_off < sz) { ok = 1; break; }
+                }
+            }
+            if (p == min) break;
+        }
+        if (!ok) return 0;
+    }
+    if (rel_len == 0) { /* root of archive */
+        if (data) *data = 0; if (size) *size = 0; if (attrs) *attrs = FILE_ATTRIBUTE_DIRECTORY;
+        return 2;
+    }
+    {
+        u64 p = cd_off;
+        for (i = 0; i < cnt && p + 46 <= sz; i++) {
+            u32 nlen, elen, clen, method, csize, usize, lho;
+            const u8 *nm;
+            unsigned k, match = 1;
+            if (zr32(z + p) != 0x02014b50U) break;
+            method = zr16(z + p + 10);
+            csize = zr32(z + p + 20);
+            usize = zr32(z + p + 24);
+            nlen = zr16(z + p + 28);
+            elen = zr16(z + p + 30);
+            clen = zr16(z + p + 32);
+            lho = zr32(z + p + 42);
+            if (p + 46 + nlen > sz) break;
+            nm = z + p + 46;
+            if (nlen == rel_len) {
+                for (k = 0; k < nlen; k++) {
+                    u8 c = nm[k];
+                    if (c >= 'A' && c <= 'Z') c += 32;
+                    if (c != (u8)rel[k]) { match = 0; break; }
+                }
+                if (match) {
+                    u64 doff;
+                    if (method != 0) {
+                        kprintf("[fs] zip entry %s uses method=%u (expected stored)\n", rel, method);
+                        return 0;
+                    }
+                    if (lho + 30ULL > sz || zr32(z + lho) != 0x04034b50U) return 0;
+                    doff = (u64)lho + 30ULL + zr16(z + lho + 26) + zr16(z + lho + 28);
+                    if (doff > sz || csize > sz - doff) return 0;
+                    if (data) *data = z + doff;
+                    if (size) *size = csize;
+                    if (attrs) *attrs = FILE_ATTRIBUTE_NORMAL;
+                    return 1;
+                }
+            } else if (nlen > rel_len && nm[rel_len] == '/') {
+                for (k = 0; k < rel_len; k++) {
+                    u8 c = nm[k];
+                    if (c >= 'A' && c <= 'Z') c += 32;
+                    if (c != (u8)rel[k]) { match = 0; break; }
+                }
+                if (match) found_dir = 1;
+            }
+            p += 46ULL + nlen + elen + clen;
+        }
+    }
+    if (found_dir) {
+        if (data) *data = 0; if (size) *size = 0; if (attrs) *attrs = FILE_ATTRIBUTE_DIRECTORY;
+        return 2;
+    }
+    return 0;
+}
+
 static int fs_lookup(const char *low, fs_lookup_t *r) {
     const char *base = low;
     for (const char *p = low; *p; p++) if (*p == '\\' || *p == '/') base = p + 1;
@@ -584,12 +697,39 @@ static int fs_lookup(const char *low, fs_lookup_t *r) {
     if (fs_has_suffix(low, "python312.zip") && g_fs_pyzip) {
         r->data = g_fs_pyzip; r->size = g_fs_pyzip_size; return 1;
     }
+    /* Round 12: virtual file paths inside python312.zip (sqlmap data files).
+     * Only regular files are exposed: advertising zip sub-directories makes
+     * CPython's startup probe take the filesystem path instead of zipimport. */
+    if (g_fs_pyzip) {
+        const char *p;
+        /* find "python312.zip" followed by a path separator */
+        for (p = low; *p; p++) {
+            if (p[0]=='p' && p[1]=='y' && p[2]=='t' && p[3]=='h' && p[4]=='o' && p[5]=='n' &&
+                p[6]=='3' && p[7]=='1' && p[8]=='2' && p[9]=='.' && p[10]=='z' && p[11]=='i' && p[12]=='p' &&
+                (p[13]=='\\' || p[13]=='/')) {
+                char rel[200];
+                const u8 *zd = 0; u64 zs = 0; u32 za = 0;
+                int kind;
+                zip_norm_rel(p + 14, rel, sizeof(rel));
+                kind = zip_find_path(rel, &zd, &zs, &za);
+                if (kind == 1) { r->data = zd; r->size = zs; r->attrs = za; return 1; }
+                break;
+            }
+        }
+    }
     if ((fs_has_suffix(low, "python312._pth") || fs_has_suffix(low, "python._pth")) && g_fs_pypth) {
         r->data = g_fs_pypth; r->size = g_fs_pypth_size; return 1;
     }
     if (fs_has_suffix(low, "python312.dll") || fs_has_suffix(low, "python.exe") ||
         fs_has_suffix(low, "python3.dll") || fs_has_suffix(low, "vcruntime140.dll") ||
         fs_has_suffix(low, "vcruntime140_1.dll")) return 1;
+    /* Round 12: files from the NT10RF01 rootfs archive (PYDs/extra DLLs) */
+    {
+        const u8 *rdata = 0; u64 rsize = 0;
+        if (nt10_rootfs_lookup(low, &rdata, &rsize)) {
+            r->data = rdata; r->size = rsize; return 1;
+        }
+    }
     /* directory C:\Python312 (with or without trailing slash) */
     {
         char tmp[200]; unsigned n = 0;
@@ -610,6 +750,7 @@ static u64 fs_handle_new(const fs_lookup_t *r) {
             g_fs_entries[i].data = r->data;
             g_fs_entries[i].size = r->size;
             g_fs_entries[i].pos = 0;
+            g_fs_entries[i].dir_index = 0;
             g_fs_entries[i].attrs = r->attrs;
             for (u32 k = 0; k < 47 && k < sizeof(r->name); k++) g_fs_entries[i].name[k] = r->name[k];
             return FS_HANDLE_BASE + (u64)i * 4;
@@ -800,6 +941,25 @@ static u64 sys_open_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 share, u
         kprintf("[NtOpenFile] \\Device\\KsecDD -> fake handle 0x%llx\n", *(volatile u64 *)out_ptr);
         return NT_STATUS_SUCCESS;
     }
+    /* Round 12: allow opening our RAM/rootfs files and directories (needed by
+     * KernelBase FindFirstFileExW/FindNextFileW directory enumeration). */
+    {
+        char low[200]; fs_lookup_t r;
+        unsigned n;
+        fs_oa_lower(oa, low, sizeof(low));
+        n = 0; while (low[n]) n++;
+        while (n > 0 && (low[n-1] == '\\' || low[n-1] == '/')) low[--n] = 0;
+        if (n >= 2 && low[n-2] == '\\' && low[n-1] == '*') { low[n-2] = 0; }
+        else if (n >= 4 && low[n-4] == '\\' && low[n-3] == '*' && low[n-2] == '.' && low[n-1] == '*') { low[n-4] = 0; }
+        if (fs_lookup(low, &r)) {
+            u64 h = fs_handle_new(&r);
+            if (!h) return NT_STATUS_NO_MEMORY;
+            *(volatile u64 *)out_ptr = h;
+            fs_iosb(iosb, NT_STATUS_SUCCESS, 1);
+            kprintf("[NtOpenFile] fs path -> handle=0x%llx attrs=0x%x size=%llu\n", h, r.attrs, r.size);
+            return NT_STATUS_SUCCESS;
+        }
+    }
     return NT_STATUS_OBJECT_NAME_NOT_FOUND;
 }
 
@@ -837,6 +997,175 @@ static u64 sys_query_volume_information_file(u64 handle, u64 iosb, u64 info, u64
     }
     kprintf("[NtQueryVolumeInformationFile] handle=0x%llx class=%llu len=%llu -> NOT_IMPLEMENTED\n", handle, cls, len);
     return NT_STATUS_NOT_IMPLEMENTED;
+}
+
+
+/* ---- Round 12: NtQueryDirectoryFile / NtQueryDirectoryFileEx for C:\Python312 ---- */
+static int fs_ci_eq(const char *a, const char *b) {
+    while (*a && *b) {
+        char ca = *a++, cb = *b++;
+        if (ca >= 'A' && ca <= 'Z') ca += 32;
+        if (cb >= 'A' && cb <= 'Z') cb += 32;
+        if (ca != cb) return 0;
+    }
+    return *a == 0 && *b == 0;
+}
+static int fs_pattern_match(const char *pat, const char *name) {
+    if (!pat || !pat[0] || fs_ci_eq(pat, "*") || fs_ci_eq(pat, "*.*")) return 1;
+    /* simple * and ? wildcard matcher (case-insensitive) */
+    const char *p = pat, *n = name, *star = 0, *ss = 0;
+    while (*n) {
+        char cn = *n; if (cn >= 'A' && cn <= 'Z') cn += 32;
+        if (*p == '?') { p++; n++; continue; }
+        if (*p == '*') { star = p++; ss = n; continue; }
+        {
+            char cp = *p; if (cp >= 'A' && cp <= 'Z') cp += 32;
+            if (cp == cn && *p) { p++; n++; continue; }
+        }
+        if (star) { p = star + 1; n = ++ss; continue; }
+        return 0;
+    }
+    while (*p == '*') p++;
+    return *p == 0;
+}
+static int fs_read_ustr_ascii(u64 ustr, char *out, unsigned cap) {
+    u16 len; u64 buf; unsigned n = 0, i;
+    if (out && cap) out[0] = 0;
+    if (!ustr || !user_ptr_ok(ustr, 16)) return 0;
+    len = *(volatile u16 *)ustr;
+    buf = *(volatile u64 *)(ustr + 8);
+    if (len > 1024 || !buf || !user_ptr_ok(buf, len)) return 0;
+    for (i = 0; i < len / 2 && n + 1 < cap; i++) {
+        u16 c = *(volatile u16 *)(buf + (u64)i * 2);
+        out[n++] = (c >= 32 && c < 127) ? (char)c : '?';
+    }
+    if (cap) out[n] = 0;
+    return (int)n;
+}
+static u64 sys_query_directory_file(u64 handle, u64 iosb, u64 info_buf, u64 length,
+                                    u64 cls64, u64 single_entry, u64 fname_ustr, u64 restart) {
+    static const char *fixed_names[] = {
+        "python.exe", "python312.dll", "python3.dll", "python312.zip", "python312._pth",
+        "vcruntime140.dll", "vcruntime140_1.dll"
+    };
+    fs_entry_t *e = fs_handle_get(handle);
+    u32 cls = (u32)cls64;
+    char pat[128];
+    char names[48][56];
+    u64 sizes[48];
+    u32 attrs[48], count = 0, i;
+    u64 off = 0;
+    u32 entries = 0;
+    if (!e) return NT_STATUS_INVALID_HANDLE;
+    if (!(e->attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+        kprintf("[fs] QueryDirectoryFile handle=0x%llx not a directory (attrs=0x%x)\n", handle, e->attrs);
+        return NT_STATUS_INVALID_PARAMETER;
+    }
+    if (restart) e->dir_index = 0;
+    pat[0] = 0;
+    if (fname_ustr) fs_read_ustr_ascii(fname_ustr, pat, sizeof(pat));
+    kprintf("[fs] QueryDirectoryFile handle=0x%llx name=%s cls=%u len=%llu single=%llu restart=%llu pat=\"%s\" idx=%llu\n",
+            handle, e->name, cls, length, single_entry, restart, pat, e->dir_index);
+    if (!fs_ci_eq(e->name, "python312")) {
+        fs_iosb(iosb, NT_STATUS_NO_SUCH_FILE, 0);
+        return NT_STATUS_NO_SUCH_FILE;
+    }
+    for (i = 0; i < sizeof(fixed_names)/sizeof(fixed_names[0]); i++) {
+        unsigned k = 0;
+        while (fixed_names[i][k] && k + 1 < sizeof(names[0])) { names[count][k] = fixed_names[i][k]; k++; }
+        names[count][k] = 0;
+        sizes[count] = 0; attrs[count] = FILE_ATTRIBUTE_NORMAL;
+        count++;
+    }
+    {
+        u32 rc = nt10_rootfs_entry_count();
+        for (i = 0; i < rc && count < 48; i++) {
+            const char *rn = 0; u64 rsz = 0;
+            if (!nt10_rootfs_get_entry(i, &rn, &rsz) || !rn) continue;
+            unsigned k = 0;
+            while (rn[k] && k + 1 < sizeof(names[0])) { names[count][k] = rn[k]; k++; }
+            names[count][k] = 0;
+            sizes[count] = rsz; attrs[count] = FILE_ATTRIBUTE_NORMAL;
+            count++;
+        }
+    }
+    while (e->dir_index < count) {
+        u32 idx = (u32)e->dir_index;
+        u64 name_bytes = 0, name_off = 0, rec_len;
+        unsigned k;
+        if (pat[0] && !fs_pattern_match(pat, names[idx])) { e->dir_index++; continue; }
+        for (k = 0; names[idx][k]; k++) name_bytes += 2;
+        if (cls == 1) name_off = 64;         /* FileDirectoryInformation */
+        else if (cls == 2) name_off = 68;    /* FileFullDirectoryInformation */
+        else if (cls == 3) name_off = 94;    /* FileBothDirectoryInformation */
+        else if (cls == 12) name_off = 12;   /* FileNamesInformation */
+        else if (cls == 37) name_off = 104;  /* FileIdBothDirectoryInformation */
+        else if (cls == 38) name_off = 80;   /* FileIdFullDirectoryInformation */
+        else {
+            kprintf("[fs] QueryDirectoryFile class %u unsupported\n", cls);
+            return NT_STATUS_INVALID_INFO_CLASS;
+        }
+        rec_len = (name_off + name_bytes + 7ULL) & ~7ULL;
+        if (info_buf + off + rec_len > info_buf + length || off + rec_len < off) {
+            if (entries == 0) return NT_STATUS_INFO_LENGTH_MISMATCH;
+            break;
+        }
+        {
+            u8 *p = (u8 *)(info_buf + off);
+            u64 alloc = (sizes[idx] + 4095ULL) & ~4095ULL;
+            memset(p, 0, rec_len);
+            *(volatile u32 *)(p + 0) = 0; /* NextEntryOffset filled below */
+            *(volatile u32 *)(p + 4) = idx + 1;
+            if (cls != 12) {
+                *(volatile u64 *)(p + 8) = 0x01D0000000000000ULL;
+                *(volatile u64 *)(p + 16) = 0x01D0000000000000ULL;
+                *(volatile u64 *)(p + 24) = 0x01D0000000000000ULL;
+                *(volatile u64 *)(p + 32) = 0x01D0000000000000ULL;
+                *(volatile u64 *)(p + 40) = sizes[idx];
+                *(volatile u64 *)(p + 48) = alloc;
+                *(volatile u32 *)(p + 56) = attrs[idx];
+                *(volatile u32 *)(p + 60) = (u32)name_bytes;
+                if (cls == 2 || cls == 3) *(volatile u32 *)(p + 64) = 0; /* EaSize */
+                if (cls == 3) *(volatile u8 *)(p + 68) = 0;              /* ShortNameLength */
+                if (cls == 37) { *(volatile u8 *)(p + 68) = 0; *(volatile u64 *)(p + 96) = idx + 1; }
+                if (cls == 38) { *(volatile u64 *)(p + 72) = idx + 1; }
+            } else {
+                *(volatile u32 *)(p + 8) = (u32)name_bytes;
+            }
+            for (k = 0; names[idx][k]; k++)
+                *(volatile u16 *)(p + name_off + (u64)k * 2) = (u16)(u8)names[idx][k];
+        }
+        off += rec_len;
+        entries++;
+        e->dir_index++;
+        if (single_entry) break;
+    }
+    if (entries == 0) {
+        fs_iosb(iosb, 0x80000006ULL, 0); /* STATUS_NO_MORE_FILES */
+        return 0x80000006ULL;
+    }
+    /* patch NextEntryOffset chain */
+    {
+        u64 p = 0; u32 n = 0;
+        while (n < entries) {
+            u32 next = *(volatile u32 *)(info_buf + p);
+            u64 rec_len = (cls == 1 ? 64 : cls == 2 ? 68 : cls == 3 ? 94 : cls == 12 ? 12 : cls == 37 ? 104 : 80);
+            unsigned nm = 0;
+            if (cls == 12) nm = *(volatile u32 *)(info_buf + p + 8) / 2;
+            else nm = *(volatile u32 *)(info_buf + p + 60) / 2;
+            rec_len = (rec_len + (u64)nm * 2 + 7ULL) & ~7ULL;
+            next = (n + 1 < entries) ? (u32)rec_len : 0;
+            *(volatile u32 *)(info_buf + p) = next;
+            p += rec_len; n++;
+        }
+    }
+    {
+        u64 info_off = 0;
+        (void)info_off;
+        fs_iosb(iosb, NT_STATUS_SUCCESS, off);
+    }
+    kprintf("[fs] QueryDirectoryFile -> entries=%u bytes=%llu next_idx=%llu\n", entries, off, e->dir_index);
+    return NT_STATUS_SUCCESS;
 }
 
 static u64 sys_query_attributes_file(u64 oa, u64 info) {
@@ -895,8 +1224,13 @@ static u64 sys_read_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 buf
 static u64 sys_write_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 buf) {
     (void)ev; (void)apc; (void)ctx;
     u64 ursp = g_syscall_user_rsp;
-    u64 len = *(volatile u64 *)(ursp + 0x38);
+    /* NtWriteFile.Length is a 32-bit ULONG; the upper dword on the user stack
+     * slot is garbage left by the Win32 WriteFile wrapper.  Reading 64 bits
+     * there made Python's exit-time stdout flush fail with errno 22. */
+    u64 len = (u32)(*(volatile u64 *)(ursp + 0x38));
     if (!buf || !user_ptr_ok(buf, len)) {
+        kprintf("[console] write REJECT handle=0x%llx buf=0x%llx len=%llu ursp=0x%llx\n",
+                handle, buf, len, ursp);
         if (iosb && user_ptr_ok(iosb, 0x10)) { *(volatile u64 *)iosb = 0xC000000DULL; *(volatile u64 *)(iosb + 8) = 0; }
         return 0xC000000DULL;
     }
@@ -1581,12 +1915,181 @@ static u64 sys_shutdown_system(u64 action) {
     return NT_STATUS_INVALID_PARAMETER;
 }
 
+/* ---- NtDuplicateObject (0x3c) ----
+ * CPython/ucrt opens files through NtCreateFile followed by NtDuplicateObject
+ * (e.g. linecache reading source for tracebacks).  Duplicate NT10's in-memory
+ * FS handles into a fresh slot; std/other handles are returned unchanged. */
+static u64 sys_duplicate_object(u64 src_proc, u64 src_handle, u64 tgt_proc,
+                                u64 out_ptr, u64 access, u64 attrs) {
+    fs_entry_t *e = fs_handle_get(src_handle);
+    u64 nh = src_handle;
+    (void)src_proc; (void)tgt_proc; (void)access; (void)attrs;
+    if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    if (e) {
+        fs_lookup_t r;
+        memset(&r, 0, sizeof(r));
+        r.data = e->data; r.size = e->size; r.attrs = e->attrs;
+        {
+            u32 k; for (k = 0; k < 46 && e->name[k]; k++) r.name[k] = e->name[k];
+        }
+        nh = fs_handle_new(&r);
+        if (!nh) return NT_STATUS_NO_MEMORY;
+    }
+    *(volatile u64 *)out_ptr = nh;
+    kprintf("[dup] handle 0x%llx -> 0x%llx\n", src_handle, nh);
+    return NT_STATUS_SUCCESS;
+}
+
 /* ---- NtMakePermanentObject ---- */
 static u64 sys_make_permanent_object(u64 handle) {
     fs_entry_t *e = fs_handle_get(handle);
     if (!e) return NT_STATUS_INVALID_HANDLE;
     e->permanent = 1;
     return NT_STATUS_SUCCESS;
+}
+
+
+/* ---- Round 12: kernel-assisted dynamic loader (ring3 LoadLibrary/GetProcAddress) ----
+ * Custom NT10 syscalls 0x1F0..0x1F7, reached from the 12-byte trampolines that
+ * pe_bind_imports_impl installs in place of KERNEL32/KernelBase loader exports. */
+static int sys_read_wide_ascii(u64 ptr, char *out, unsigned cap) {
+    unsigned n = 0;
+    if (!ptr || !out || cap < 2) return 0;
+    while (n + 1 < cap) {
+        u16 c;
+        if (!user_ptr_ok(ptr + (u64)n * 2, 2)) break;
+        c = *(volatile u16 *)(ptr + (u64)n * 2);
+        if (!c) break;
+        out[n++] = (c < 128) ? (char)c : '?';
+    }
+    out[n] = 0;
+    return (int)n;
+}
+static int sys_read_cstr(u64 ptr, char *out, unsigned cap) {
+    unsigned n = 0;
+    if (!ptr || !out || cap < 2) return 0;
+    while (n + 1 < cap) {
+        u8 c;
+        if (!user_ptr_ok(ptr + n, 1)) break;
+        c = *(volatile u8 *)(ptr + n);
+        if (!c) break;
+        out[n++] = (char)c;
+    }
+    out[n] = 0;
+    return (int)n;
+}
+static u64 sys_dyn_load_library_wide(u64 path_ptr) {
+    char path[512];
+    u64 base = 0;
+    if (!sys_read_wide_ascii(path_ptr, path, sizeof(path))) return 0;
+    kprintf("[dynload] LoadLibraryW(\"%s\")\n", path);
+    if (pe_load_dynamic_module(path, &base) != 0) {
+        kprintf("[dynload] LoadLibraryW(\"%s\") FAILED\n", path);
+        return 0;
+    }
+    kprintf("[dynload] LoadLibraryW(\"%s\") -> 0x%llx\n", path, base);
+    return base;
+}
+static u64 sys_dyn_load_library_ansi(u64 path_ptr) {
+    char path[512];
+    u64 base = 0;
+    if (!sys_read_cstr(path_ptr, path, sizeof(path))) return 0;
+    kprintf("[dynload] LoadLibraryA(\"%s\")\n", path);
+    if (pe_load_dynamic_module(path, &base) != 0) return 0;
+    kprintf("[dynload] LoadLibraryA(\"%s\") -> 0x%llx\n", path, base);
+    return base;
+}
+static u64 sys_dyn_get_proc_address(u64 hmod, u64 name_ptr) {
+    u64 va = 0;
+    int ok = 0;
+    if (!hmod) return 0;
+    if (name_ptr && name_ptr < 0x10000ULL) {
+        ok = pe_lookup_export_ordinal(hmod, (u32)name_ptr, &va);
+        kprintf("[dynload] GetProcAddress(0x%llx, ord=%llu) -> 0x%llx %s\n",
+                hmod, name_ptr, va, ok ? "OK" : "MISS");
+    } else {
+        char fn[256];
+        if (!sys_read_cstr(name_ptr, fn, sizeof(fn))) return 0;
+        ok = pe_lookup_export(hmod, fn, &va);
+        kprintf("[dynload] GetProcAddress(0x%llx, \"%s\") -> 0x%llx %s\n",
+                hmod, fn, va, ok ? "OK" : "MISS");
+    }
+    return ok ? va : 0;
+}
+static u64 sys_dyn_get_module_handle(u64 name_ptr) {
+    char name[256];
+    u64 base;
+    if (!name_ptr) return pe_find_module("python.exe");
+    if (!sys_read_wide_ascii(name_ptr, name, sizeof(name))) return 0;
+    base = pe_find_module(name);
+    kprintf("[dynload] GetModuleHandleW(\"%s\") -> 0x%llx\n", name, base);
+    return base;
+}
+/* Round 12: GetModuleHandleExW(flags, name_or_addr, phModule) -> BOOL.
+ * Needed by OpenSSL's ossl_init_load_crypto_nodelete(): it calls
+ * GetModuleHandleExW(FROM_ADDRESS|PIN, &own_symbol, &h) on libcrypto-3.dll.
+ * Dynamic rootfs modules are not in the static PEB LDR list, so the original
+ * kernel32 implementation returns FALSE/ERROR_MOD_NOT_FOUND; resolve through
+ * NT10's PE module table instead. */
+static u64 sys_dyn_get_module_handle_ex(u64 flags, u64 name_or_addr, u64 out_ptr) {
+    u64 base = 0;
+    u32 i, n = pe_module_count();
+    const char *mname = 0;
+    u64 mb = 0, ms = 0, me = 0;
+    if (flags & 4ULL) { /* GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS */
+        for (i = 0; i < n; i++) {
+            if (!pe_module_get(i, &mname, &mb, &ms, &me)) break;
+            if (name_or_addr >= mb && name_or_addr < mb + ms) { base = mb; break; }
+        }
+        kprintf("[dynload] GetModuleHandleExW(flags=0x%llx, addr=0x%llx) -> 0x%llx %s\n",
+                flags, name_or_addr, base, base ? "OK" : "MISS");
+    } else if (!name_or_addr) {
+        base = pe_find_module("python.exe");
+    } else {
+        char name[256];
+        if (sys_read_wide_ascii(name_or_addr, name, sizeof(name))) {
+            base = pe_find_module(name);
+            kprintf("[dynload] GetModuleHandleExW(flags=0x%llx, \"%s\") -> 0x%llx %s\n",
+                    flags, name, base, base ? "OK" : "MISS");
+        }
+    }
+    if (base && out_ptr && user_ptr_ok(out_ptr, 8)) *(volatile u64 *)out_ptr = base;
+    else if (!base && out_ptr && user_ptr_ok(out_ptr, 8)) *(volatile u64 *)out_ptr = 0;
+    return base ? 1 : 0;
+}
+static u64 sys_dyn_get_module_filename(u64 hmod, u64 buf_ptr, u64 size_chars) {
+    const char *mname = 0;
+    u32 i, n = pe_module_count();
+    u64 base = 0, msize = 0, entry = 0;
+    char full[160];
+    unsigned k = 0, total, j;
+    if (!buf_ptr || size_chars < 2) return 0;
+    for (i = 0; i < n; i++) {
+        if (!pe_module_get(i, &mname, &base, &msize, &entry)) break;
+        if (base == hmod) break;
+        mname = 0;
+    }
+    if (!mname) return 0;
+    {
+        int python_side = 0;
+        const char *p = mname;
+        if ((p[0]=='p'||p[0]=='P') && (p[1]=='y'||p[1]=='Y')) python_side = 1;
+        for (const char *q = mname; *q; q++) {
+            if ((*q=='v'||*q=='V') && (q[1]=='c'||q[1]=='C')) python_side = 1;
+            if ((*q=='.') && (q[1]=='p'||q[1]=='P') && (q[2]=='y'||q[2]=='Y') && (q[3]=='d'||q[3]=='D')) python_side = 1;
+        }
+        const char *prefix = python_side ? "C:\\Python312\\" : "C:\\Windows\\System32\\";
+        while (prefix[k] && k + 1 < sizeof(full)) { full[k] = prefix[k]; k++; }
+        for (j = 0; mname[j] && k + 1 < sizeof(full); j++) full[k++] = mname[j];
+        full[k] = 0;
+    }
+    total = 0; while (full[total]) total++;
+    if (total + 1 > size_chars) total = (unsigned)size_chars - 1;
+    if (!user_ptr_ok(buf_ptr, (u64)(total + 1) * 2)) return 0;
+    for (j = 0; j < total; j++) *(volatile u16 *)(buf_ptr + (u64)j * 2) = (u16)(u8)full[j];
+    *(volatile u16 *)(buf_ptr + (u64)total * 2) = 0;
+    kprintf("[dynload] GetModuleFileNameW(0x%llx) -> \"%s\" (%u chars)\n", hmod, full, total);
+    return total;
 }
 
 __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6) {
@@ -1651,16 +2154,41 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x31: return sys_query_performance_counter(a1, a2);
     case 0x36: return sys_query_system_information(a1, a2, a3, a4);
     case 0x37: return sys_open_section(a1, a2, a3);
+    case 0x35: { /* NtQueryDirectoryFile (arg7..arg11 from user stack) */
+        u64 ursp = g_syscall_user_rsp;
+        u64 length = *(volatile u64 *)(ursp + 0x38);
+        u64 cls = *(volatile u64 *)(ursp + 0x40);
+        u64 single = *(volatile u64 *)(ursp + 0x48);
+        u64 fname = *(volatile u64 *)(ursp + 0x50);
+        u64 restart = *(volatile u64 *)(ursp + 0x58);
+        return sys_query_directory_file(a1, a5, a6, length, cls, single, fname, restart);
+    }
+    case 0x143: { /* NtQueryDirectoryFileEx(handle,event,apc,ctx,iosb,info,len,class,flags,fname) */
+        u64 ursp = g_syscall_user_rsp;
+        u64 length = *(volatile u64 *)(ursp + 0x38);
+        u64 cls = *(volatile u64 *)(ursp + 0x40);
+        u64 flags = *(volatile u64 *)(ursp + 0x48);
+        u64 fname = *(volatile u64 *)(ursp + 0x50);
+        return sys_query_directory_file(a1, a5, a6, length, cls, (flags & 2) ? 1 : 0, fname, (flags & 1) ? 1 : 0);
+    }
     case 0x100: return sys_initialize_nls_files(a1, a2, a3, a4);
     case 0x34: return sys_delay_execution(a1, a2);
     case 0xDC: return sys_display_string(a1);
     case 0x2C: sys_terminate_process(a1, a2); return NT_STATUS_SUCCESS;
+    case 0x3c: return sys_duplicate_object(a1, a2, a3, a4, a5, a6);
     case 0x47: return sys_add_atom(a1, a2, a3);
     case 0x14: return sys_find_atom(a1, a2, a3);
     case 0xd0: return sys_delete_atom(a1);
     case 0x148: return sys_query_information_atom(a1, a2, a3, a4, a5);
     case 0x75: return sys_allocate_uuids(a1, a2, a3, a4);
     case 0x9c: return sys_compare_signing_levels(a1, a2);
+    case 0x1F0: return sys_dyn_load_library_wide(a1);
+    case 0x1F1: return sys_dyn_get_proc_address(a1, a2);
+    case 0x1F2: { kprintf("[dynload] FreeLibrary(0x%llx) -> 1 (modules retained)\n", a1); return 1; }
+    case 0x1F5: return sys_dyn_get_module_handle(a1);
+    case 0x1F6: return sys_dyn_get_module_filename(a1, a2, a3);
+    case 0x1F7: return sys_dyn_load_library_ansi(a1);
+    case 0x1F8: return sys_dyn_get_module_handle_ex(a1, a2, a3);
     case 0x1b5: return sys_shutdown_system(a1);
     case 0x10f: return sys_make_permanent_object(a1);
     case 0x1d0: /* NtVdmControl */ return NT_STATUS_NOT_IMPLEMENTED;
@@ -1910,6 +2438,7 @@ void python_attempt(void) {
         };
         u64 stub_va = code_va + 0xe00ULL;
         u32 si;
+        g_nt10_rng_stub_va = stub_va;
         for (si = 0; si < sizeof(rng_stub); si++) *(volatile u8 *)(stub_va + si) = rng_stub[si];
         {
             u64 py312 = pe_find_module("python312.dll");

@@ -579,3 +579,11 @@ PYTHON_ATTEMPT_EXIT status=0
 - **本轮新增**：`RtlUnwind(Ex)`/`RtlRestoreContext`/SEH 分发/VEH/动态函数表；`RtlRb*`、`RtlAvlInsertNodeEx`/`RtlAvlRemoveNode`/`RtlGetElementGenericTableAvl`/`RtlEnumerateGenericTableLikeADirectory`；512 桶时间轮 + 8 槽 DPC；lookaside；对象管理器；动态 MCB/tunnel/per-file context/字节锁；内存 hive 注册表核心 + 11 个 syscall 桥；桌面适配层（只适配不实装）；`pe.c` 延迟导入预绑定安全桩（修复 `TermsrvOpenRegEntry` NULL 跳转）。
 - **QEMU 实测**：`logs/qemu_reactos_port11_m1_final.log` / `logs/qemu_reactos_port11_python_final.log` 中 15 项 `[reactos-port] ... : PASS`；`kernel selftest failures=0`（total_ticks=106 / 108）；`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`；Python `stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`、`PYTHON_ATTEMPT_EXIT status=0`。
 - **真实剩余差距**：异常函数 1,047 vs 35,361；导入 0 vs 179；资源 3 类型 vs 4；Debug 2 项 vs 3；GFIDS 3,374 vs 7,176；GuardFlags 缺 3 位；自签证书；用户态完整 SEH 帧未完全对齐；对象管理器为兼容模型（256 槽句柄表）；FsRtl 仅辅助数据结构（无磁盘文件系统驱动）；注册表为内存 hive 不落盘；Ke DPC/Timer/lookaside 为单活动 CPU 适配；桌面仅适配未实装 Win32k/GDI/USER/explorer。详见 `docs/REACTOS_SELECTIVE_PORT.md` §5 与 `docs/HANDOFF.md` §9.12。
+
+## 12. 2027-01-01 第十二轮增量（当前最新）
+
+- `dist/nt10krnl.exe` 889,488 B，SHA-256 `5e874c9f412b54d28ecd2aa92c09dcd5eec7d31d9081162b779b5c7a6b5f681a`；Log `logs/build_round13_g.log`。
+- 33 节（与原版一致）；导出 **3,164**（上一轮 3,131，+33：ReactOS 环境块/临界区/SRW/SID-ACL 导出及 `probe_pe` 改进无导出变化，具体为 30 个新 RTL 导出加既有导出表自然变化）；导入 0；重定位 **64 块 / 10,106 项**；异常函数 **1,084**；GFIDS **3,427** @ RVA `0x183000`、GuardFlags `0x10000500`；SizeOfImage `0x613000`、CheckSum `0xe47d6`；资源 3 类型（11/16/24）；Debug 2 项（CodeView Type2 + REPRO Type16）。
+- 相对原版 `ntdll.dll` 独立对比：原版具名导出 2,432，NT10 当前导出 3,164（`nt10krnl.exe` 同时承担 ntoskrnl+ntdll 兼容导出），相对原版缺失 1,423（`Rtl*` 缺 515），已补齐环境块、临界区/SRW、SID/ACL 等本轮 30 个。
+- 回归：`logs/qemu_m1_serial.log`（18 项 `[reactos-port] PASS`、`kernel selftest failures=0`、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`）；`logs/qemu_python_serial.log`（18 项 PASS、`stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`、`PYTHON_ATTEMPT_EXIT status=0`）；`logs/qemu_sqlmapver18_serial.log`（`1.10.12.501#dev`、exit 0）；`logs/qemu_nmap_probe_serial.log`（nmap.exe PE32 i386 → `UNSUPPORTED PE format`，`NT10_SELFTEST_PASS`）。
+- 剩余差距见 `docs/REACTOS_SELECTIVE_PORT.md` §6.4 与 `docs/ROUND13_COMPAT_TEST_REPORT.md`。

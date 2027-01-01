@@ -330,6 +330,9 @@ void isr_dispatch(void *frame_ptr) {
                         *(volatile u32 *)0x2006ef460ULL,
                         *(volatile u32 *)0x2006ef464ULL,
                         *(volatile u32 *)0x2006f0178ULL);
+                kprintf("  ucrt onexit tables: f1270=%llx %llx %llx | f1258=%llx %llx %llx\n",
+                        *(volatile u64 *)0x2006f1270ULL, *(volatile u64 *)0x2006f1278ULL, *(volatile u64 *)0x2006f1280ULL,
+                        *(volatile u64 *)0x2006f1258ULL, *(volatile u64 *)0x2006f1260ULL, *(volatile u64 *)0x2006f1268ULL);
                 {
                     u64 *iv = (u64 *)0x70030880ULL;
                     int j;

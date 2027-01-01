@@ -1,6 +1,6 @@
 # ReactOS 定向移植说明（Selective ReactOS Port）
 
-日期：2027-01-01（第十一轮最终版）  
+日期：2027-01-01（第十二轮增量见 §6；第十一轮为历史基线）  
 主线内核：`nt10krnl.exe`（NT10 自研 x64 PE10 内核，路线不变）  
 上游参考：`Cyril-caibao/cyril-nt10`（ReactOS fork，上游基线 `reactos/reactos` 提交 `80a10653`）
 
@@ -45,7 +45,10 @@
 | 注册表 syscall 桥 | Windows 10 19045 ABI | 随 NT10 项目 | `src/syscall.c` | NtOpenKey(0x12)、NtOpenKeyEx(0x121)、NtQueryKey(0x16，含 class 7)、NtQueryValueKey(0x17)、NtCreateKey(0x1d)、NtEnumerateKey(0x32)、NtSetValueKey(0x60)、NtEnumerateValueKey(0x13)、NtDeleteKey(0xd4)、NtDeleteValueKey(0xd7)、NtFlushKey(0xea)；支持 `OBJECT_ATTRIBUTES.RootDirectory` 相对打开 |
 | 桌面适配层 | Win32k/explorer 适配语义 | 随 NT10 项目 | `src/reactos_desktop.h`、`src/reactos_desktop.c`、`src/syscall.c` | `adapted-not-installed`；Session/Desktop 对象类型；`NtUser/NtGdi` 0x1000..0x1fff 返回 `STATUS_NOT_IMPLEMENTED`；`MmSessionGetWin32Callouts` / `MmGetSessionId(Ex)` / `MmIsSessionAddress` / `MmSessionCreate/Delete`（后两者未实现） |
 | 延迟导入安全桩 | —（NT10 兼容层修复） | 随 NT10 项目 | `src/pe.c` | 启动时将各模块延迟导入表预绑定；无法解析的 `api-ms-win-*`/`ext-ms-*` 符号写入用户态 `xor eax,eax; ret` 桩 `0x7ff60000`；实测预绑定 7 个模块共 454 项（121 解析、333 桩） |
-| 回归自测 | — | 随 NT10 项目 | `src/reactos_port_selftest.c`、`env/build_nt10.sh`、`src/nt10krnl.c` | 启动时运行 15 项移植自测，失败数累加到内核 selftest |
+| 回归自测 | — | 随 NT10 项目 | `src/reactos_port_selftest.c`、`env/build_nt10.sh`、`src/nt10krnl.c` | 启动时运行 18 项（第十二轮 +3）移植自测，失败数累加到内核 selftest |
+| RTL 环境块（第十二轮） | `sdk/lib/rtl/env.c` | GPL-2.0-or-later | `src/reactos_env_sync.c` | NT10 pool 分配 UTF-16 环境块；`RtlCreate/DestroyEnvironment`、`RtlQueryEnvironmentVariable(_U)`、`RtlSetEnvironmentVariable`、`RtlSetEnvironmentVar`、`RtlExpandEnvironmentStrings(_U)`、`RtlSetCurrentEnvironment`、PEB 环境指针更新、PEB 锁 |
+| 临界区/SRW（第十二轮） | `sdk/lib/rtl/critical.c`、`srw.c` | GPL-2.0-or-later | `src/reactos_env_sync.c` | x64 布局 `RTL_CRITICAL_SECTION`；原子 CAS 递归 Enter/Try/Leave/Delete、自旋锁计数；SRW 64 位原子字共享/独占/尝试/释放；竞争用 `pause` 自旋（单活动 ring3 线程） |
+| RTL SID/ACL（第十二轮） | `sdk/lib/rtl/sid.c`、`acl.c` | GPL-2.0-or-later | `src/reactos_sid.c`、`src/compat_more_rtl2.c` | `RtlAllocateAndInitializeSid`、`RtlIdentifierAuthoritySid`、`RtlEqualPrefixSid`、`RtlAddAccessDeniedAce`、`RtlAddAuditAccessAce/Ex`（真实 SYSTEM_AUDIT_ACE，类型 2）；`RtlFreeSid` 改为 kfree |
 
 ### 2.1 实际可用的接口
 
@@ -131,3 +134,77 @@ QEMU 自测 / 回归证据：
 2. 用户态完整 SEH 环境、完整 Windows 对象管理器、磁盘文件系统驱动、持久化注册表 hive、多核时钟/线程化 DPC、每 CPU lookaside 缓存未实现。
 3. Win32k/GDI/USER/explorer 未实装（只有适配层）。
 4. 其他 PE10 历史差距见 `docs/PE10_ALIGNMENT.md` §10/§11 与 `docs/HANDOFF.md` §9.12。
+
+## 6. 2027-01-01 下午增量（第十二轮当前状态）：环境块 / 临界区 / SRW / SID-ACL + sqlmap 回归
+
+> 本节是**当前最新**状态；上面 §1–§4 的 15 项自测、3,131 导出、`build_reactos_port11_final.log` 等为第十一轮历史快照。
+
+### 6.1 新增 ReactOS 定向移植
+- `src/reactos_env_sync.c`：
+  - 环境块：`RtlCreateEnvironment`、`RtlDestroyEnvironment`、`RtlQueryEnvironmentVariable`、`RtlQueryEnvironmentVariable_U`、`RtlSetEnvironmentVariable`、`RtlSetEnvironmentVar`（REA Round13 确认原版 `RtlSetEnvironmentVariable` 是委托给它的薄包装）、`RtlExpandEnvironmentStrings`、`RtlExpandEnvironmentStrings_U`、`RtlSetCurrentEnvironment`、`RtlSetEnvironmentStrings`（返回 `STATUS_NOT_IMPLEMENTED`）。
+  - NT10 适配：环境块由 `kmalloc` 4096 字节起按需重分配、登记 capacity 表；支持大小写不敏感变量名、`%VAR%` 展开（未知变量原样保留）、增大/删除、PEB+0x20→ProcessParameters+0x80 环境指针同步；新增 `RtlAcquirePebLock`/`RtlReleasePebLock`（内核原子锁）。
+  - 同步原语：`RtlInitializeCriticalSection(Ex/AndSpinCount)`、`RtlSetCriticalSectionSpinCount`、`RtlEnterCriticalSection`、`RtlTryEnterCriticalSection`、`RtlLeaveCriticalSection`、`RtlDeleteCriticalSection`；`RtlInitializeSRWLock`、`RtlAcquireSRWLockExclusive/Shared`、`RtlTryAcquireSRWLockExclusive/Shared`、`RtlReleaseSRWLockExclusive/Shared`。临界区保持 x64 `DebugInfo/LockCount/RecursionCount/OwningThread/LockSemaphore/SpinCount` 布局，递归/所有权判断与 REA 对照一致；单活动 ring3 线程下竞争等待用 `pause` 自旋（无 dispatcher 等待对象）。
+- `src/reactos_sid.c` + `src/compat_more_rtl2.c`：
+  - `RtlIdentifierAuthoritySid`、`RtlEqualPrefixSid`、`RtlAllocateAndInitializeSid`（>8 子权威返回 `STATUS_INVALID_SID`，`kmalloc` 分配 8+4*count 字节）。
+  - `RtlAddAccessDeniedAce`；`RtlAddAuditAccessAce`/`RtlAddAuditAccessAceEx` 按 REA 反编译真实构造 `SYSTEM_AUDIT_ACE_TYPE=2`（成功位 0x40、失败位 0x80）并调用 `RtlAddAce`，替换原 `compat_more_rtl2.c` 中错误写入 Allowed ACE 的占位。
+  - `compat_rtl.c` 的 `RtlFreeSid` 由 no-op 改为真正 `kfree` 并返回 NULL。
+- 导出覆盖：`dist/nt10krnl.exe` 导出 **3,164**（上一轮 3,131，+33，其中本轮新增环境/同步/SID 等 30 个 RTL 导出加导出表自然变化）；相对原版 ntdll.dll 2,432 具名导出，缺失 1,423（其中 `Rtl*` 缺 515）。
+
+### 6.2 REA Round13 反编译证据（Ghidra 12.2，ntdll.dll Win10 19045）
+- `RtlSetEnvironmentVariable`（`ev_ea8efb2d…`）：薄包装 → `RtlSetEnvironmentVar`（字符长度）
+- `RtlEnterCriticalSection`（`ev_06f8e837…`）：LockCount 原子操作 + 当前线程递归计数 + 慢路径
+- `RtlAllocateAndInitializeSid`（`ev_76ad25bc…`）：`count>8 → 0xC0000078`、分配 `count*4+8`
+- `RtlAddAuditAccessAceEx`（`ev_4c630205…`）：`flags |= 0x40/0x80`、ACE 类型 2
+- 原始 JSON 与对照表：`analysis/rea/round13/README.md`（`.err` 全 0 B、`.rc` 全 `rc=0`）
+
+### 6.3 构建与 QEMU 最终结果（2027-01-01 13:35 构建）
+- 构建日志：`logs/build_round13_g.log`（rc=0；`parse` 改进：`probe_pe` 对 PE32 可选头 0xE0 也先解析机器/magic，再报 `UNSUPPORTED PE format`，用于真实拒绝 nmap.exe 测试）。
+- `dist/SHA256SUMS.txt` 当前值：
+  - `dist/nt10krnl.exe` 889,488 B `5e874c9f412b54d28ecd2aa92c09dcd5eec7d31d9081162b779b5c7a6b5f681a`
+  - `dist/nt10krnl.pdb` 430,080 B `03815efe2cceca02c36112218c53d2826d1a2f551d504cb992c0f3610545b577`
+  - `dist/BOOTX64.EFI` 16,613 B `8266c848cbaebf09e3746deff568c79610cc1126ed8e505d10247bb8452222ff`
+  - `dist/nt10krnl-esp.img` 134,217,728 B `805ce2a4a715419d17a97ecce2b484ff5ce81b67c0c39d9fc6ae0637b5d65020`
+- PE10 指标（`analysis/pe10_compare.json`）：33/33 节、导出 3,164、导入 0、重定位 64 块/10,106 项、异常函数 1,084、GFIDS 3,427（GuardFlags `0x10000500`）、SizeOfImage `0x613000`、CheckSum `0xe47d6`、资源 3 类型、Debug 2 项。
+- QEMU M1：`logs/qemu_m1_serial.log`、`logs/run_m1_round13_final.out`
+  - 18 项 `[reactos-port] ... : PASS`（原 15 + 环境块 + 临界区/SRW + SID/ACL）
+  - `[result] kernel selftest failures=0 total_ticks=97`
+  - `NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`
+- 默认原版 Python 回归：`logs/qemu_python_serial.log`、`logs/run_python_round13_final.out`
+  - 18 项 reactos-port PASS、`[result] kernel selftest failures=0 total_ticks=95`
+  - `stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`
+  - `PYTHON_ATTEMPT_EXIT status=0`
+- sqlmap 实测：`logs/qemu_sqlmapver18_serial.log`、`logs/run_sqlmapver18.out`
+  - 命令 `"C:\Python312\python.exe" -m sqlmap --version --non-interactive`
+  - 输出 `1.10.12.501#dev`（随 sqlmap 自身 outdated warning）；`PYTHON_ATTEMPT_EXIT status=0`；无 Traceback/无 Press Enter 错误
+  - `compat/python/python312.zip` 已删除调试 `probe.py`（1,339 项，全部 ZIP_STORED）
+- nmap / Edge 阻塞证据详见 `docs/ROUND13_COMPAT_TEST_REPORT.md`：
+  - nmap 7.92 `nmap.exe` 为 PE32 i386（machine=0x14c, magic=0x10b）；在 QEMU 临时 ESP 中经可选 `jvm.dll` 槽加载，内核打印 `UNSUPPORTED PE format` 且 `NT10_SELFTEST_PASS`；官方 Windows 版只有 x86，NT10 无 WoW64、无 Npcap/Winsock 网络栈。
+  - Edge 企业 MSI（159.0.4402.78）内嵌主载荷 `Binary.MicrosoftEdgeInstaller` 是 PE32 i386 `MicrosoftEdgeUpdateSetup.exe` 1.3.329.19（295,199,072 B，含 294,985,407 B LZMA 资源）；NT10 无 MSI 安装器/x86 执行/Win32k/GDI/USER/explorer/网络，未安装未启动。
+
+### 6.4 仍存边界（不夸大）
+- 环境块实现为 NT10 pool 版，`RtlSetEnvironmentStrings` 未实现；PEB 锁为内核全局原子锁（非 `Peb->FastPebLock` 指针）。
+- 临界区/SRW 竞争路径为自旋；没有像 Windows 那样等待 dispatcher 事件/信号量对象，也未实现 `RtlAcquireReleaseSRWLockExclusive`/`RtlConvertSRWLock*` 等剩余 SRW 导出。
+- SID/ACL 只补齐本轮所列导出；ACL 仍未做完整安全描述符审计/继承传播；`RtlAllocateAndInitializeSidEx`、`RtlAddMandatoryAce`、`RtlAddCompoundAce` 等仍缺。
+- nmap/Edge 未达到“正常运行”；其真实阻塞为 x86/WoW64、Win32k/GDI/USER、网络栈/Npcap、MSI 安装器与浏览器依赖，未伪造运行结果。
+- GitHub 远程写操作本轮未执行（按用户批准规则）。
+
+## 7. 第十四轮（2027-01-01，当前最新）：16 字节 x64 SLIST + RTL 查询
+
+- 新增 `src/reactos_slist.c`、`src/reactos_slist_asm.S`（ReactOS `sdk/lib/rtl/slist.c` + `amd64/slist.S` 语义）：
+  - 8 个 SLIST 导出：`RtlInitializeSListHead`、`RtlFirstEntrySList`、`RtlQueryDepthSList`、`RtlInterlockedPushEntrySList`、`RtlInterlockedPopEntrySList`、`RtlInterlockedFlushSList`、`RtlInterlockedPushListSList`、`RtlInterlockedPushListSListEx`。x64 16 字节头 qword0=Depth:16+Sequence:48、qword1=HeaderType:1+Init:1+Reserved:2+NextEntry:60，`r14_cmpxchg16b` 用真实 `lock cmpxchg16b`；`RCX:RBX` 替换中 RBX 为 low、RCX 为 high。
+  - 12 个查询/等待导出：`RtlGetCurrentPeb`、`RtlGetNtVersionNumbers`、`RtlQueryPerformanceCounter`、`RtlQueryPerformanceFrequency`、`RtlIsProcessorFeaturePresent`、`RtlGetCurrentProcessorNumber`、`RtlGetCurrentProcessorNumberEx`、`RtlWaitOnAddress`、`RtlWakeAddressSingle`、`RtlWakeAddressAll`、`RtlWakeAddressSingleNoFence`、`RtlWakeAddressAllNoFence`。
+- `src/reactos_env_sync.c` 扩展 `RtlTryAcquirePebLock`、`RtlIsCriticalSectionLocked`、`RtlIsCriticalSectionLockedByThread`、`RtlGetCriticalSectionRecursionCount`、`RtlQueryCriticalSectionOwner`。
+- 导出 3,189（较第十二轮 3,164 +25）；相对 ntdll 2,432 缺失 1,398（Rtl 490）。
+- 自测：M1 19 项 PASS，`kernel selftest failures=0`，`NT10_R3_SYSCALL_PASS`，`NT10_SELFTEST_PASS`；Python 回归 exit 0；详见 `logs/qemu_m1_serial.log`、`logs/qemu_python_serial.log`、`docs/ROUND14_SLIST_EDGE_REPORT.md`。
+- 已知简化：SLIST 只实现 Windows 8+ 16 字节头，未实现 8 字节 legacy 头编码（零初始化头首次 push 会转为 16 字节模式）；`RtlWaitOnAddress` 为单 ring3 线程下的协作自旋而非 dispatcher keyed event 等待；`RtlIsProcessorFeaturePresent` 为静态 x64 基线表而非读取 KUSER_SHARED_DATA；`RtlWakeAddress*NoFence` 无内存栅栏。
+
+
+## 8. 第十五轮（2027-01-01，当前最新）：进程参数与 WoW64 查询
+
+- 新增 `src/reactos_ppb.c`，从 ReactOS `sdk/lib/rtl/ppb.c` 移植：
+  - `RtlCreateProcessParameters`：分配 `RTL_USER_PROCESS_PARAMETERS` 连续块，复制 CurrentDirectory（补尾反斜杠）、DllPath、ImagePathName、CommandLine、WindowTitle、DesktopInfo、ShellInfo、RuntimeData 及 UTF-16 环境块，返回前按 ReactOS 行为做 DeNormalize（缓冲区字段变相对偏移）。
+  - `RtlDestroyProcessParameters`、`RtlNormalizeProcessParams`、`RtlDeNormalizeProcessParams`。
+  - 适配说明：freestanding NT10 版本不读取用户态 PEB 继承默认参数（空参数统一用空字符串），分配改用 NT10 `kmalloc/kfree`。
+- 从 ReactOS `sdk/lib/rtl/wow64.c` 移植 `RtlWow64GetProcessMachines`：NT10 当前没有 i386/WoW64 执行环境，因此当前进程及任意进程句柄统一返回 `IMAGE_FILE_MACHINE_AMD64`(0x8664) / NativeMachine=0x8664。
+- 导出 3,194（较第十四轮 +5）；QEMU M1 20 项 reactos-port PASS、Python 回归 exit 0。
+- 边界：本轮的 WoW64 只是查询 API，**不是** i386 执行支持；进程参数块采用 ReactOS 结构的字段布局（未含 Win10 后续扩展字段），未接入完整用户态进程创建链。

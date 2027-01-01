@@ -792,7 +792,7 @@ EXPORT u8 RtlInitializeSid(SID *sid, u8 *authority, u8 count)
     memcpy(sid->IdentifierAuthority, authority, 6);
     return 1;
 }
-void RtlFreeSid(SID *sid) { (void)sid; /* NT10 compat: SIDs are caller-supplied or pool-owned; no free here */ }
+EXPORT void *RtlFreeSid(SID *sid) { if (sid) kfree(sid); return 0; }
 EXPORT u16 RtlLengthRequiredSid(u32 count) { return (u16)(8 + 4 * count); }
 
 EXPORT u32 RtlCreateAcl(ACL *acl, u32 acl_len, u32 revision)

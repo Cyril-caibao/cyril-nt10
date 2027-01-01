@@ -14,6 +14,7 @@ extern void RtlInitAnsiString(STRING *, const char *);
 extern u32 RtlHashUnicodeString(const UNICODE_STRING *, u8, u32, u32 *);
 extern u32 RtlFindUnicodeSubstring(const UNICODE_STRING *, const UNICODE_STRING *, u32);
 extern u32 RtlAddAce(ACL *, u32, u32, void *, u32);
+extern u16 RtlLengthSid(const SID *);
 extern u32 RtlAddAccessAllowedAce(ACL *, u32, u32, SID *);
 extern u32 RtlAddAccessDeniedAceEx(ACL *, u32, u32, u32, SID *);
 extern u32 RtlAddAccessAllowedAceEx(ACL *, u32, u32, u32, SID *);
@@ -212,7 +213,24 @@ EXPORT u32 RtlAddAccessDeniedObjectAce(ACL *acl, u32 rev, u32 flags, u32 mask, G
 EXPORT u32 RtlAddAccessFilterAce(ACL *acl, u32 rev, u32 flags, u32 mask, SID *sid, u8 a, u8 b, u8 c)
 { (void)a; (void)b; (void)c; return RtlAddAccessAllowedAceEx(acl, rev, flags, mask, sid); }
 EXPORT u32 RtlAddAuditAccessAceEx(ACL *acl, u32 rev, u32 flags, u32 mask, SID *sid, u8 succ, u8 fail)
-{ (void)succ; (void)fail; return RtlAddAccessAllowedAceEx(acl, rev, 0, mask, sid); }
+{
+    u8 buf[256];
+    ACE_HEADER *h = (ACE_HEADER *)buf;
+    u16 sl;
+    u32 total;
+    if (!acl || !sid) return STATUS_INVALID_PARAMETER;
+    sl = RtlLengthSid(sid);
+    total = 8u + sl;
+    if (total > sizeof(buf)) return STATUS_INVALID_PARAMETER;
+    if (succ) flags |= 0x40u; /* SUCCESSFUL_ACCESS_ACE_FLAG */
+    if (fail) flags |= 0x80u; /* FAILED_ACCESS_ACE_FLAG */
+    h->AceType = 2; /* SYSTEM_AUDIT_ACE_TYPE */
+    h->AceFlags = (u8)flags;
+    h->AceSize = (USHORT)total;
+    *(u32 *)(buf + 4) = mask;
+    memcpy(buf + 8, sid, sl);
+    return RtlAddAce(acl, rev, acl->AceCount, buf, total);
+}
 EXPORT u32 RtlAddAuditAccessObjectAce(ACL *acl, u32 rev, u32 flags, u32 mask, GUID *type, SID *sid, u8 succ, u8 fail, GUID *inh)
 { (void)type; (void)flags; (void)inh; (void)succ; (void)fail; return RtlAddAccessAllowedAceEx(acl, rev, 0, mask, sid); }
 EXPORT u32 RtlAddProcessTrustLabelAce(ACL *acl, u32 rev, u32 flags, u32 mask, SID *sid)

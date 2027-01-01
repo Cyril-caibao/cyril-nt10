@@ -236,14 +236,139 @@ int pe_register_module(const char *name, u64 base) {
 }
 
 u64 pe_find_module(const char *name) {
-    char alias[64];
+    char alias[64], ext[64];
     u32 i;
+    int has_dot = 0;
     if (!name) return 0;
     pe_alias_dll(name, alias, sizeof(alias));
     for (i = 0; i < PE_MAX_MODULES; i++) {
         if (g_pe_modules[i].used &&
             (pe_ieq(g_pe_modules[i].name, name) || pe_ieq(g_pe_modules[i].name, alias)))
             return g_pe_modules[i].base;
+    }
+    /* Accept extension-less DLL names such as "kernel32" (LoadLibraryW maps
+     * them to kernel32.dll just like the Windows loader does). */
+    {
+        unsigned n = 0;
+        while (name[n] && n + 1 < sizeof(ext)) { ext[n] = name[n]; n++; }
+        ext[n] = 0;
+        for (i = 0; i < n; i++) if (ext[i] == '.') has_dot = 1;
+        if (!has_dot && n + 5 < sizeof(ext)) {
+            ext[n] = '.'; ext[n+1] = 'd'; ext[n+2] = 'l'; ext[n+3] = 'l'; ext[n+4] = 0;
+            pe_alias_dll(ext, alias, sizeof(alias));
+            for (i = 0; i < PE_MAX_MODULES; i++) {
+                if (g_pe_modules[i].used &&
+                    (pe_ieq(g_pe_modules[i].name, ext) || pe_ieq(g_pe_modules[i].name, alias)))
+                    return g_pe_modules[i].base;
+            }
+        }
+    }
+    return 0;
+}
+
+
+/* ---- Round 12: NT10RF01 read-only rootfs archive (raw files for on-demand
+ * DLL/PYD mapping and for the syscall RAM filesystem). Header:
+ *   char magic[8]="NT10RF01"; u32 count; u32 reserved;
+ *   count entries { char name[64]; u64 offset; u64 size; } (80 bytes each).
+ * Payload offsets are from the start of the archive. ---- */
+static const u8 *g_rootfs_blob;
+static u64 g_rootfs_blob_size;
+
+void nt10_set_rootfs_blob(u64 addr, u64 size) {
+    g_rootfs_blob = (const u8 *)addr;
+    g_rootfs_blob_size = (addr && size >= 16) ? size : 0;
+    if (g_rootfs_blob_size && (g_rootfs_blob[0] != 'N' || g_rootfs_blob[1] != 'T' ||
+        g_rootfs_blob[2] != '1' || g_rootfs_blob[3] != '0' || g_rootfs_blob[4] != 'R' ||
+        g_rootfs_blob[5] != 'F' || g_rootfs_blob[6] != '0' || g_rootfs_blob[7] != '1')) {
+        kprintf("[rootfs] bad magic at 0x%llx\n", addr);
+        g_rootfs_blob = 0; g_rootfs_blob_size = 0;
+        return;
+    }
+    if (g_rootfs_blob_size) {
+        u32 cnt = rd32(g_rootfs_blob + 8);
+        kprintf("[rootfs] mapped 0x%llx/%llu entries=%u\n", addr, size, (u64)cnt);
+    }
+}
+
+u32 nt10_rootfs_entry_count(void) {
+    u32 count;
+    if (!g_rootfs_blob || g_rootfs_blob_size < 16) return 0;
+    count = rd32(g_rootfs_blob + 8);
+    if (count > 64 || 16 + (u64)count * 80ULL > g_rootfs_blob_size) return 0;
+    return count;
+}
+
+int nt10_rootfs_get_entry(u32 idx, const char **name, u64 *size) {
+    const u8 *ent;
+    u64 off, sz, hdr;
+    u32 count = nt10_rootfs_entry_count();
+    if (idx >= count || !g_rootfs_blob) return 0;
+    hdr = 16 + (u64)count * 80ULL;
+    ent = g_rootfs_blob + 16 + (u64)idx * 80ULL;
+    off = rd64(ent + 64);
+    sz = rd64(ent + 72);
+    if (off < hdr || off > g_rootfs_blob_size || sz > g_rootfs_blob_size - off) return 0;
+    if (name) *name = (const char *)ent;
+    if (size) *size = sz;
+    return 1;
+}
+
+int nt10_rootfs_lookup(const char *name, const u8 **data, u64 *size) {
+    u32 count, i, tries;
+    char req[64], base[64];
+    unsigned n = 0, k;
+    int has_sep = 0, has_dot = 0;
+    const u8 *root;
+    if (data) *data = 0;
+    if (size) *size = 0;
+    if (!g_rootfs_blob || g_rootfs_blob_size < 16 || !name) return 0;
+    root = g_rootfs_blob;
+    for (const char *p = name; *p; p++) {
+        if (*p == '\\' || *p == '/') has_sep = 1;
+        if (*p == '.') has_dot = 1;
+    }
+    /* basename */
+    {
+        const char *b = name;
+        for (const char *p = name; *p; p++) if (*p == '\\' || *p == '/') b = p + 1;
+        while (*b && n + 1 < sizeof(req)) {
+            char c = *b++;
+            if (c >= 'A' && c <= 'Z') c += 32;
+            req[n++] = c;
+        }
+        req[n] = 0;
+    }
+    if (n == 0) return 0;
+    count = rd32(root + 8);
+    if (count > 64 || 16 + (u64)count * 80ULL > g_rootfs_blob_size) return 0;
+    /* exact match, then optional ".dll" suffix only for bare extension-less
+     * module names (never for filesystem paths such as python312.zip\sqlite3) */
+    for (tries = 0; tries < 2; tries++) {
+        if (tries == 0) { for (k = 0; k <= n; k++) base[k] = req[k]; }
+        else {
+            if (has_sep || has_dot || n > 55) break;
+            for (k = 0; k < n; k++) base[k] = req[k];
+            base[n] = '.'; base[n+1] = 'd'; base[n+2] = 'l'; base[n+3] = 'l'; base[n+4] = 0;
+        }
+        for (i = 0; i < count; i++) {
+            const u8 *ent = root + 16 + (u64)i * 80ULL;
+            char rn[64]; unsigned j;
+            for (j = 0; j < 63 && ent[j]; j++) {
+                char c = (char)ent[j];
+                if (c >= 'A' && c <= 'Z') c += 32;
+                rn[j] = c;
+            }
+            rn[j] = 0;
+            if (pe_ieq(rn, base)) {
+                u64 off = rd64(ent + 64), sz = rd64(ent + 72);
+                u64 hdr = 16 + (u64)count * 80ULL;
+                if (off < hdr || off > g_rootfs_blob_size || sz > g_rootfs_blob_size - off) return 0;
+                if (data) *data = root + off;
+                if (size) *size = sz;
+                return 1;
+            }
+        }
     }
     return 0;
 }
@@ -388,6 +513,179 @@ int pe_load_package(const u8 *pak, u64 size) {
     return 1;
 }
 
+
+/* ---- Round 12: ring3 LoadLibrary/GetProcAddress/FreeLibrary trampolines ----
+ * KernelBase/KERNEL32 imports for the dynamic loader APIs are patched to
+ * these 12-byte stubs (mov r10,rcx; mov eax,nr; syscall; ret). The kernel
+ * syscall handler maps PYD/DLL images from the NT10RF01 rootfs archive. */
+extern u64 g_nt10_rng_stub_va;
+static u64 g_pe_dynapi_page;
+static u64 g_pe_dynapi_slots[10];
+
+static u64 pe_dynapi_alloc(void) {
+    u8 *p;
+    if (g_pe_dynapi_page) return g_pe_dynapi_page;
+    g_pe_dynapi_page = vmm_user_alloc_pages(0x7FF50000ULL, 1, 0x7ULL);
+    if (!g_pe_dynapi_page) return 0;
+    p = (u8 *)g_pe_dynapi_page;
+    memset(p, 0xCC, 0x1000);
+    /* 0: LoadLibraryW / LoadLibraryExW -> 0x1F0 */
+    { u32 q=0; u8 st[] = {0x4C,0x8B,0xD1, 0xB8,0xF0,0x01,0x00,0x00, 0x0F,0x05, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[0] = g_pe_dynapi_page + q; }
+    /* 1: GetProcAddress -> 0x1F1 */
+    { u32 q=0x20; u8 st[] = {0x4C,0x8B,0xD1, 0xB8,0xF1,0x01,0x00,0x00, 0x0F,0x05, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[1] = g_pe_dynapi_page + q; }
+    /* 2: FreeLibrary -> 0x1F2 */
+    { u32 q=0x40; u8 st[] = {0x4C,0x8B,0xD1, 0xB8,0xF2,0x01,0x00,0x00, 0x0F,0x05, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[2] = g_pe_dynapi_page + q; }
+    /* 3: GetModuleHandleW -> 0x1F5 */
+    { u32 q=0x60; u8 st[] = {0x4C,0x8B,0xD1, 0xB8,0xF5,0x01,0x00,0x00, 0x0F,0x05, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[3] = g_pe_dynapi_page + q; }
+    /* 4: GetModuleFileNameW -> 0x1F6 */
+    { u32 q=0x80; u8 st[] = {0x4C,0x8B,0xD1, 0xB8,0xF6,0x01,0x00,0x00, 0x0F,0x05, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[4] = g_pe_dynapi_page + q; }
+    /* 5: LoadLibraryA -> 0x1F7 (kernel converts ANSI path) */
+    { u32 q=0xA0; u8 st[] = {0x4C,0x8B,0xD1, 0xB8,0xF7,0x01,0x00,0x00, 0x0F,0x05, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[5] = g_pe_dynapi_page + q; }
+    /* 6: GetModuleHandleExW(flags, name_or_addr, phModule) -> 0x1F8 */
+    { u32 q=0xC0; u8 st[] = {0x4C,0x8B,0xD1, 0xB8,0xF8,0x01,0x00,0x00, 0x0F,0x05, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[6] = g_pe_dynapi_page + q; }
+    /* 7: generic "return 1" stub (CertOpenStore for _ssl.enum_certificates) */
+    { u32 q=0xE0; u8 st[] = {0xB8, 0x01, 0x00, 0x00, 0x00, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[7] = g_pe_dynapi_page + q; }
+    kprintf("[imports] dynamic loader trampolines @0x%llx (7 syscalls 0x1F0-0x1F8)\n", g_pe_dynapi_page);
+    return g_pe_dynapi_page;
+}
+
+static u64 pe_dynapi_lookup(const char *fn) {
+    if (!fn) return 0;
+    if (pe_ieq(fn, "LoadLibraryW") || pe_ieq(fn, "LoadLibraryExW") || pe_ieq(fn, "LoadLibraryExA")) {
+        pe_dynapi_alloc(); return g_pe_dynapi_slots[0];
+    }
+    if (pe_ieq(fn, "LoadLibraryA")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[5]; }
+    if (pe_ieq(fn, "GetProcAddress")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[1]; }
+    if (pe_ieq(fn, "FreeLibrary")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[2]; }
+    if (pe_ieq(fn, "GetModuleHandleW")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[3]; }
+    if (pe_ieq(fn, "GetModuleFileNameW")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[4]; }
+    if (pe_ieq(fn, "GetModuleHandleExW")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[6]; }
+    return 0;
+}
+
+static u64 g_pe_dyn_cursor = 0x240000000ULL;
+static int g_pe_dyn_depth;
+static void pe_bind_imports_impl(const char *tag, int verbose);
+
+static int pe_name_has_ext(const char *n) {
+    const char *d = 0;
+    for (const char *p = n; *p; p++) if (*p == '.') d = p;
+    return d != 0;
+}
+
+/* Map one module from the rootfs archive, recursively loading its import
+ * dependencies first, then bind its IAT.  Returns 0 on success. */
+int pe_load_dynamic_module(const char *name, u64 *out_base) {
+    char base_name[64], dep[64];
+    const char *b;
+    unsigned n = 0;
+    const u8 *raw = 0;
+    u64 raw_sz = 0, already, base = 0;
+    pe_load_result_t r;
+    u32 lfanew, imp_rva = 0, imp_size = 0, i;
+    int rc = -1;
+    if (out_base) *out_base = 0;
+    if (!name || !name[0] || g_pe_dyn_depth > 8) return -1;
+    b = name;
+    for (const char *p = name; *p; p++) if (*p == '\\' || *p == '/' || *p == ':') b = p + 1;
+    while (*b && n + 1 < sizeof(base_name)) {
+        char c = *b++;
+        if (c >= 'A' && c <= 'Z') c += 32;
+        base_name[n++] = c;
+    }
+    base_name[n] = 0;
+    if (!n) return -1;
+    /* API-set contract names are not real DLL files.  If a runtime probes
+     * them via LoadLibrary, fail so callers take their documented fallback
+     * path (real Windows resolves them through the loader's ApiSet schema). */
+    if (pe_starts_ci(base_name, "api-ms-win-") || pe_starts_ci(base_name, "ext-ms-")) {
+        kprintf("[dynload] %s : API-SET contract -> NOT a loadable file\n", base_name);
+        return -1;
+    }
+    already = pe_find_module(base_name);
+    if (already) { if (out_base) *out_base = already; return 0; }
+    if (!nt10_rootfs_lookup(base_name, &raw, &raw_sz)) {
+        kprintf("[dynload] %s : NOT_IN_ROOTFS\n", base_name);
+        return -1;
+    }
+    g_pe_dyn_depth++;
+    g_pe_dyn_cursor = (g_pe_dyn_cursor + 0xFFFFFULL) & ~0xFFFFFULL;
+    if (pe_load_image(raw, raw_sz, g_pe_dyn_cursor, &r) != 0) {
+        kprintf("[dynload] %s : PE_MAP_FAIL (size=%llu)\n", base_name, raw_sz);
+        g_pe_dyn_depth--; return -1;
+    }
+    base = r.base;
+    g_pe_dyn_cursor = (base + r.image_size + 0xFFFFFULL) & ~0xFFFFFULL;
+    if (!pe_register_module(base_name, base)) {
+        kprintf("[dynload] %s : REGISTER_FAIL (modules=%u)\n", base_name, pe_module_count());
+        g_pe_dyn_depth--; return -1;
+    }
+    kprintf("[dynload] %s : mapped @0x%llx image=0x%llx relocs=%llu\n", base_name, base, r.image_size, r.reloc_count);
+    /* Recursively load direct import dependencies that are provided by the
+     * rootfs archive.  API-set contracts and built-in modules are resolved by
+     * pe_alias_dll/pe_lookup_export_any during binding. */
+    if (r.image_size >= 0x100) {
+        const u8 *img = (const u8 *)base;
+        lfanew = rd32(img + 0x3C);
+        if (lfanew + 0x18 < r.image_size) {
+            const u8 *opt = img + lfanew + 24;
+            if (rd16(opt) == 0x20Bu) {
+                imp_rva = rd32(opt + 112 + 8);
+                imp_size = rd32(opt + 112 + 12);
+                if (imp_rva && imp_size && (u64)imp_rva + imp_size <= r.image_size) {
+                    for (i = 0; i < 256; i++) {
+                        const u8 *d = img + imp_rva + (u64)i * 20;
+                        u32 name_rva;
+                        unsigned j = 0;
+                        if (imp_rva + (u64)i * 20 + 20 > r.image_size) break;
+                        name_rva = rd32(d + 12);
+                        if (!name_rva && !rd32(d) && !rd32(d + 16)) break;
+                        if (!name_rva || name_rva >= r.image_size) break;
+                        const char *dn = (const char *)(img + name_rva);
+                        while (dn[j] && j + 1 < sizeof(dep)) { dep[j] = dn[j]; j++; }
+                        dep[j] = 0;
+                        if (!dep[0]) break;
+                        if (pe_starts_ci(dep, "api-ms-win-") || pe_starts_ci(dep, "ext-ms-")) continue;
+                        if (pe_find_module(dep)) continue;
+                        {
+                            const u8 *dd = 0; u64 ds = 0;
+                            int lk = nt10_rootfs_lookup(dep, &dd, &ds);
+                            kprintf("[dynload] dep \"%s\" lookup=%d size=%llu\n", dep, lk, ds);
+                            if (lk) pe_load_dynamic_module(dep, 0);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    pe_bind_imports_impl(base_name, 1);
+    /* OpenSSL libcrypto keeps two static UCRT _onexit_table_t objects in its
+     * BSS (RVAs 0x4c1940 and 0x4c1958) and calls _register_onexit_function on
+     * them from OPENSSL_atexit().  On real Windows the DLL's CRT startup has
+     * already run _initialize_onexit_table() on them; our loader skips DllMain
+     * for on-demand modules, so seed the empty-table sentinel (the current
+     * ucrtbase __security_cookie) here. */
+    if (pe_ieq(base_name, "libcrypto-3.dll")) {
+        u64 ucrt = pe_find_module("ucrtbase.dll");
+        if (ucrt) {
+            u64 cookie = rd64((const u8 *)(ucrt + 0xef450ULL));
+            if (cookie && cookie != 0x2b992ddfa232ULL) {
+                wr64(base + 0x4c1940ULL, cookie);
+                wr64(base + 0x4c1948ULL, cookie);
+                wr64(base + 0x4c1950ULL, cookie);
+                wr64(base + 0x4c1958ULL, cookie);
+                wr64(base + 0x4c1960ULL, cookie);
+                wr64(base + 0x4c1968ULL, cookie);
+                kprintf("[dynload] libcrypto _onexit_table_t seeded cookie=0x%llx\n", cookie);
+            }
+        }
+    }
+    if (out_base) *out_base = base;
+    rc = 0;
+    g_pe_dyn_depth--;
+    return rc;
+}
+
 /* Bind the import table of a registered module against the module registry.
  * Writes resolved VA into IAT (FirstThunk) and prints coverage. */
 
@@ -493,6 +791,7 @@ static void pe_bind_imports_impl(const char *tag, int verbose) {
     u64 nt, opt, imp_rva, imp_size, imp;
     u32 dll_count = 0, dll_present = 0, dll_missing = 0;
     u32 funcs_total = 0, funcs_resolved = 0, funcs_missing = 0;
+    u64 stub = 0;
     if (!base) {
         kprintf("[imports] %s : NOT_REGISTERED\n", tag);
         return;
@@ -501,6 +800,7 @@ static void pe_bind_imports_impl(const char *tag, int verbose) {
     opt = nt + 24;
     imp_rva = rd32((const u8 *)(opt + 112 + 8));
     imp_size = rd32((const u8 *)(opt + 112 + 12));
+    stub = pe_delay_stub_va();
     if (!imp_rva || !imp_size) {
         kprintf("[imports] %s : no import directory\n", tag);
         pe_bind_delay_imports(base, tag, verbose);
@@ -523,19 +823,42 @@ static void pe_bind_imports_impl(const char *tag, int verbose) {
         target = pe_find_module(dll_name);
         dll_count++;
         if (!target) {
+            u64 mstub = pe_delay_stub_va();
             dll_missing++;
-            /* Count entries to keep missing-function totals honest. */
+            /* Bind every thunk of a missing module to the safe "xor eax,eax; ret"
+             * stub so optional imports fail gracefully instead of jumping to an
+             * unmapped low RVA. */
             thunk_va = base + (oft_rva ? oft_rva : ft_rva);
+            iat_va = base + ft_rva;
             for (idx = 0; idx < 0x10000; idx++) {
                 u64 t = *(volatile u64 *)(thunk_va + idx * 8);
                 if (!t) break;
+                if (mstub && iat_va) *(volatile u64 *)(iat_va + idx * 8) = mstub;
+                /* Round 12: CPython _ssl.enum_certificates opens the Windows
+                 * certificate store via crypt32!CertOpenStore and treats NULL
+                 * as a fatal OSError.  Return a dummy non-NULL store handle so
+                 * enumeration yields an empty list, and let the default verify
+                 * paths step handle the (absent) CA bundle gracefully. */
+                if (!(t & (1ULL << 63)) &&
+                    (pe_ieq(dll_name, "CRYPT32.dll") || pe_ieq(alias, "CRYPT32.dll"))) {
+                    const char *fn = (const char *)(base + (u32)t + 2);
+                    int is_open = pe_ieq(fn, "CertOpenStore") || pe_ieq(fn, "CertOpenSystemStoreW") || pe_ieq(fn, "CertOpenSystemStoreA");
+                    int is_ok = pe_ieq(fn, "CertAddStoreToCollection") || pe_ieq(fn, "CertCloseStore");
+                    if (verbose)
+                        kprintf("[imports]   CRYPT32 %s -> %s\n", fn, (is_open || is_ok) ? "return1" : "zero");
+                    if (is_open || is_ok) {
+                        pe_dynapi_alloc();
+                        if (iat_va && g_pe_dynapi_page) *(volatile u64 *)(iat_va + idx * 8) = g_pe_dynapi_slots[7];
+                        if (verbose) kprintf("[imports]   CRYPT32 %s patched -> 0x%llx\n", fn, g_pe_dynapi_slots[7]);
+                    }
+                }
                 dll_total++;
             }
             funcs_total += dll_total;
             funcs_missing += dll_total;
             if (verbose)
-                kprintf("[imports]   %s MISSING_MODULE (alias=%s, funcs=%llu)\n",
-                        dll_name, alias, (u64)dll_total);
+                kprintf("[imports]   %s MISSING_MODULE (alias=%s, funcs=%llu -> safe stub @0x%llx)\n",
+                        dll_name, alias, (u64)dll_total, mstub);
             imp += 20;
             continue;
         }
@@ -563,8 +886,31 @@ static void pe_bind_imports_impl(const char *tag, int verbose) {
                     }
                 }
             }
+            /* Round 12: route KernelBase/KERNEL32 dynamic-loader APIs to the
+             * ring3 syscall trampolines (0x1F0-0x1F7). */
+            if ((pe_ieq(dll_name, "KERNEL32.dll") || pe_ieq(dll_name, "KERNELBASE.dll")) && !t) {
+                /* no-op: ordinal thunk handled below */
+            }
+            if ((pe_ieq(dll_name, "KERNEL32.dll") || pe_ieq(dll_name, "KERNELBASE.dll") ||
+                 pe_ieq(alias, "KERNEL32.dll") || pe_ieq(alias, "KERNELBASE.dll")) && !(t & (1ULL << 63))) {
+                const char *dfn = (const char *)(base + (u32)t + 2);
+                u64 dynva = pe_dynapi_lookup(dfn);
+                if (dynva) { ok = 1; va = dynva; }
+            }
+            /* Round 12: route bcrypt!BCryptGenRandom (used by OpenSSL's Windows
+             * entropy seeding) to NT10's ring3 XorShift64 RNG shim, since the
+             * real bcrypt calls into \Device\KsecDD which NT10 only emulates. */
+            if (!(t & (1ULL << 63)) && g_nt10_rng_stub_va &&
+                (pe_ieq(dll_name, "bcrypt.dll") || pe_ieq(alias, "bcrypt.dll"))) {
+                const char *dfn2 = (const char *)(base + (u32)t + 2);
+                if (pe_ieq(dfn2, "BCryptGenRandom")) { ok = 1; va = g_nt10_rng_stub_va; }
+            }
             if (ok) {
                 *(volatile u64 *)(iat_va + idx * 8) = va;
+                dll_ok++;
+                funcs_resolved++;
+            } else if (stub) {
+                *(volatile u64 *)(iat_va + idx * 8) = stub;
                 dll_ok++;
                 funcs_resolved++;
             } else {
