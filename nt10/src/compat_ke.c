@@ -2,6 +2,7 @@
  * Implemented on top of NT10's real scheduler/PIT/console primitives. */
 #include "nt10.h"
 #include "compat_abi.h"
+#include "reactos_ke.h"
 
 #define EXPORT __declspec(dllexport)
 
@@ -101,7 +102,6 @@ EXPORT u64 KeQueryDpcWatchdogInformation(u64 *out)
     if (out) { *(u64 *)out = 0; *((u64 *)out + 1) = 0; }
     return 0;
 }
-EXPORT u8 KeIsExecutingDpc(void) { return 0; }
 EXPORT u32 KeGetRecommendedSharedDataAlignment(void) { return 64; }
 u64 KeQueryActiveProcessorAffinityEx(u64 *out)
 {
@@ -220,63 +220,282 @@ EXPORT u32 KeReleaseSemaphore(u64 *s, u32 increment, u32 adjust, u8 wait)
 }
 EXPORT u32 KeReadStateSemaphore(u64 *s) { return s ? *(u32 *)s : 0; }
 
-/* timer / dpc: NT10 timer bookkeeping is real, delivery occurs on tick checks */
-typedef struct { u64 due; u32 active; u32 period; } ke_timer_t;
-EXPORT void KeInitializeTimer(ke_timer_t *t)
+/* ---------------- timer / DPC queues ----------------
+ * Selective port of ReactOS ke/timerobj.c + ke/dpc.c queue semantics into
+ * NT10's single-CPU PIT model.  Real x64 KDPC/KTIMER layouts (reactos_ke.h),
+ * timer expiry processed on the PIT tick, DPCs drained at DISPATCH_LEVEL.
+ */
+#define REACTOS_MAX_TIMERS 32
+#define REACTOS_MAX_DPCS   64
+
+typedef struct {
+    KTIMER *t;
+    u64 expire_tick;
+    u32 period_ticks;
+} rx_timer_slot_t;
+
+static rx_timer_slot_t g_rx_timers[REACTOS_MAX_TIMERS];
+static KDPC *g_rx_dpcs[REACTOS_MAX_DPCS];
+static volatile u32 g_rx_dpc_execs;
+static volatile u32 g_rx_dpc_queued;
+
+static u64 rx_tick_100ns(void)
 {
-    if (t) { t->due = 0; t->active = 0; t->period = 0; }
+    u64 hz = g_timer_hz ? g_timer_hz : 100;
+    return 10000000ULL / hz;
 }
-EXPORT void KeInitializeTimerEx(ke_timer_t *t, u32 type)
+static inline u32 rx_timer_signal(const KTIMER *t)
 {
-    if (t) { t->due = 0; t->active = 0; t->period = type; }
+    return *(const volatile u32 *)((const u8 *)t + 4);
 }
-EXPORT u8 KeSetTimer(ke_timer_t *t, i64 due, u64 dpc)
+static inline void rx_timer_set_signal(KTIMER *t, u32 v)
 {
-    (void)dpc;
+    *(volatile u32 *)((u8 *)t + 4) = v;
+}
+static int rx_timer_find(KTIMER *t)
+{
+    int i;
+    for (i = 0; i < REACTOS_MAX_TIMERS; i++)
+        if (g_rx_timers[i].t == t) return i;
+    return -1;
+}
+static void rx_timer_remove(KTIMER *t)
+{
+    int i = rx_timer_find(t);
+    if (i >= 0) g_rx_timers[i].t = 0;
+}
+static void rx_timer_add(KTIMER *t, u64 expire, u32 period_ticks)
+{
+    int i, free_i = -1;
+    for (i = 0; i < REACTOS_MAX_TIMERS; i++) {
+        if (g_rx_timers[i].t == t) { free_i = i; break; }
+        if (!g_rx_timers[i].t && free_i < 0) free_i = i;
+    }
+    if (free_i < 0) return;
+    g_rx_timers[free_i].t = t;
+    g_rx_timers[free_i].expire_tick = expire;
+    g_rx_timers[free_i].period_ticks = period_ticks;
+}
+static int rx_dpc_queued(KDPC *d)
+{
+    int i;
+    for (i = 0; i < REACTOS_MAX_DPCS; i++)
+        if (g_rx_dpcs[i] == d) return 1;
+    return 0;
+}
+static u8 rx_dpc_insert_locked(KDPC *d, u64 a1, u64 a2)
+{
+    int i, free_i = -1;
+    if (!d) return 0;
+    if (rx_dpc_queued(d) || d->Number) return 0;
+    for (i = 0; i < REACTOS_MAX_DPCS; i++) {
+        if (!g_rx_dpcs[i]) { free_i = i; break; }
+    }
+    if (free_i < 0) return 0;
+    d->SystemArgument1 = (void *)a1;
+    d->SystemArgument2 = (void *)a2;
+    d->Number = 1;
+    g_rx_dpcs[free_i] = d;
+    g_rx_dpc_queued++;
+    return 1;
+}
+static int rx_dpc_remove_locked(KDPC *d)
+{
+    int i;
+    for (i = 0; i < REACTOS_MAX_DPCS; i++) {
+        if (g_rx_dpcs[i] == d) {
+            g_rx_dpcs[i] = 0;
+            d->Number = 0;
+            if (g_rx_dpc_queued) g_rx_dpc_queued--;
+            return 1;
+        }
+    }
+    return 0;
+}
+/* Drains queued DPCs in FIFO order. Caller must have interrupts disabled. */
+static void rx_dpc_drain_locked(void)
+{
+    u32 budget = 256;
+    u8 old_irql = (u8)g_ke_irql;
+    g_ke_irql = 2; /* DISPATCH_LEVEL while executing a DPC */
+    while (budget--) {
+        int i;
+        KDPC *d = 0;
+        for (i = 0; i < REACTOS_MAX_DPCS; i++) {
+            if (g_rx_dpcs[i]) { d = g_rx_dpcs[i]; g_rx_dpcs[i] = 0; break; }
+        }
+        if (!d) break;
+        if (g_rx_dpc_queued) g_rx_dpc_queued--;
+        d->Number = 0;
+        if (d->DeferredRoutine) {
+            typedef void (*dpc_fn_t)(KDPC *, void *, void *, void *);
+            ((dpc_fn_t)d->DeferredRoutine)(d, d->DeferredContext,
+                                           d->SystemArgument1, d->SystemArgument2);
+            g_rx_dpc_execs++;
+        }
+    }
+    g_ke_irql = old_irql;
+}
+/* Called from the PIT IRQ0 path with interrupts disabled after EOI. */
+void reactos_ke_tick(void)
+{
+    int i;
+    u32 old_irql = g_ke_irql;
+    g_ke_irql = 2;
+    for (i = 0; i < REACTOS_MAX_TIMERS; i++) {
+        rx_timer_slot_t *slot = &g_rx_timers[i];
+        KTIMER *t;
+        if (!slot->t) continue;
+        if (g_ticks < slot->expire_tick) continue;
+        t = slot->t;
+        if (slot->period_ticks) {
+            slot->expire_tick += slot->period_ticks;
+            if (slot->expire_tick <= g_ticks) slot->expire_tick = g_ticks + slot->period_ticks;
+        } else {
+            slot->t = 0;
+        }
+        rx_timer_set_signal(t, 1);
+        if (t->Dpc) rx_dpc_insert_locked(t->Dpc, 0, 0);
+    }
+    g_ke_irql = old_irql;
+    rx_dpc_drain_locked();
+}
+u32 reactos_ke_timer_count(void) { return (u32)REACTOS_MAX_TIMERS; }
+u32 reactos_ke_dpc_queued_count(void) { return g_rx_dpc_queued; }
+u32 reactos_ke_dpc_exec_count(void) { return g_rx_dpc_execs; }
+
+static u64 rx_due_to_tick(i64 due, u32 period_ms, u32 *period_ticks_out)
+{
+    u64 tick_ns = rx_tick_100ns();
+    u64 now_100ns = ke_now_100ns();
+    u64 delta;
+    if (due < 0) {
+        delta = (u64)(-(due + 1)) + 1;
+    } else if (due == 0) {
+        delta = 0;
+    } else {
+        u64 abs_now = 133500000000000000ULL + now_100ns;
+        if ((u64)due <= abs_now) delta = 0;
+        else delta = (u64)due - abs_now;
+    }
+    if (period_ticks_out) {
+        u64 hz = g_timer_hz ? g_timer_hz : 100;
+        u64 pt = ((u64)period_ms * hz + 999) / 1000;
+        *period_ticks_out = (u32)(pt ? pt : (period_ms ? 1 : 0));
+    }
+    if (delta == 0) return g_ticks;
+    return g_ticks + (delta + tick_ns - 1) / tick_ns;
+}
+
+EXPORT void KeInitializeTimer(KTIMER *t)
+{
+    if (t) memset(t, 0, sizeof(*t));
+}
+EXPORT void KeInitializeTimerEx(KTIMER *t, u32 type)
+{
+    if (!t) return;
+    memset(t, 0, sizeof(*t));
+    t->Header[0] = (u8)type;
+}
+EXPORT u8 KeSetTimer(KTIMER *t, i64 due, KDPC *dpc)
+{
+    return KeSetTimerEx(t, due, 0, dpc);
+}
+EXPORT u8 KeSetTimerEx(KTIMER *t, i64 due, u32 period, KDPC *dpc)
+{
+    u64 flags;
+    u8 old;
+    u32 period_ticks = 0;
+    u64 expire;
     if (!t) return 0;
-    u8 old = (u8)t->active;
-    t->due = (u64)due; t->active = 1;
+    flags = ke_irq_save();
+    old = (u8)(rx_timer_find(t) >= 0 || rx_timer_signal(t) != 0);
+    rx_timer_remove(t);
+    rx_timer_set_signal(t, 0);
+    t->DueTime = (u64)due;
+    t->Period = period;
+    t->Dpc = dpc;
+    expire = rx_due_to_tick(due, period, &period_ticks);
+    rx_timer_add(t, expire, period_ticks);
+    ke_irq_restore(flags);
     return old;
 }
-EXPORT u8 KeSetTimerEx(ke_timer_t *t, i64 due, u32 period, u64 dpc)
-{
-    (void)dpc;
-    if (!t) return 0;
-    u8 old = (u8)t->active;
-    t->due = (u64)due; t->period = period; t->active = 1;
-    return old;
-}
-EXPORT u8 KeSetCoalescableTimer(ke_timer_t *t, i64 due, u32 period, u32 tol, u64 dpc)
+EXPORT u8 KeSetCoalescableTimer(KTIMER *t, i64 due, u32 period, u32 tol, KDPC *dpc)
 {
     (void)tol;
     return KeSetTimerEx(t, due, period, dpc);
 }
-EXPORT u8 KeCancelTimer(ke_timer_t *t)
+EXPORT u8 KeCancelTimer(KTIMER *t)
 {
+    u64 flags;
     u8 old;
     if (!t) return 0;
-    old = (u8)t->active; t->active = 0;
+    flags = ke_irq_save();
+    old = (u8)(rx_timer_find(t) >= 0);
+    rx_timer_remove(t);
+    rx_timer_set_signal(t, 0);
+    ke_irq_restore(flags);
     return old;
 }
-EXPORT u32 KeReadStateTimer(ke_timer_t *t) { return t ? t->active : 0; }
-EXPORT void KeInitializeDpc(ke_timer_t *d, u64 routine, u64 context)
+EXPORT u32 KeReadStateTimer(KTIMER *t)
 {
-    if (d) { d->due = routine; d->active = 0; d->period = 0; *(u64 *)((u8 *)d + 16) = context; }
+    if (!t) return 0;
+    return rx_timer_signal(t) ? 1 : 0;
 }
-EXPORT void KeInitializeThreadedDpc(ke_timer_t *d, u64 routine, u64 context) { KeInitializeDpc(d, routine, context); }
-EXPORT u8 KeInsertQueueDpc(ke_timer_t *d, u64 a1, u64 a2)
+EXPORT void KeInitializeDpc(KDPC *d, void *routine, void *context)
 {
-    (void)a1; (void)a2;
+    if (!d) return;
+    memset(d, 0, sizeof(*d));
+    d->Type = 19;
+    d->Importance = 1; /* MediumImportance */
+    d->DeferredRoutine = routine;
+    d->DeferredContext = context;
+}
+EXPORT void KeInitializeThreadedDpc(KDPC *d, void *routine, void *context)
+{
+    KeInitializeDpc(d, routine, context);
+    if (d) d->Type = 20;
+}
+EXPORT u8 KeInsertQueueDpc(KDPC *d, u64 a1, u64 a2)
+{
+    u64 flags;
+    u8 ok;
     if (!d) return 0;
-    if (d->active) return 0;
-    d->active = 1;
-    return 1;
+    flags = ke_irq_save();
+    ok = rx_dpc_insert_locked(d, a1, a2);
+    ke_irq_restore(flags);
+    return ok;
 }
-EXPORT u8 KeRemoveQueueDpc(ke_timer_t *d) { return d ? (u8)KeCancelTimer((ke_timer_t *)d) : 0; }
-EXPORT void KeFlushQueuedDpcs(void) { }
-EXPORT void KeSetTargetProcessorDpc(ke_timer_t *d, u8 cpu) { (void)d; (void)cpu; }
-EXPORT void KeSetImportanceDpc(ke_timer_t *d, u32 imp) { (void)d; (void)imp; }
-EXPORT u8 KeSetTargetProcessorDpcEx(ke_timer_t *d, u64 aff) { (void)d; (void)aff; return 0; }
+EXPORT u8 KeRemoveQueueDpc(KDPC *d)
+{
+    u64 flags;
+    int ok;
+    if (!d) return 0;
+    flags = ke_irq_save();
+    ok = rx_dpc_remove_locked(d);
+    ke_irq_restore(flags);
+    return (u8)ok;
+}
+EXPORT void KeFlushQueuedDpcs(void)
+{
+    u64 flags = ke_irq_save();
+    rx_dpc_drain_locked();
+    ke_irq_restore(flags);
+}
+EXPORT void KeSetTargetProcessorDpc(KDPC *d, u8 cpu)
+{
+    if (d) d->DpcData = (void *)(u64)cpu;
+}
+EXPORT void KeSetImportanceDpc(KDPC *d, u32 imp)
+{
+    if (d) d->Importance = (u8)imp;
+}
+EXPORT u8 KeSetTargetProcessorDpcEx(KDPC *d, void *affinity)
+{
+    (void)d; (void)affinity;
+    return 0; /* STATUS_SUCCESS */
+}
+EXPORT u8 KeIsExecutingDpc(void) { return (u8)(g_ke_irql == 2 && g_rx_dpc_queued > 0); }
 
 /* ---------------- waits / delays ---------------- */
 EXPORT u32 KeWaitForSingleObject(void *obj, u32 reason, u8 mode, u8 alertable, u64 *timeout)

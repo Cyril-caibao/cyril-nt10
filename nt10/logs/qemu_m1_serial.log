@@ -3,16 +3,16 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 784528
+loader: nt10krnl.exe bytes = 798352
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
 loader: Magic              = 0x000000000000020b
-loader: AddressOfEntryPoint= 0x000000000000247a
+loader: AddressOfEntryPoint= 0x000000000000248a
 loader: ImageBase          = 0x0000000140000000
 loader: SectionAlignment   = 0x0000000000001000
 loader: FileAlignment      = 0x0000000000000200
-loader: SizeOfImage        = 0x00000000005f5000
+loader: SizeOfImage        = 0x00000000005f9000
 loader: SizeOfHeaders      = 0x0000000000000800
 loader: Subsystem          = 0x0000000000000001
 loader: DllCharacteristics = 0x0000000000004160
@@ -20,9 +20,9 @@ loader: OS version         = 10
 loader: Image version      = 10
 loader: Subsystem version  = 10
 loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
-loader: .reloc RVA/size    = 0x000050b400146000
-loader: allocated image    = 0x000000001d8b2000
-loader: reloc delta        = 0xfffffffedd8b2000
+loader: .reloc RVA/size    = 0x000050b400149000
+loader: allocated image    = 0x000000001d8ae000
+loader: reloc delta        = 0xfffffffedd8ae000
 loader: relocations applied= 10039
 loader: compat python.exe bytes = 103704
 loader: compat python312.dll bytes = 6916376
@@ -33,17 +33,17 @@ loader: compat python312.zip bytes = 3825985
 loader: compat python312._pth bytes = 80
 loader: compat locale.nls bytes = 795254
 loader: ExitBootServices OK, map_size=0x0000000000001770 desc_size=0x0000000000000030 version=0x0000000000000001
-loader: jumping to entry 0x000000001d8b447a
+loader: jumping to entry 0x000000001d8b048a
 
 ============================================================
  NT10 KERNEL M1 selftest : KiSystemStartup reached
 ============================================================
-[boot] base=0x1d8b2000 pe_base=0x140000000 delta=0xfffffffedd8b2000 image=0x5f5000
+[boot] base=0x1d8ae000 pe_base=0x140000000 delta=0xfffffffedd8ae000 image=0x5f9000
 [boot] CPU=AuthenticAMD ABI=10.0 (build 19045)
 [boot] relocation self-test=PASS
 
 [arch] initializing GDT/TSS/IDT/PIC/PIT...
-[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d8b4523 FMASK=0x700
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d8b0533 FMASK=0x700
 
 [sched] initializing kernel threads (main/idle + per-thread stacks)...
 [cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
@@ -57,11 +57,11 @@ loader: jumping to entry 0x000000001d8b447a
 
 [mm] initializing PMM/VMM/heap...
 [mm] PMM: UEFI map entries=125, conventional ranges=8 (399 MiB)
-[mm] PMM: managed free=102150 pages (399 MiB), kernel [0x1d8b2000..0x1dea7000)
-[test] PMM alloc/free/contiguous-4 : PASS - free=102150 pages, alloc4=0x101000, count-restored=yes
+[mm] PMM: managed free=102146 pages (399 MiB), kernel [0x1d8ae000..0x1dea7000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=102146 pages, alloc4=0x101000, count-restored=yes
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
-[mm] VMM: direct-map alias check @0x1d8b2000: low=0x100785a4d high=0x100785a4d -> PASS
+[mm] VMM: direct-map alias check @0x1d8ae000: low=0x100785a4d high=0x100785a4d -> PASS
 
 [heap] initializing kernel heap...
 [mm] HEAP: arena 0x10a000 size=4096 KiB
@@ -73,12 +73,18 @@ loader: jumping to entry 0x000000001d8b447a
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6647175/6704421 main=11058432 stacks=1d98dde0/1d991de0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6424718/6631479 main=10824448 stacks=1d98dde0/1d991de0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
+[reactos-port] selective ReactOS ports: RTL trees, AMD64 unwind, Ke DPC/timer...
+[reactos-port] RTL AVL generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] RTL splay generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] AMD64 unwind (lookup+virt-unwind frames=5 walk=3) : PASS
+[reactos-port] Ke DPC/timer queue (flush/remove/50ms tick delivery) : PASS
+
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3260 base=0x1d8b2000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3279 base=0x1d8ae000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 
@@ -212,10 +218,10 @@ loader: jumping to entry 0x000000001d8b447a
 [imports]   api-ms-win-crt-filesystem-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
 [imports] python312.dll SUMMARY: dlls=19 present=17 missing=2 | funcs=361 resolved=355 missing=6
 [imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
-[fs] python312.zip=0x1c4ad000/3825985 python312._pth=0x1e9e1000/80
+[fs] python312.zip=0x1c4a9000/3825985 python312._pth=0x1e9e1000/80
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 
-[result] kernel selftest failures=0 total_ticks=41
+[result] kernel selftest failures=0 total_ticks=60
 
 [r3] launching native ring3 syscall test (Windows 19045 syscall numbers)...
 [r3] PE64 test mapped @0x60000000 entry=0x60001000 image=0x5000 sections=4 relocs=4 (preferred=0x140000000)
@@ -254,7 +260,7 @@ loader: jumping to entry 0x000000001d8b447a
 [sign] compare 1 vs 2
 [r3] NT10-R3: NtAllocate/Query/Protect/FreeVirtualMemory PASS
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x600020bc len=114
-[syscall] NtTerminateProcess (#0x2C): handle=0x0 exit_status=0, r3 DisplayString calls=2, PIT ticks while CPL3=566
+[syscall] NtTerminateProcess (#0x2C): handle=0x0 exit_status=0, r3 DisplayString calls=2, PIT ticks while CPL3=563
 [syscall] ring3 memory syscalls: alloc=1 protect=1 query=1 free=1
 NT10_R3_SYSCALL_PASS
 NT10_SELFTEST_PASS

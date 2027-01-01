@@ -1,5 +1,6 @@
 /* compat_more_rtl2.c — additional NT10 Rtl exports (tables, atoms, ranges, SD/Ace, compression, boot/time). */
 #include "compat_abi.h"
+extern u8 RtlDeleteElementGenericTableAvl(void *tab, void *buf);
 #define EXPORT __declspec(dllexport)
 #pragma code_seg("PAGE")
 extern long RtlConvertSidToUnicodeString(UNICODE_STRING *, const SID *, u8);
@@ -147,68 +148,16 @@ EXPORT u32 RtlQueryAtomInAtomTable(void *tab, u16 atom, u32 *len, u32 *ref, WCHA
 }
 EXPORT u16 RtlGetIntegerAtom(WCHAR *name) { if (!name) return 0; return 0xc000; }
 
-/* ---------- generic tables (linear array of pointers, comparator/callback convention) ---------- */
-typedef struct { u32 n, cap; void *el[64]; } gtbl_t;
-typedef int (*gt_cmp_t)(void *, void *, void *);
-EXPORT void RtlInitializeGenericTable(void *tab, void *a, void *b, void *c, void *d) { (void)a; (void)b; (void)c; (void)d; if (tab) memset(tab, 0, 64); }
-EXPORT void RtlInitializeGenericTableAvl(void *tab, void *a, void *b, void *c, void *d) { RtlInitializeGenericTable(tab, a, b, c, d); }
-EXPORT u32 RtlNumberGenericTableElements(void *tab) { return tab ? *(u32 *)tab : 0; }
-EXPORT u32 RtlNumberGenericTableElementsAvl(void *tab) { return RtlNumberGenericTableElements(tab); }
-EXPORT u8 RtlIsGenericTableEmpty(void *tab) { return tab ? *(u32 *)tab == 0 : 1; }
-EXPORT u8 RtlIsGenericTableEmptyAvl(void *tab) { return RtlIsGenericTableEmpty(tab); }
-EXPORT void *RtlLookupElementGenericTable(void *tab, void *key)
+/* ---------- ReactOS-port follow-ups (real tree code lives in reactos_rtl_tree.c) ---------- */
+EXPORT u8 RtlDeleteElementGenericTableAvlEx(void *tab, void *buf, void *a)
 {
-    u8 *b = (u8 *)tab; u32 i, n; void **el, *out; u8 *cmp; (void)cmp;
-    if (!b) return 0;
-    /* Simplified layout: caller-supplied table starts with pointer to our state in el[0] slot? use our own layout at b+0 */
-    n = *(u32 *)b; el = (void **)(b + 8);
-    for (i = 0; i < n && i < 64; i++) { if (el[i] == key) return el[i]; }
-    out = 0; (void)out; return 0;
+    (void)a; return RtlDeleteElementGenericTableAvl(tab, buf);
 }
-EXPORT void *RtlLookupElementGenericTableAvl(void *tab, void *key) { return RtlLookupElementGenericTable(tab, key); }
-EXPORT void *RtlLookupElementGenericTableFull(void *tab, void *key, void **node, u32 *res)
-{ (void)node; if (res) *res = 0; return RtlLookupElementGenericTable(tab, key); }
-EXPORT void *RtlLookupElementGenericTableFullAvl(void *tab, void *key, void **node, u32 *res) { return RtlLookupElementGenericTableFull(tab, key, node, res); }
-EXPORT void *RtlInsertElementGenericTable(void *tab, void *buf, u32 len, u8 *newel)
-{
-    u8 *b = (u8 *)tab; u32 n; void **el; if (!b || !buf) return 0;
-    n = *(u32 *)b; el = (void **)(b + 8); if (n >= 64) return 0;
-    el[n] = kmalloc(len ? len : 8); if (!el[n]) return 0; memcpy(el[n], buf, len); *(u32 *)b = n + 1; if (newel) *newel = 1; return el[n];
-}
-EXPORT void *RtlInsertElementGenericTableAvl(void *tab, void *buf, u32 len, u8 *newel) { return RtlInsertElementGenericTable(tab, buf, len, newel); }
-EXPORT void *RtlInsertElementGenericTableFull(void *tab, void *buf, u32 len, u8 *newel, void *node, u8 a) { (void)node; (void)a; return RtlInsertElementGenericTable(tab, buf, len, newel); }
-EXPORT void *RtlInsertElementGenericTableFullAvl(void *tab, void *buf, u32 len, u8 *newel, void *node, u8 a) { (void)node; (void)a; return RtlInsertElementGenericTable(tab, buf, len, newel); }
-EXPORT u8 RtlDeleteElementGenericTable(void *tab, void *buf)
-{
-    u8 *b = (u8 *)tab; u32 i, n; void **el; if (!b) return 0; n = *(u32 *)b; el = (void **)(b + 8);
-    for (i = 0; i < n && i < 64; i++) if (el[i] == buf || (buf && memcmp(el[i], buf, 8) == 0)) { el[i] = el[n - 1]; *(u32 *)b = n - 1; return 1; }
-    return 0;
-}
-EXPORT u8 RtlDeleteElementGenericTableAvl(void *tab, void *buf) { return RtlDeleteElementGenericTable(tab, buf); }
-EXPORT u8 RtlDeleteElementGenericTableAvlEx(void *tab, void *buf, void *a) { (void)a; return RtlDeleteElementGenericTableAvl(tab, buf); }
-EXPORT void *RtlGetElementGenericTable(void *tab, u32 i) { u8 *b = (u8 *)tab; if (!b || i >= *(u32 *)b || i >= 64) return 0; return ((void **)(b + 8))[i]; }
-EXPORT void *RtlGetElementGenericTableAvl(void *tab, u32 i) { return RtlGetElementGenericTable(tab, i); }
-EXPORT void *RtlEnumerateGenericTable(void *tab, u8 restart) { static u32 idx; if (restart) idx = 0; return RtlGetElementGenericTable(tab, idx++); }
-EXPORT void *RtlEnumerateGenericTableAvl(void *tab, u8 restart) { return RtlEnumerateGenericTable(tab, restart); }
-EXPORT void *RtlEnumerateGenericTableWithoutSplaying(void *tab, void **ctx)
-{
-    u32 i = ctx ? (u32)(u64)*ctx : 0; void *e = RtlGetElementGenericTable(tab, i); if (!e) return 0; if (ctx) *ctx = (void *)(u64)(i + 1); return e;
-}
-EXPORT void *RtlEnumerateGenericTableWithoutSplayingAvl(void *tab, void **ctx) { return RtlEnumerateGenericTableWithoutSplaying(tab, ctx); }
-EXPORT void *RtlEnumerateGenericTableLikeADirectory(void *tab, void *a, void *b, u32 c, void *d, u32 e, void *f) { (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; return RtlGetElementGenericTable(tab, 0); }
-EXPORT void *RtlLookupFirstMatchingElementGenericTableAvl(void *tab, void *key, void **restart) { (void)restart; return RtlLookupElementGenericTableAvl(tab, key); }
-EXPORT void RtlSplay(void *node) { (void)node; }
-EXPORT void *RtlRealPredecessor(void *node) { (void)node; return 0; }
-EXPORT void *RtlRealSuccessor(void *node) { (void)node; return 0; }
-EXPORT void *RtlSubtreePredecessor(void *node) { (void)node; return 0; }
-EXPORT void *RtlSubtreeSuccessor(void *node) { (void)node; return 0; }
 EXPORT void RtlAvlInsertNodeEx(void *a, void *b, void *c, void *d) { (void)a; (void)b; (void)c; (void)d; }
 EXPORT u8 RtlAvlRemoveNode(void *a, void *b) { (void)a; (void)b; return 0; }
 EXPORT void RtlRbInsertNodeEx(void *a, void *b, void *c, void *d) { (void)a; (void)b; (void)c; (void)d; }
 EXPORT void RtlRbReplaceNode(void *a, void *b, void *c) { (void)a; (void)b; (void)c; }
 EXPORT void RtlRbRemoveNode(void *a, void *b) { (void)a; (void)b; }
-EXPORT void RtlDelete(void *node) { (void)node; }
-EXPORT void RtlDeleteNoSplay(void *node) { (void)node; }
 
 /* ---------- hash tables ---------- */
 typedef struct { u32 n, cap; void *el[64]; } htab_t;
@@ -400,22 +349,15 @@ EXPORT u32 RtlQueryImageFileKeyOption(void *h, void *name, u32 cls, void *buf, u
 { (void)h; (void)name; (void)cls; (void)buf; (void)len; if (out) *out = 0; return STATUS_NOT_FOUND; }
 
 /* ---------- unwind / context / diagnostics ---------- */
-EXPORT void RtlCaptureContext(void *ctx) { if (ctx) memset(ctx, 0, 0x4d0); }
 EXPORT void RtlRestoreContext(void *ctx, void *rec) { (void)ctx; (void)rec; }
 EXPORT void RtlUnwind(void *frame, void *target, void *rec, void *val) { (void)frame; (void)target; (void)rec; (void)val; }
 EXPORT void RtlUnwindEx(void *frame, void *target, void *rec, void *val, void *ctx, void *hist) { (void)frame; (void)target; (void)rec; (void)val; (void)ctx; (void)hist; }
-EXPORT void *RtlVirtualUnwind(u32 type, u64 base, u64 pc, void *func, void *ctx, void **h)
-{ (void)type; (void)base; (void)pc; (void)func; (void)ctx; if (h) *h = 0; return 0; }
-EXPORT void *RtlLookupFunctionEntry(u64 pc, u64 *base, void *hist)
-{ (void)pc; (void)hist; if (base) *base = 0; return 0; }
 EXPORT void RtlRaiseException(void *rec) { (void)rec; }
 EXPORT void RtlRaiseStatus(long st) { (void)st; }
 EXPORT void RtlAssert(void *file, u32 line, void *expr, void *msg) { (void)file; (void)line; (void)expr; (void)msg; }
 EXPORT u32 RtlCreateUserThread(void *proc, void *sec, u8 suspend, u64 stack, u64 max, void *start, void *ctx, void **th, void *cid)
 { (void)proc; (void)sec; (void)suspend; (void)stack; (void)max; (void)start; (void)ctx; (void)cid; if (th) *th = 0; return STATUS_NOT_IMPLEMENTED; }
 EXPORT u64 RtlGetMultiTimePrecise(void *a) { (void)a; return 0; }
-EXPORT u32 RtlWalkFrameChain(void **out, u32 count, u32 flags)
-{ u32 i; (void)flags; for (i = 0; i < count; i++) out[i] = 0; return 1; }
 EXPORT u32 RtlPcToFileName(u64 pc, void **out) { (void)pc; if (out) *out = 0; return 0; }
 EXPORT u32 RtlPcToFilePath(u64 pc, void **out) { (void)pc; if (out) *out = 0; return 0; }
 EXPORT u32 RtlVolumeDeviceToDosName(void *dev, UNICODE_STRING *out)

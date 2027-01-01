@@ -1,13 +1,15 @@
 # NT10 自研内核项目 — 并行交接文档（2026-12-30）
 
 > 项目根目录：`/home/user/Doubao/chats/38462684163848450/nt10`
-> 配套压缩包：`dist/nt10_handoff_20261230.zip`（含源码、脚本、环境说明、测试证据与离线分析资料）
+> 配套压缩包：`dist/nt10_handoff_20261230.zip`（历史包）；最新状态见文末 §9.11 与 `docs/REACTOS_SELECTIVE_PORT.md`。
+>
+> **2027-01-01 第十轮（当前最新）**：在保留自研 NT10 内核前提下，选择性移植 ReactOS RTL AVL/splay Generic Table、AMD64 unwind 核心、Ke DPC/Timer 队列；QEMU ring3 与 Python 回归全通过（`kernel selftest failures=0`，三项移植自测 PASS），最终 `dist/nt10krnl.exe` SHA-256 `d444eb9f…8f1a`，PE10 保持 33/33 节、3,099 导出、10,078 重定位。详见文末 §9.11 与 `docs/REACTOS_SELECTIVE_PORT.md`。
 
 > **2026-12-31 更新**：第 2–5 节是 2026-12-30 的历史快照。最新状态：原版 `python.exe` 3.12.7 已在自研 NT10 内核上真实执行 `-c` 脚本（`json/math/re/collections/functools`，exit 0），详见 `docs/MILESTONE_20261231.md` 与 `logs/qemu_python_stdlib_proof.log`；本文件末尾新增第 9 节（最新状态 + REA 逆向指引）。
 > **2026-12-31 PE10 第二轮**：`dist/nt10krnl.exe` 已补 `DllCharacteristics=0x4160`、280 字节 LoadConfig、排序 GFIDS 表（172×5）、`.rsrc` 版本资源、Debug REPRO、`-fstack-protector-strong` 栈保护，并用 REA + QEMU 复测通过（`logs/qemu_python_pe10_final.log`、`docs/PE10_ALIGNMENT.md` §5）。
 > **2026-12-31 线程轮**：已实现真实内核线程、每线程 16 KiB 内核栈、Windows x64 上下文切换汇编、PIT 100 Hz 抢占式优先级/时间片调度、阻塞 join/exit/yield/sleep 与 idle 回退；原版 Python 3.12.7 回归 exit 0。详见 `docs/THREADS_20261231.md`、`logs/qemu_python_threads_final.log`。
 > **2026-12-31 PE10 第三轮**：真实 GFIDS 二分校验的 CFG check/dispatch 入口、40 个已实现 syscall 的 80 个 Nt*/Zw* 真实导出（总计 95 个导出）、RT_MANIFEST 资源（2 个资源项）、`g_nt10_image_base/gfids_table/gfids_count` 经 DIR64 重定位；QEMU 与 REA 复核通过。最新 `dist/nt10krnl.exe` 112,128 B，SHA-256 `4a81154c80c77eb41ef9c82fe09b97386b102d84241233fba979f061532dcd3e`；详见 `docs/PE10_ALIGNMENT.md` §6、`logs/qemu_python_pe10_r3_final.log`。
-> **2027-01-01 PE10 第四轮（当前最新）**：clang `-Xclang -cfguard` 全量 CFG 插桩 + `CF_INSTRUMENTED`、真实 CodeView/PDB、真实自签 Authenticode（PKCS#7）、自生成 Rich 头、独立 `.edata`/`.bss`、RT_MESSAGETABLE、以及原版 19045 全部 256 个具名 Zw 系统调用 ABI 导出（+92 个 Nt 名，共 379 个导出，364 个系统调用入口函数）；`dist/nt10krnl.exe` 164,496 B，SHA-256 `fbcefadd7d093c640f073747babcddbfc6b69143dc218063c09df2d76855e27d`；QEMU 回归 `kernel selftest failures=0`、原版 Python `PYTHON_ATTEMPT_EXIT status=0`。详见 `docs/PE10_ALIGNMENT.md` §7、`logs/qemu_python_pe10_r4c.log`。
+> **2027-01-01 PE10 第四轮（历史）**：clang `-Xclang -cfguard` 全量 CFG 插桩 + `CF_INSTRUMENTED`、真实 CodeView/PDB、真实自签 Authenticode（PKCS#7）、自生成 Rich 头、独立 `.edata`/`.bss`、RT_MESSAGETABLE、以及原版 19045 全部 256 个具名 Zw 系统调用 ABI 导出（+92 个 Nt 名，共 379 个导出，364 个系统调用入口函数）；`dist/nt10krnl.exe` 164,496 B，SHA-256 `fbcefadd7d093c640f073747babcddbfc6b69143dc218063c09df2d76855e27d`；QEMU 回归 `kernel selftest failures=0`、原版 Python `PYTHON_ATTEMPT_EXIT status=0`。详见 `docs/PE10_ALIGNMENT.md` §7、`logs/qemu_python_pe10_r4c.log`。
 
 ## 1. 目标与硬约束（所有子智能体必须先读）
 
@@ -301,3 +303,19 @@ sudo bash env/setup_env.sh          # 安装 qemu-system-x86/ovmf/mingw/mtools/d
 - **REA/对比复核**：`analysis/pe10_compare.json` 已更新（sections 33/33、exports 3091→3099、reloc 10078/63、imports 0 vs 179、resources 3 vs 4、debug 2 vs 3、exception 917 vs 35361）；`analysis/rea/pe10/ours_{exports,resources,imports,hardening,loadcfg,overlay,unwind,certificates}.json` 已按最终 SHA `d82d657f…` 刷新（新建 bundle 格式）；`rea analyze` 全量 Ghidra 概览超时未重跑，`ours_rea_overview.json` 仍为 r6f 旧快照。
 - **QEMU 最终实测**：ring3 `logs/run_r3_pe10_final.out` / `logs/qemu_m1_serial.log` 与 Python `logs/run_python_pe10_final.out` / `logs/qemu_python_serial.log` 均通过：`[compat10] INITKDBG=0x4b443130 MINIEX-probe=0x4e54317f dispatch=9179`；`PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3260 base=0x1d8b2000`；`kernel selftest failures=0 total_ticks=41`；ring3 `NT10_R3_SYSCALL_PASS` + `NT10_SELFTEST_PASS`；Python `[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=0`、`PYTHON_ATTEMPT_EXIT status=0`。
 - **交付前缺口自查结论**：本轮用户硬目标（导出 ≥1000、节 33、重定位 10,078、NtImageInfo、内核函数补齐）全部达成且导出名 100% 对齐；剩余非硬性缺口为 0 vs 179 导入（自包含）、917 vs 35,361 异常函数（真实生成不灌水）、GFIDS 3,260 vs 7,176 与 GuardFlags 少 3 个位、资源缺 type10/bitmap、Debug 缺 PGO Type13、语义深度有限、无微软信任签名；均已在报告中如实列明，不伪造。
+
+
+### 9.11 2027-01-01 第十轮：ReactOS 定向移植（保留 NT10 内核，只搬提升项）
+
+- **路线**：保留自研 NT10 PE10 内核（启动链、33 节、导出/重定位、ring3 系统调用、调度、Python 回归均未改动），仅从 `Cyril-caibao/cyril-nt10` fork（ReactOS 基线 `80a10653`）选择性移植三项，源码与许可证说明见 `docs/REACTOS_SELECTIVE_PORT.md`、`docs/NOTICE_REACTOS_PORT.md`。
+  1. **RTL splay/AVL Generic Table**：新增 `src/reactos_port.h`、`src/reactos_rtl_tree.c`（改编 `sdk/lib/rtl/{splaytree.c,avlsupp.c,avltable.c,rtlavl.h,generictable.c}`，GPL-2.0/BSD），删除 `compat_more_rtl2.c` 中旧线性数组/空壳表，实现真实平衡树插入/查找/有序枚举/删除。
+  2. **AMD64 unwind**：新增 `src/reactos_unwind.h/c`（MIT，来自 `sdk/lib/rtl/amd64/unwind.c`）与 `src/reactos_unwind.S`（自写 `RtlCaptureContext`），实现 `RtlLookupFunctionEntry`（解析内核映像与已加载模块 `.pdata`）、`RtlVirtualUnwind`（含链式与 epilog 扫描）、`RtlWalkFrameChain`。自适应 PE 模块表，不依赖 ReactOS `rtl.h`。
+  3. **Ke DPC/Timer 队列**：新增 `src/reactos_ke.h`（x64 `KDPC`/`KTIMER` 各 `0x40` 编译期断言），重写 `src/compat_ke.c` timer/dpc 区块：32 timer 槽 + 64 DPC 槽、绝对/相对 `DueTime`、周期重装、PIT tick 到期处理、FIFO DPC drain、DPC 回调期间 `IRQL=2`；`src/arch.c` 在 PIT IRQ0 `pic_eoi(0)` 后、`sched_tick()` 前调用 `reactos_ke_tick()`。
+- **构建集成**：`env/build_nt10.sh` 编译 `reactos_rtl_tree.c`、`reactos_unwind.c`、`reactos_unwind.S`、`reactos_port_selftest.c`；`src/nt10krnl.c` 在 `test_pe10_exports_and_cfg()` 前调用 `reactos_port_selftest()`。最终构建日志 `logs/build_reactos_port11.log`（rc=0）。
+- **自测修复记录**：`RtlWalkFrameChain` 原先在最后一帧 unwind 得到 `Rip=0` 时仍写入空调用者，导致 `walk=4` 但末项为 0；已改为空 Rip 停止且不计数。unwind 自测改为在 `rp_unwind_inner` 栈帧仍存活时立即捕获并展开，避免函数返回后死栈帧被后续调用覆盖（此前 `Rip=0` 的根因）。
+- **最终指标**：`dist/nt10krnl.exe` 798,352 B，SHA-256 `d444eb9f78ab9cba221641dd3891aaa51d3daf350aab3c372f13c4c74e358f1a`；`nt10krnl.pdb` SHA-256 `23d27121e2d468210081f71c42435210abe03bd92ec2d99e31140425300d5a1a`；`BOOTX64.EFI` SHA-256 `8a0c5a2560a90131f795b84415fb193afcf4ae45a32267d10b45ef8ca981e1df`；`nt10krnl-esp.img` SHA-256 `bcb76066c7ac3c88b4110e97a5f88b0f04b24be914247fb59ffb4c3836daa53c`。PE 指标：33/33 节、导出 3,099、导入 0、重定位 10,078（63 块）、异常函数 942（+25 vs r7w 917）、GFIDS 3,279 @ RVA `0x169000`、`GuardFlags=0x10000500`、SizeOfImage `0x5f9000`、CheckSum `0xc4387`。
+- **回归证据**：
+  - `logs/qemu_reactos_port_m1_final.log`：`[reactos-port] RTL AVL generic table ... PASS`、`RTL splay generic table ... PASS`、`AMD64 unwind (lookup+virt-unwind frames=5 walk=3) : PASS`、`Ke DPC/timer queue (flush/remove/50ms tick delivery) : PASS`；`[result] kernel selftest failures=0 total_ticks=60`；`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`。
+  - `logs/qemu_reactos_port_python_final.log`：四项 ReactOS 移植自测 PASS；`[result] kernel selftest failures=0 total_ticks=60`；`stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`；`[python] original python.exe called NtTerminateProcess ... exit_status=0`；`PYTHON_ATTEMPT_EXIT status=0`。
+- **仍存真实缺口**：`RtlUnwind`/`RtlUnwindEx`/`RtlRestoreContext` 仍占位（无 SEH 分发/动态函数表）；`RtlEnumerateGenericTableLikeADirectory` 未实现、`RtlAvlInsertNodeEx`/`RtlAvlRemoveNode`/`RtlRb*` 占位；Ke DPC/Timer 为单核固定槽 PIT 适配；未移植 lookaside list 算法（根 README 已移除该误列，NT10 保留原有 `compat_ex.c` 轻量兼容）；未移植 explorer/Win32k/完整对象管理器/文件系统/注册表。其余 PE10 历史差距见 §9.10 与 `docs/PE10_ALIGNMENT.md` §10。
+- **交付**：NT10 源码/文档/日志/成品及本轮定向移植已同步到 GitHub `Cyril-caibao/cyril-nt10` 的 `cyril-nt10` 分支；另一个 agent 的交接文档随后交付。

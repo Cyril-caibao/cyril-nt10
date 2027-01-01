@@ -3,16 +3,16 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 784528
+loader: nt10krnl.exe bytes = 798352
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
 loader: Magic              = 0x000000000000020b
-loader: AddressOfEntryPoint= 0x000000000000247a
+loader: AddressOfEntryPoint= 0x000000000000248a
 loader: ImageBase          = 0x0000000140000000
 loader: SectionAlignment   = 0x0000000000001000
 loader: FileAlignment      = 0x0000000000000200
-loader: SizeOfImage        = 0x00000000005f5000
+loader: SizeOfImage        = 0x00000000005f9000
 loader: SizeOfHeaders      = 0x0000000000000800
 loader: Subsystem          = 0x0000000000000001
 loader: DllCharacteristics = 0x0000000000004160
@@ -20,9 +20,9 @@ loader: OS version         = 10
 loader: Image version      = 10
 loader: Subsystem version  = 10
 loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
-loader: .reloc RVA/size    = 0x000050b400146000
-loader: allocated image    = 0x000000001d8b2000
-loader: reloc delta        = 0xfffffffedd8b2000
+loader: .reloc RVA/size    = 0x000050b400149000
+loader: allocated image    = 0x000000001d8ae000
+loader: reloc delta        = 0xfffffffedd8ae000
 loader: relocations applied= 10039
 loader: compat python.exe bytes = 103704
 loader: compat python312.dll bytes = 6916376
@@ -34,17 +34,17 @@ loader: compat python312._pth bytes = 80
 loader: compat locale.nls bytes = 795254
 loader: compat python_mode.flag bytes = 1
 loader: ExitBootServices OK, map_size=0x0000000000001740 desc_size=0x0000000000000030 version=0x0000000000000001
-loader: jumping to entry 0x000000001d8b447a
+loader: jumping to entry 0x000000001d8b048a
 
 ============================================================
  NT10 KERNEL M1 selftest : KiSystemStartup reached
 ============================================================
-[boot] base=0x1d8b2000 pe_base=0x140000000 delta=0xfffffffedd8b2000 image=0x5f5000
+[boot] base=0x1d8ae000 pe_base=0x140000000 delta=0xfffffffedd8ae000 image=0x5f9000
 [boot] CPU=AuthenticAMD ABI=10.0 (build 19045)
 [boot] relocation self-test=PASS
 
 [arch] initializing GDT/TSS/IDT/PIC/PIT...
-[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d8b4523 FMASK=0x700
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d8b0533 FMASK=0x700
 
 [sched] initializing kernel threads (main/idle + per-thread stacks)...
 [cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
@@ -58,11 +58,11 @@ loader: jumping to entry 0x000000001d8b447a
 
 [mm] initializing PMM/VMM/heap...
 [mm] PMM: UEFI map entries=124, conventional ranges=7 (399 MiB)
-[mm] PMM: managed free=102149 pages (399 MiB), kernel [0x1d8b2000..0x1dea7000)
-[test] PMM alloc/free/contiguous-4 : PASS - free=102149 pages, alloc4=0x101000, count-restored=yes
+[mm] PMM: managed free=102145 pages (399 MiB), kernel [0x1d8ae000..0x1dea7000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=102145 pages, alloc4=0x101000, count-restored=yes
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
-[mm] VMM: direct-map alias check @0x1d8b2000: low=0x100785a4d high=0x100785a4d -> PASS
+[mm] VMM: direct-map alias check @0x1d8ae000: low=0x100785a4d high=0x100785a4d -> PASS
 
 [heap] initializing kernel heap...
 [mm] HEAP: arena 0x10a000 size=4096 KiB
@@ -74,12 +74,18 @@ loader: jumping to entry 0x000000001d8b447a
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6561215/6658765 main=10983424 stacks=1d98dde0/1d991de0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5630233/6441213 main=11083264 stacks=1d98dde0/1d991de0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
+[reactos-port] selective ReactOS ports: RTL trees, AMD64 unwind, Ke DPC/timer...
+[reactos-port] RTL AVL generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] RTL splay generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] AMD64 unwind (lookup+virt-unwind frames=5 walk=3) : PASS
+[reactos-port] Ke DPC/timer queue (flush/remove/50ms tick delivery) : PASS
+
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3260 base=0x1d8b2000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3279 base=0x1d8ae000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 
@@ -213,10 +219,10 @@ loader: jumping to entry 0x000000001d8b447a
 [imports]   api-ms-win-crt-filesystem-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
 [imports] python312.dll SUMMARY: dlls=19 present=17 missing=2 | funcs=361 resolved=355 missing=6
 [imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
-[fs] python312.zip=0x1c4ad000/3825985 python312._pth=0x1e9e1000/80
+[fs] python312.zip=0x1c4a9000/3825985 python312._pth=0x1e9e1000/80
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 
-[result] kernel selftest failures=0 total_ticks=41
+[result] kernel selftest failures=0 total_ticks=60
 
 [python] boot flag set: attempting original python.exe entry
 [python] calling ntdll RtlCreateHeap @ 0x20000a8b0
@@ -516,7 +522,7 @@ loader: jumping to entry 0x000000001d8b447a
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500c3000 size=0x1000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x9ce000001000 prot=0x4 -> commit base=0x500c4000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x9ac000001000 prot=0x4 -> commit base=0x500c4000 size=0x3000
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500c7000 size=0x1000
 [sys-trace] nr=0x18 stage=5
@@ -1082,7 +1088,7 @@ loader: jumping to entry 0x000000001d8b447a
 [sys-trace] nr=0x6 stage=5
 [fs] ReadFile handle=0x40000 off=325788 len=8192 -> 8192
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x9ce000000004 -> commit base=0x5011f000 size=0x11000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x9ac000000004 -> commit base=0x5011f000 size=0x11000
 [sys-trace] nr=0x6 stage=5
 [fs] ReadFile handle=0x40000 off=333980 len=24576 -> 24576
 [sys-trace] nr=0x6 stage=5
@@ -1354,7 +1360,7 @@ loader: jumping to entry 0x000000001d8b447a
 [sys-trace] nr=0x6 stage=5
 [fs] ReadFile handle=0x40000 off=1963110 len=8192 -> 8192
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x9ce000000004 -> commit base=0x5014a000 size=0xc000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x9ac000000004 -> commit base=0x5014a000 size=0xc000
 [sys-trace] nr=0x6 stage=5
 [fs] ReadFile handle=0x40000 off=1971302 len=8192 -> 8192
 [sys-trace] nr=0x6 stage=5
@@ -1627,7 +1633,7 @@ loader: jumping to entry 0x000000001d8b447a
 [sys-trace] nr=0x6 stage=5
 [fs] ReadFile handle=0x40000 off=3106755 len=8192 -> 8192
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x9ce000000004 -> commit base=0x50183000 size=0xb000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x9ac000000004 -> commit base=0x50183000 size=0xb000
 [sys-trace] nr=0x6 stage=5
 [fs] ReadFile handle=0x40000 off=3114947 len=8192 -> 8192
 [sys-trace] nr=0x6 stage=5
@@ -2002,27 +2008,29 @@ stdlib-ok hello kernel [('a', 5), ('b', 2)] 55
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50017000 size=0x1000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50017000 size=0x5000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50017000 size=0x4000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x501dc000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50069000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=5
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x500a4000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50014000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501dc000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50011000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50091000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50069000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50012000 size=0x2000 type=0x4000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50017000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50012000 size=0x2000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50091000 size=0x2000
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500a4000 size=0x2000
 [sys-trace] nr=0x1e stage=5
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x50091000 size=0x15000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50017000 size=0x6000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50011000 size=0x5000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5006d000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5001d000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50063000 size=0x3000
 [sys-trace] nr=0x1e stage=5
@@ -2042,7 +2050,7 @@ stdlib-ok hello kernel [('a', 5), ('b', 2)] 55
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x2c stage=5
-[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=0, ticks_while_CPL3=71
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=0, ticks_while_CPL3=72
   dllmain ret: kb=c0000000 ucrt=1 bcrypt=0 vcrt=1 vcrt1=1 py=1
   user stack trace (from rsp=0x7001fe08):
     [rsp+0x0] ntdll.dll+0x5da24 (0x20005da24)

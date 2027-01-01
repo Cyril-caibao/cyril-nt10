@@ -518,6 +518,11 @@ __declspec(dllexport) __declspec(code_seg("PAGELK")) u64 KiSystemStartup(NT10_BO
     kprintf("\n[threads] testing real kernel threads, per-thread stacks and PIT preemption...\n");
     test_threads();
 
+    {
+        extern int reactos_port_selftest(void);
+        g_failures += reactos_port_selftest();
+    }
+
     kprintf("\n[pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...\n");
     test_pe10_exports_and_cfg();
 

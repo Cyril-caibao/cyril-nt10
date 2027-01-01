@@ -534,3 +534,25 @@ PYTHON_ATTEMPT_EXIT status=0
 3. **CFG 覆盖与 GuardFlags**：GuardCFFunctionCount 3,260 vs 7,176；GuardFlags 0x10000500 vs 0x1011c500（缺 export suppression / longjump / retpoline 位）；校验器与 dispatch 路径真实可用。
 4. **资源 / Debug**：3 类型 vs 4 类型（缺 type10 FUNCTIONEXTENTLIST、7 个 bitmap）；Debug 2 项 vs 3 项（无 PGO/ILTCG Type13）；Rich 为自生成工具链 ID；签名为自签证书（`osslsigncode verify -CAfile build/codesign/nt10-codesign.cert.pem` 可验证，但非微软信任）。
 5. **语义深度**：3,068 个具名导出名称已 100% 覆盖，但大量函数为兼容/轻量状态实现或返回 NOT_IMPLEMENTED，不等价于 Windows 10 全功能内核；系统调用仅 64+ 个号有真实语义。
+
+---
+
+## 10. 第十轮（2027-01-01）：ReactOS 定向移植后的最终实测
+
+> 本节记录在保留 NT10 内核前提下，选择性移植 ReactOS RTL 树 / AMD64 unwind / Ke DPC-Timer 后的最终产物；不改变前文 r7w 的历史指标口径。
+
+| 项目 | 原版 ntoskrnl.exe 19045.2965 | NT10 当前最终（ReactOS 定向移植后） | 说明 |
+|---|---|---|---|
+| 节数量 | 33 | **33** | 保持 33/33 节 |
+| 导出 | 3,091（3,068 具名 + 23 仅序号） | **3,099 具名** | 原版 3,068 具名仍 100% 覆盖 |
+| 重定位 | 63 块 / 10,078 项 | **63 块 / 10,078 项** | 完全对齐 |
+| 异常函数 | 35,361 | **942** | 新增 `reactos_rtl_tree.c`、`reactos_unwind.c`、`reactos_port_selftest.c` 等真实编译函数后由 917 增至 942 |
+| GFIDS | 7,176 | 3,279（RVA `0x169000`） | 5 字节 stride，真实可执行符号生成 |
+| LoadConfig / GuardFlags | 280 B / `0x1011c500` | 280 B / `0x10000500` | 缺 export suppression/longjump/retpoline 位，不虚报 |
+| 导入 | 179 函数 / 17 DLL | 0 | 自包含内核 |
+| 资源 / Debug | 4 类型 / 10 项；3 项 Debug | 3 类型 / 3 项；2 项 Debug | 无 type10/bitmap、无 PGO Type13 |
+| SizeOfImage / CheckSum | `0x1046000` / `0xa6a325` | `0x5f9000` / `0xc4387` | 构建时重算校验和一致 |
+| 最终产物 SHA-256 | — | `nt10krnl.exe` `d444eb9f78ab9cba221641dd3891aaa51d3daf350aab3c372f13c4c74e358f1a`；`nt10krnl.pdb` `23d27121e2d468210081f71c42435210abe03bd92ec2d99e31140425300d5a1a`；`BOOTX64.EFI` `8a0c5a2560a90131f795b84415fb193afcf4ae45a32267d10b45ef8ca981e1df`；ESP `bcb76066c7ac3c88b4110e97a5f88b0f04b24be914247fb59ffb4c3836daa53c` | 见 `dist/SHA256SUMS.txt` |
+
+- **ReactOS 定向移植自测（QEMU 实跑）**：`logs/qemu_reactos_port_m1_final.log` 与 `logs/qemu_reactos_port_python_final.log` 中四项均为 PASS：RTL AVL generic table、RTL splay generic table、AMD64 unwind（frames=5 walk=3）、Ke DPC/timer queue；`kernel selftest failures=0 total_ticks=60`；ring3 `NT10_R3_SYSCALL_PASS` / `NT10_SELFTEST_PASS`；Python `stdlib-ok ... 55` 与 `PYTHON_ATTEMPT_EXIT status=0`。
+- **真实剩余差距**：异常函数 942 vs 35,361、导入 0 vs 179、资源 3 vs 4 类型、Debug 2 vs 3、GFIDS/GuardFlags 未完全对齐原版；AMD64 unwind 无 SEH 异常分发、`RtlUnwind(Ex)`/`RtlRestoreContext` 未实现；RTL 树部分高级 API 未实现；Ke DPC/Timer 仅单核 PIT 模型；未移植 explorer/Win32k/完整对象管理器/文件系统/注册表/lookaside 算法。详见 `docs/REACTOS_SELECTIVE_PORT.md` 与 `docs/HANDOFF.md` §9.11。

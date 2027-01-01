@@ -209,6 +209,7 @@ void isr_dispatch(void *frame_ptr) {
     if (vec == 32) {
         g_ticks++;
         pic_eoi(0);       /* EOI must happen before a possible context switch */
+        { extern void reactos_ke_tick(void); reactos_ke_tick(); }
         sched_tick();     /* preemptive round-robin scheduler */
         return;
     }
