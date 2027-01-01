@@ -315,22 +315,8 @@ EXPORT u32 SeTokenFromAccessInformation(void *a, void *b, void *c)
 { (void)a; (void)b; if (c) memset(c, 0, 32); return 0; }
 
 /* ---------------- Ob / Alpc / Cm ---------------- */
-static u64 g_ob_type_seq = 0x4f425431ull;
-EXPORT u32 ObCreateObjectType(UNICODE_STRING *name, void *attr, void *ctx, void **out)
-{ (void)name; (void)attr; (void)ctx; if (!out) return STATUS_INVALID_PARAMETER; *out = (void *)(g_ob_type_seq++); return 0; }
-EXPORT u32 ObCreateObjectTypeEx(UNICODE_STRING *name, void *attr, u32 flags, void *ctx, void **out)
-{ (void)flags; return ObCreateObjectType(name, attr, ctx, out); }
-EXPORT u32 ObInsertObject(void *obj, void *ref, u32 access, u32 flags, void **out)
-{ (void)ref; (void)access; (void)flags; if (out) *out = obj; return 0; }
-EXPORT u32 ObDuplicateObject(void *src, void *src_handle, void *tgt, void *tgt_handle, u32 access, u32 attrs, u32 opts, void *out)
-{ (void)src; (void)src_handle; (void)tgt; (void)attrs; (void)opts; (void)out; return 0; }
 EXPORT u8 ObIsDosDeviceLocallyMapped(u32 a) { (void)a; return 0; }
 EXPORT u32 ObLogSecurityDescriptor(void *sd, void **out, u32 a) { (void)sd; (void)a; if (out) *out = 0; return 0; }
-EXPORT u32 ObOpenObjectByPointerWithTag(void *obj, u32 attrs, void *ctx, u32 access, void *type, u8 mode, void **out, u32 tag)
-{ (void)attrs; (void)ctx; (void)access; (void)type; (void)mode; (void)tag; if (out) *out = obj; return 0; }
-EXPORT u32 ObQueryObjectAuditingByHandle(void *h, u32 *flags) { (void)h; if (flags) *flags = 0; return 0; }
-EXPORT u32 ObReferenceObjectByName(UNICODE_STRING *name, u32 attrs, void *pa, u32 access, void *type, u8 mode, void *ctx, void **out)
-{ (void)name; (void)attrs; (void)pa; (void)access; (void)type; (void)mode; (void)ctx; if (out) *out = 0; return STATUS_NOT_FOUND; }
 EXPORT u32 ObSetSecurityDescriptorInfo(void *a, void *b, void *c, void **d, u32 e, void *f) { (void)a; (void)b; (void)c; (void)e; (void)f; if (d) *d = 0; return 0; }
 EXPORT u32 ObSetSecurityObjectByPointer(void *a, void *b) { (void)a; (void)b; return 0; }
 EXPORT u32 AlpcCreateSecurityContext(u32 a, u32 b, void *c, void *d) { (void)a; (void)b; (void)c; if (d) memset(d, 0, 32); return 0; }

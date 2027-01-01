@@ -2,6 +2,11 @@
  * Syscall numbers follow stock Windows 10 22H2 build 19045 x64 ntoskrnl.
  * The entry path is the real SYSCALL/SYSRET MSR ABI (nt10_syscall_entry). */
 #include "nt10.h"
+#include "reactos_registry.h"
+#include "reactos_desktop.h"
+#ifndef NULL
+#define NULL ((void *)0)
+#endif
 
 extern u8 g_umtest_bin_start[];
 extern u8 g_umtest_bin_end[];
@@ -29,6 +34,13 @@ static volatile int g_python_mode;
 #define NT_STATUS_OBJECT_NAME_NOT_FOUND  0xC0000034ULL
 #define NT_STATUS_INVALID_IMAGE_HASH     0xC0000428ULL
 #define NT_STATUS_ATOM_NOT_FOUND_UNUSED  0xC0000222ULL
+#define NT_STATUS_BUFFER_OVERFLOW        0x80000005ULL
+#define NT_STATUS_NO_MORE_ENTRIES        0x8000001AULL
+#define NT_STATUS_OBJECT_NAME_COLLISION  0xC0000035ULL
+#define NT_STATUS_OBJECT_PATH_NOT_FOUND  0xC000003AULL
+#define NT_STATUS_INSUFFICIENT_RESOURCES 0xC000009AULL
+#define NT_STATUS_DIRECTORY_NOT_EMPTY    0xC0000101ULL
+#define NT_STATUS_ACCESS_DENIED          0xC0000022ULL
 
 #define PAGE_NOACCESS           0x01ULL
 #define PAGE_READONLY           0x02ULL
@@ -925,12 +937,352 @@ static u64 sys_create_semaphore(u64 out_ptr, u64 access, u64 oa, u64 initial, u6
     *(volatile u64 *)out_ptr = fake_handle_new();
     return NT_STATUS_SUCCESS;
 }
-/* NtOpenKey(KeyHandle*, DesiredAccess, ObjectAttributes*) - 0x12 */
-static u64 sys_open_key(u64 out_ptr, u64 access, u64 oa) {
-    (void)access; (void)oa;
-    if (out_ptr && user_ptr_ok(out_ptr, 8)) *(volatile u64 *)out_ptr = 0;
-    return NT_STATUS_OBJECT_NAME_NOT_FOUND;
+/* ---------------- registry syscall bridge (ReactOS config port) ---------------- */
+static u64 sys_read_unicode(u64 ustr_addr, WCHAR *buf, u32 max_bytes, u32 *out_bytes)
+{
+    u16 len;
+    u64 ptr, copy_len;
+    if (out_bytes) *out_bytes = 0;
+    if (!ustr_addr) return NT_STATUS_INVALID_PARAMETER;
+    if (!user_ptr_ok(ustr_addr, 16)) return NT_STATUS_ACCESS_VIOLATION;
+    len = *(volatile u16 *)ustr_addr;
+    ptr = *(volatile u64 *)(ustr_addr + 8);
+    if (len & 1) return NT_STATUS_INVALID_PARAMETER;
+    copy_len = len;
+    if (copy_len > max_bytes) return NT_STATUS_BUFFER_OVERFLOW;
+    if (copy_len && !user_ptr_ok(ptr, copy_len)) return NT_STATUS_ACCESS_VIOLATION;
+    if (copy_len) memcpy(buf, (void *)ptr, copy_len);
+    if (buf) buf[copy_len / 2] = 0;
+    if (out_bytes) *out_bytes = (u32)copy_len;
+    return NT_STATUS_SUCCESS;
 }
+static u64 sys_read_oa_name(u64 oa_addr, WCHAR *name_buf, u32 max_bytes,
+                            u32 *out_bytes, u32 *attrs_out)
+{
+    u64 ustr, root;
+    u64 st;
+    if (attrs_out) *attrs_out = 0;
+    if (!oa_addr) return NT_STATUS_INVALID_PARAMETER;
+    if (!user_ptr_ok(oa_addr, 48)) return NT_STATUS_ACCESS_VIOLATION;
+    root = *(volatile u64 *)(oa_addr + 8);
+    ustr = *(volatile u64 *)(oa_addr + 16);
+    if (attrs_out) *attrs_out = *(volatile u32 *)(oa_addr + 24);
+    if (attrs_out) {
+        /* expose RootDirectory to callers via high bits? keep separate helper below */
+        (void)root;
+    }
+    if (!ustr) return NT_STATUS_INVALID_PARAMETER;
+    st = sys_read_unicode(ustr, name_buf, max_bytes, out_bytes);
+    return st;
+}
+static u64 sys_read_oa_root(u64 oa_addr)
+{
+    if (!oa_addr || !user_ptr_ok(oa_addr, 16)) return 0;
+    return *(volatile u64 *)(oa_addr + 8);
+}
+/* NtOpenKey / NtOpenKeyEx */
+static u64 sys_open_key(u64 out_ptr, u64 access, u64 oa, u64 ex_options) {
+    WCHAR name[256];
+    u32 nbytes = 0, attrs = 0;
+    NT10_REG_KEY *key;
+    u64 handle = 0;
+    u64 st;
+    (void)ex_options;
+    if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    *(volatile u64 *)out_ptr = 0;
+    st = sys_read_oa_name(oa, name, sizeof(name) - 2, &nbytes, &attrs);
+    if (st) return st;
+    if (!nbytes) return NT_STATUS_OBJECT_NAME_NOT_FOUND;
+    {
+        NT10_REG_KEY *base = NULL;
+        u64 root = sys_read_oa_root(oa);
+        if (name[0] != '\\' && root) {
+            base = nt10_reg_handle_key(root, NULL);
+            if (!base) return NT_STATUS_INVALID_HANDLE;
+        }
+        key = nt10_reg_lookup(base, name, nbytes, (attrs & 0x40) ? 1 : 0);
+    }
+    if (!key) return NT_STATUS_OBJECT_NAME_NOT_FOUND;
+    st = nt10_reg_handle_open(key, (u32)access, &handle);
+    if (st) return st;
+    *(volatile u64 *)out_ptr = handle;
+    return NT_STATUS_SUCCESS;
+}
+static u64 sys_create_key(u64 out_ptr, u64 access, u64 oa, u64 title,
+                          u64 class_ustr, u64 options)
+{
+    WCHAR name[256];
+    u32 nbytes = 0, attrs = 0, disp = 0;
+    NT10_REG_KEY *key;
+    u64 handle = 0, st;
+    (void)title; (void)class_ustr; (void)options;
+    if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    *(volatile u64 *)out_ptr = 0;
+    st = sys_read_oa_name(oa, name, sizeof(name) - 2, &nbytes, &attrs);
+    if (st) return st;
+    if (!nbytes) return NT_STATUS_INVALID_PARAMETER;
+    {
+        NT10_REG_KEY *base = NULL;
+        u64 root = sys_read_oa_root(oa);
+        if (name[0] != '\\' && root) {
+            base = nt10_reg_handle_key(root, NULL);
+            if (!base) return NT_STATUS_INVALID_HANDLE;
+        }
+        key = nt10_reg_create(base, name, nbytes, (attrs & 0x40) ? 1 : 1, &disp);
+    }
+    if (!key) return NT_STATUS_INSUFFICIENT_RESOURCES;
+    st = nt10_reg_handle_open(key, (u32)access, &handle);
+    if (st) return st;
+    *(volatile u64 *)out_ptr = handle;
+    return NT_STATUS_SUCCESS;
+}
+static u64 sys_query_value_key(u64 handle, u64 name_ustr, u64 info_class,
+                               u64 buf, u64 len, u64 retlen_ptr)
+{
+    WCHAR name[256];
+    u32 nbytes = 0, type = 0, data_len = 0, required = 0, off = 0;
+    NT10_REG_KEY *key;
+    u64 st;
+    key = nt10_reg_handle_key(handle, NULL);
+    if (!key) return NT_STATUS_INVALID_HANDLE;
+    st = name_ustr ? sys_read_unicode(name_ustr, name, sizeof(name) - 2, &nbytes) : (nbytes = 0, 0);
+    if (st) return st;
+    st = nt10_reg_value_info(key, name, nbytes, &type, &data_len);
+    if (st) return st;
+    if (info_class == 0) {              /* KeyValueBasicInformation */
+        required = 12 + nbytes;
+        off = 12;
+    } else if (info_class == 1 || info_class == 3) { /* FullInformation */
+        required = 20 + nbytes + data_len;
+        off = 20 + nbytes;
+    } else {                              /* PartialInformation (2,4) */
+        required = 12 + data_len;
+        off = 12;
+    }
+    if (retlen_ptr) {
+        if (!user_ptr_ok(retlen_ptr, 4)) return NT_STATUS_ACCESS_VIOLATION;
+        *(volatile u32 *)retlen_ptr = required;
+    }
+    if (!buf || len < required) {
+        if (buf && len && !user_ptr_ok(buf, len)) return NT_STATUS_ACCESS_VIOLATION;
+        return (info_class == 0 || info_class == 1 || info_class == 3) ?
+               NT_STATUS_BUFFER_TOO_SMALL : NT_STATUS_BUFFER_OVERFLOW;
+    }
+    if (!user_ptr_ok(buf, required)) return NT_STATUS_ACCESS_VIOLATION;
+    if (info_class == 0) {
+        *(volatile u32 *)(buf + 0) = 0;
+        *(volatile u32 *)(buf + 4) = type;
+        *(volatile u32 *)(buf + 8) = nbytes;
+        if (nbytes) memcpy((void *)(buf + 12), name, nbytes);
+        return NT_STATUS_SUCCESS;
+    }
+    if (info_class == 1 || info_class == 3) {
+        *(volatile u32 *)(buf + 0) = 0;
+        *(volatile u32 *)(buf + 4) = type;
+        *(volatile u32 *)(buf + 8) = off;
+        *(volatile u32 *)(buf + 12) = data_len;
+        *(volatile u32 *)(buf + 16) = nbytes;
+        if (nbytes) memcpy((void *)(buf + 20), name, nbytes);
+    } else {
+        *(volatile u32 *)(buf + 0) = 0;
+        *(volatile u32 *)(buf + 4) = type;
+        *(volatile u32 *)(buf + 8) = data_len;
+    }
+    if (data_len) {
+        u32 got = 0;
+        u32 st2 = nt10_reg_query_value_raw(key, name, nbytes, NULL,
+                                           (void *)(buf + off), data_len, &got);
+        if (st2) return st2;
+    }
+    return NT_STATUS_SUCCESS;
+}
+static u64 sys_set_value_key(u64 handle, u64 name_ustr, u64 title,
+                             u64 type, u64 data_ptr, u64 data_len)
+{
+    WCHAR name[256];
+    u32 nbytes = 0;
+    NT10_REG_KEY *key;
+    u64 st;
+    (void)title;
+    key = nt10_reg_handle_key(handle, NULL);
+    if (!key) return NT_STATUS_INVALID_HANDLE;
+    st = sys_read_unicode(name_ustr, name, sizeof(name) - 2, &nbytes);
+    if (st) return st;
+    if (data_len && !user_ptr_ok(data_ptr, data_len)) return NT_STATUS_ACCESS_VIOLATION;
+    if (data_len > 0x10000) return NT_STATUS_INVALID_PARAMETER;
+    return nt10_reg_set_value(key, name, nbytes, (u32)type, (const void *)data_ptr, (u32)data_len);
+}
+static u64 sys_write_key_info(NT10_REG_KEY *key, u64 info_class, u64 buf, u64 len, u64 retlen_ptr)
+{
+    WCHAR path[300];
+    NT10_REG_STATS stats;
+    u32 hdr, path_bytes = 0, required;
+    if (!key) return NT_STATUS_INVALID_HANDLE;
+    nt10_reg_key_stats(key, &stats);
+    if (nt10_reg_key_full_path(key, path, sizeof(path), &path_bytes))
+        path_bytes = 0;
+    if (info_class == 0) hdr = 16;          /* KEY_BASIC_INFORMATION */
+    else if (info_class == 1) hdr = 24;     /* KEY_NODE_INFORMATION */
+    else hdr = 44;                          /* KEY_FULL_INFORMATION */
+    required = hdr + path_bytes;
+    if (retlen_ptr) {
+        if (!user_ptr_ok(retlen_ptr, 4)) return NT_STATUS_ACCESS_VIOLATION;
+        *(volatile u32 *)retlen_ptr = required;
+    }
+    if (!buf || len < required) {
+        if (buf && len && !user_ptr_ok(buf, len)) return NT_STATUS_ACCESS_VIOLATION;
+        return NT_STATUS_BUFFER_TOO_SMALL;
+    }
+    if (!user_ptr_ok(buf, required)) return NT_STATUS_ACCESS_VIOLATION;
+    memset((void *)buf, 0, hdr);
+    *(volatile u64 *)(buf + 0) = (u64)stats.last_write;
+    if (info_class == 0) {
+        *(volatile u32 *)(buf + 8) = 0;
+        *(volatile u32 *)(buf + 12) = path_bytes;
+    } else if (info_class == 1) {
+        *(volatile u32 *)(buf + 8) = 0;     /* TitleIndex */
+        *(volatile u32 *)(buf + 12) = 0;    /* ClassOffset */
+        *(volatile u32 *)(buf + 16) = 0;    /* ClassLength */
+        *(volatile u32 *)(buf + 20) = path_bytes;
+    } else {
+        *(volatile u32 *)(buf + 8) = 0;     /* TitleIndex */
+        *(volatile u32 *)(buf + 12) = stats.subkeys;
+        *(volatile u32 *)(buf + 16) = stats.max_name_len;
+        *(volatile u32 *)(buf + 20) = stats.max_class_len;
+        *(volatile u32 *)(buf + 24) = stats.values;
+        *(volatile u32 *)(buf + 28) = stats.max_value_name_len;
+        *(volatile u32 *)(buf + 32) = stats.max_value_data_len;
+        *(volatile u32 *)(buf + 36) = 0;    /* ClassLength */
+        *(volatile u32 *)(buf + 40) = path_bytes;
+    }
+    if (path_bytes) memcpy((void *)(buf + hdr), path, path_bytes);
+    return NT_STATUS_SUCCESS;
+}
+static u64 sys_query_key(u64 handle, u64 info_class, u64 buf, u64 len, u64 retlen_ptr)
+{
+    NT10_REG_KEY *key = nt10_reg_handle_key(handle, NULL);
+    u64 qst;
+    if (!key) return NT_STATUS_INVALID_HANDLE;
+    if (info_class == 7) { /* KeyHandleTagsInformation: KEY_HANDLE_TAGS_INFORMATION (ULONG HandleTags) */
+        if (retlen_ptr) {
+            if (!user_ptr_ok(retlen_ptr, 4)) return NT_STATUS_ACCESS_VIOLATION;
+            *(volatile u32 *)retlen_ptr = 4;
+        }
+        if (!buf || len < 4) return NT_STATUS_BUFFER_TOO_SMALL;
+        if (!user_ptr_ok(buf, 4)) return NT_STATUS_ACCESS_VIOLATION;
+        *(volatile u32 *)buf = 0;
+        return NT_STATUS_SUCCESS;
+    }
+    if (info_class > 2) return NT_STATUS_INVALID_INFO_CLASS;
+    qst = sys_write_key_info(key, info_class, buf, len, retlen_ptr);
+    return qst;
+}
+static u64 sys_enum_key(u64 handle, u64 index, u64 info_class, u64 buf, u64 len, u64 retlen_ptr)
+{
+    NT10_REG_KEY *key = nt10_reg_handle_key(handle, NULL), *child;
+    WCHAR nbuf[300];
+    u32 nbytes = 0, hdr, required, path_bytes = 0;
+    i64 lw = 0;
+    u64 st;
+    if (!key) return NT_STATUS_INVALID_HANDLE;
+    st = nt10_reg_enum_key(key, (u32)index, nbuf, 299, &nbytes, &lw);
+    if (st) return st;
+    hdr = (info_class == 0) ? 16 : (info_class == 1 ? 24 : 44);
+    required = hdr + nbytes;
+    if (retlen_ptr) {
+        if (!user_ptr_ok(retlen_ptr, 4)) return NT_STATUS_ACCESS_VIOLATION;
+        *(volatile u32 *)retlen_ptr = required;
+    }
+    if (!buf || len < required) {
+        if (buf && len && !user_ptr_ok(buf, len)) return NT_STATUS_ACCESS_VIOLATION;
+        return NT_STATUS_BUFFER_TOO_SMALL;
+    }
+    if (!user_ptr_ok(buf, required)) return NT_STATUS_ACCESS_VIOLATION;
+    /* Resolve the child to report its own full-path key name (Windows enumeration
+     * returns the child's full path in KEY_*_INFORMATION.NameLength). */
+    child = nt10_reg_lookup(key, nbuf, nbytes, 1);
+    if (child) {
+        st = sys_write_key_info(child, info_class, buf, len, NULL);
+        if (st == NT_STATUS_SUCCESS) {
+            if (retlen_ptr) *(volatile u32 *)retlen_ptr = required;
+            return NT_STATUS_SUCCESS;
+        }
+    }
+    memset((void *)buf, 0, hdr);
+    *(volatile u64 *)(buf + 0) = (u64)lw;
+    *(volatile u32 *)(buf + hdr - 4) = nbytes;
+    if (nbytes) memcpy((void *)(buf + hdr), nbuf, nbytes);
+    (void)path_bytes;
+    return NT_STATUS_SUCCESS;
+}
+static u64 sys_enum_value_key(u64 handle, u64 index, u64 info_class, u64 buf, u64 len)
+{
+    NT10_REG_KEY *key = nt10_reg_handle_key(handle, NULL);
+    WCHAR nbuf[256];
+    u32 nbytes = 0, type = 0, data_len = 0, hdr, off, required;
+    const u8 *data = NULL;
+    u64 st;
+    if (!key) return NT_STATUS_INVALID_HANDLE;
+    st = nt10_reg_enum_value(key, (u32)index, nbuf, 255, &nbytes, &type, &data, &data_len);
+    if (st) return st;
+    if (info_class == 0) { required = 12 + nbytes; off = 12; hdr = 12; }
+    else if (info_class == 1 || info_class == 3) { required = 20 + nbytes + data_len; off = 20 + nbytes; hdr = 20; }
+    else { required = 12 + data_len; off = 12; hdr = 12; }
+    if (!buf || len < required) {
+        if (buf && len && !user_ptr_ok(buf, len)) return NT_STATUS_ACCESS_VIOLATION;
+        return NT_STATUS_BUFFER_TOO_SMALL;
+    }
+    if (!user_ptr_ok(buf, required)) return NT_STATUS_ACCESS_VIOLATION;
+    memset((void *)buf, 0, hdr);
+    if (info_class == 0) {
+        *(volatile u32 *)(buf + 0) = 0;
+        *(volatile u32 *)(buf + 4) = type;
+        *(volatile u32 *)(buf + 8) = nbytes;
+        if (nbytes) memcpy((void *)(buf + 12), nbuf, nbytes);
+        return NT_STATUS_SUCCESS;
+    }
+    if (info_class == 1 || info_class == 3) {
+        *(volatile u32 *)(buf + 0) = 0;
+        *(volatile u32 *)(buf + 4) = type;
+        *(volatile u32 *)(buf + 8) = off;
+        *(volatile u32 *)(buf + 12) = data_len;
+        *(volatile u32 *)(buf + 16) = nbytes;
+        if (nbytes) memcpy((void *)(buf + 20), nbuf, nbytes);
+    } else {
+        *(volatile u32 *)(buf + 0) = 0;
+        *(volatile u32 *)(buf + 4) = type;
+        *(volatile u32 *)(buf + 8) = data_len;
+    }
+    if (data_len && data) memcpy((void *)(buf + off), data, data_len);
+    return NT_STATUS_SUCCESS;
+}
+static u64 sys_delete_key(u64 handle)
+{
+    NT10_REG_KEY *key = nt10_reg_handle_key(handle, NULL);
+    u32 st;
+    if (!key) return NT_STATUS_INVALID_HANDLE;
+    st = nt10_reg_delete_key(key, 0);
+    if (st == NT_STATUS_SUCCESS) nt10_reg_handle_close(handle);
+    return st;
+}
+static u64 sys_delete_value_key(u64 handle, u64 name_ustr)
+{
+    NT10_REG_KEY *key = nt10_reg_handle_key(handle, NULL);
+    WCHAR name[256];
+    u32 nbytes = 0;
+    u64 st;
+    if (!key) return NT_STATUS_INVALID_HANDLE;
+    st = sys_read_unicode(name_ustr, name, sizeof(name) - 2, &nbytes);
+    if (st) return st;
+    return nt10_reg_delete_value(key, name, nbytes);
+}
+static u64 sys_flush_key(u64 handle)
+{
+    NT10_REG_KEY *key = nt10_reg_handle_key(handle, NULL);
+    if (!key) return NT_STATUS_INVALID_HANDLE;
+    return NT_STATUS_SUCCESS; /* in-memory hive: all values already coherent */
+}
+
 /* NtQueryInformationToken(TokenHandle, TokenInformationClass, TokenInformation, TokenInformationLength, ReturnLength*) - 0x21 */
 static u64 sys_query_information_token(u64 tok, u64 cls, u64 buf, u64 len, u64 retlen) {
     (void)tok;
@@ -1045,6 +1397,10 @@ static u64 sys_close(u64 handle) {
         kprintf("[fs] Close handle=0x%llx (%s)%s\n", handle, e->name,
                 e->permanent ? " (permanent object kept)" : "");
         if (!e->permanent) memset(e, 0, sizeof(*e));
+        return NT_STATUS_SUCCESS;
+    }
+    if (nt10_reg_handle_close(handle)) {
+        kprintf("[reg] Close key handle=0x%llx\n", handle);
     }
     return NT_STATUS_SUCCESS;
 }
@@ -1235,9 +1591,12 @@ static u64 sys_make_permanent_object(u64 handle) {
 
 __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6) {
     if (g_python_mode) kprintf("[sys-trace] nr=0x%llx stage=%llu\n", nr, *(volatile u64 *)0x70030848ULL);
+    /* Win32k USER/GDI service range: desktop adapter gate (not installed). */
+    if (nr >= 0x1000 && nr < 0x2000)
+        return reactos_desktop_syscall(nr, a1, a2, a3, a4, a5, a6);
     switch (nr) {
     case 0x33: return sys_open_file(a1, a2, a3, a4, a5, a6);
-    case 0x121: /* NtOpenKeyEx */ return NT_STATUS_OBJECT_NAME_NOT_FOUND;
+    case 0x121: /* NtOpenKeyEx */ return sys_open_key(a1, a2, a3, a4);
     case 0x154: /* NtQueryLicenseValue */ return NT_STATUS_OBJECT_NAME_NOT_FOUND;
     case 0x104: /* NtIsUILanguageComitted */ return 0;
     case 0x151: /* NtQueryInstallUILanguage */ if (a1 && user_ptr_ok(a1, 2)) *(volatile u16 *)a1 = 0x0409; return NT_STATUS_SUCCESS;
@@ -1257,7 +1616,16 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x142: kprintf("[NtQueryDebugFilterState] comp=0x%llx level=%llu -> 0\n", a1, a2); return 0;
     case 0x0E: return NT_STATUS_SUCCESS; /* NtSetEvent */
     case 0x0F: return sys_close(a1);
-    case 0x12: return sys_open_key(a1, a2, a3);
+    case 0x12: return sys_open_key(a1, a2, a3, 0);
+    case 0x1d: return sys_create_key(a1, a2, a3, a4, a5, a6);
+    case 0x17: return sys_query_value_key(a1, a2, a3, a4, a5, a6);
+    case 0x60: return sys_set_value_key(a1, a2, a3, a4, a5, a6);
+    case 0x16: return sys_query_key(a1, a2, a3, a4, a5);
+    case 0x32: return sys_enum_key(a1, a2, a3, a4, a5, a6);
+    case 0x13: return sys_enum_value_key(a1, a2, a3, a4, a5);
+    case 0xd4: return sys_delete_key(a1);
+    case 0xd7: return sys_delete_value_key(a1, a2);
+    case 0xea: return sys_flush_key(a1);
     case 0x21: return sys_query_information_token(a1, a2, a3, a4, a5);
     case 0x48: return sys_create_event(a1, a2, a3, a4, a5);
     case 0x4A: return sys_create_section(a1, a2, a3, a4, a5, a6);

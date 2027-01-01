@@ -556,3 +556,26 @@ PYTHON_ATTEMPT_EXIT status=0
 
 - **ReactOS 定向移植自测（QEMU 实跑）**：`logs/qemu_reactos_port_m1_final.log` 与 `logs/qemu_reactos_port_python_final.log` 中四项均为 PASS：RTL AVL generic table、RTL splay generic table、AMD64 unwind（frames=5 walk=3）、Ke DPC/timer queue；`kernel selftest failures=0 total_ticks=60`；ring3 `NT10_R3_SYSCALL_PASS` / `NT10_SELFTEST_PASS`；Python `stdlib-ok ... 55` 与 `PYTHON_ATTEMPT_EXIT status=0`。
 - **真实剩余差距**：异常函数 942 vs 35,361、导入 0 vs 179、资源 3 vs 4 类型、Debug 2 vs 3、GFIDS/GuardFlags 未完全对齐原版；AMD64 unwind 无 SEH 异常分发、`RtlUnwind(Ex)`/`RtlRestoreContext` 未实现；RTL 树部分高级 API 未实现；Ke DPC/Timer 仅单核 PIT 模型；未移植 explorer/Win32k/完整对象管理器/文件系统/注册表/lookaside 算法。详见 `docs/REACTOS_SELECTIVE_PORT.md` 与 `docs/HANDOFF.md` §9.11。
+
+---
+
+## 11. 第十一轮（2027-01-01）：SEH/函数表、RTL/Ke 扩展、lookaside、Ob/FsRtl、注册表 syscall、桌面适配
+
+> 本节为当前最新交付口径（`logs/build_reactos_port11_final.log`）；§10 为上一轮历史快照。
+
+| 项目 | 原版 ntoskrnl.exe 19045.2965 | NT10 当前最终（第十一轮） | 说明 |
+|---|---|---|---|
+| 节数量 | 33 | **33** | 保持 33/33 节 |
+| 导出 | 3,091（3,068 具名 + 23 仅序号） | **3,131 具名** | 原版 3,068 具名保持 100% 覆盖；新增 SEH/动态表/树扩展/lookaside/对象/注册表/桌面等真实导出 |
+| 重定位 | 63 块 / 10,078 项 | **63 块 / 10,084 项** | 新增导出函数使 DIR64 项 +6 |
+| 异常函数 | 35,361 | **1,047** | 新增 `reactos_dynfntbl.c`、`reactos_except.c`、`reactos_lookas.c`、`reactos_registry.c`、`reactos_desktop.c`、`reactos_rtl_ext.c` 等真实编译函数后由 942 增至 1,047 |
+| GFIDS | 7,176 | 3,374（RVA `0x17b000`） | 5 字节 stride，真实可执行符号生成 |
+| LoadConfig / GuardFlags | 280 B / `0x1011c500` | 280 B / `0x10000500` | 缺 export suppression/longjump/retpoline 位，不虚报 |
+| 导入 | 179 函数 / 17 DLL | 0 | 自包含内核 |
+| 资源 / Debug | 4 类型 / 10 项；3 项 Debug | 3 类型 / 3 项；2 项 Debug | 无 type10/bitmap、无 PGO Type13 |
+| SizeOfImage / CheckSum | `0x1046000` / `0xa6a325` | `0x60b000` / `0xdd27d` | 构建时重算校验和一致 |
+| 最终产物 SHA-256 | — | `nt10krnl.exe` `16dd5c9633450d8a95a21c7a063b44958acf55cb25fa158dbd4ebdd1814665db`；`nt10krnl.pdb` `53b9d4db3b114b84df82c504209ea0aee9122fd1820cd0aaf8f68d4193b9567f`；`BOOTX64.EFI` `554f8d12933720096ae6fae3e3fae85b0325189b5df5db7d20bed354896a4f96`；ESP `58bef1724c7cf8a10ea8e9b64c9dae1310b03bc3cad3e3c7edef53a47fc764fa` | 见 `dist/SHA256SUMS.txt` |
+
+- **本轮新增**：`RtlUnwind(Ex)`/`RtlRestoreContext`/SEH 分发/VEH/动态函数表；`RtlRb*`、`RtlAvlInsertNodeEx`/`RtlAvlRemoveNode`/`RtlGetElementGenericTableAvl`/`RtlEnumerateGenericTableLikeADirectory`；512 桶时间轮 + 8 槽 DPC；lookaside；对象管理器；动态 MCB/tunnel/per-file context/字节锁；内存 hive 注册表核心 + 11 个 syscall 桥；桌面适配层（只适配不实装）；`pe.c` 延迟导入预绑定安全桩（修复 `TermsrvOpenRegEntry` NULL 跳转）。
+- **QEMU 实测**：`logs/qemu_reactos_port11_m1_final.log` / `logs/qemu_reactos_port11_python_final.log` 中 15 项 `[reactos-port] ... : PASS`；`kernel selftest failures=0`（total_ticks=106 / 108）；`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`；Python `stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`、`PYTHON_ATTEMPT_EXIT status=0`。
+- **真实剩余差距**：异常函数 1,047 vs 35,361；导入 0 vs 179；资源 3 类型 vs 4；Debug 2 项 vs 3；GFIDS 3,374 vs 7,176；GuardFlags 缺 3 位；自签证书；用户态完整 SEH 帧未完全对齐；对象管理器为兼容模型（256 槽句柄表）；FsRtl 仅辅助数据结构（无磁盘文件系统驱动）；注册表为内存 hive 不落盘；Ke DPC/Timer/lookaside 为单活动 CPU 适配；桌面仅适配未实装 Win32k/GDI/USER/explorer。详见 `docs/REACTOS_SELECTIVE_PORT.md` §5 与 `docs/HANDOFF.md` §9.12。

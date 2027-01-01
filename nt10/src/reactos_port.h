@@ -139,6 +139,24 @@ struct _RTL_AVL_TABLE {
     void *TableContext;
 };
 
+/* Windows x64 RTL_BALANCED_NODE / RTL_RB_TREE ABI (low 2 bits of
+ * ParentValue are reserved; bit 0 is Red, bit 1 Balance/unused). */
+typedef struct _RTL_BALANCED_NODE {
+    struct _RTL_BALANCED_NODE *Children[2];
+    union {
+        UCHAR Red : 1;
+        UCHAR Balance : 2;
+        ULONG_PTR ParentValue;
+    } DUMMYUNIONNAME2;
+} RTL_BALANCED_NODE, *PRTL_BALANCED_NODE;
+#define RTL_BALANCED_NODE_RESERVED_PARENT_MASK 3
+#define RTL_BALANCED_NODE_GET_PARENT_POINTER(Node) \
+    ((PRTL_BALANCED_NODE)((Node)->DUMMYUNIONNAME2.ParentValue & ~(ULONG_PTR)RTL_BALANCED_NODE_RESERVED_PARENT_MASK))
+typedef struct _RTL_RB_TREE {
+    PRTL_BALANCED_NODE Root;
+    PRTL_BALANCED_NODE Min;
+} RTL_RB_TREE, *PRTL_RB_TREE;
+
 /* RTL splay helper macros (Windows ndk/rtlfuncs.h semantics) */
 #define RtlLeftChild(Links)  (((PRTL_SPLAY_LINKS)(Links))->LeftChild)
 #define RtlRightChild(Links) (((PRTL_SPLAY_LINKS)(Links))->RightChild)

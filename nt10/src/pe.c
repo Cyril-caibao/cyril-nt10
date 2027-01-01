@@ -390,6 +390,104 @@ int pe_load_package(const u8 *pak, u64 size) {
 
 /* Bind the import table of a registered module against the module registry.
  * Writes resolved VA into IAT (FirstThunk) and prints coverage. */
+
+/* ---- Delay-import binding with safe fallback stubs ----
+ * Some KernelBase/ntdll paths lazily call ext-ms-win-* contract functions
+ * (e.g. TermsrvOpenRegEntry in ext-ms-win-kernel32-registry-l1-1-0.dll).
+ * In the NT10 compat module pack those contract hosts are absent; leaving
+ * the delay IAT untouched makes the delay-load helper resolve to NULL and
+ * jump to RIP=0. Bind delay imports eagerly at boot: resolve exported
+ * symbols normally and point unresolved ones at a tiny user-mode
+ * "xor eax,eax; ret" stub so optional-extension calls fail safely. */
+static u64 g_pe_delay_stub_va;
+static u64 pe_delay_stub_va(void) {
+    u64 va;
+    if (g_pe_delay_stub_va) return g_pe_delay_stub_va;
+    va = 0x7FF60000ULL;
+    if (vmm_user_alloc_pages(va, 1, 0x7ULL)) {
+        volatile u8 *p = (volatile u8 *)va;
+        p[0] = 0x31; /* xor eax,eax */
+        p[1] = 0xC0;
+        p[2] = 0xC3; /* ret */
+        g_pe_delay_stub_va = va;
+        kprintf("[imports] delay-fallback stub @0x%llx\n", va);
+    }
+    return g_pe_delay_stub_va;
+}
+
+static u64 pe_delay_field_va(u64 base, u64 image_size, u32 field, int rva_based) {
+    u64 v = (u64)field;
+    if (rva_based) return base + v;
+    if (v >= base && v < base + image_size) return v;
+    return base + v;
+}
+
+static void pe_bind_delay_imports(u64 base, const char *tag, int verbose) {
+    u64 nt, opt, image_size;
+    u32 ndirs, dir_rva, dir_size, d, total = 0, resolved = 0, stubbed = 0;
+    u64 stub;
+    if (!base) return;
+    nt = base + rd32((const u8 *)(base + 0x3C));
+    opt = nt + 24;
+    image_size = rd32((const u8 *)(opt + 56));
+    ndirs = rd32((const u8 *)(opt + 108));
+    if (ndirs <= 13) return;
+    dir_rva = rd32((const u8 *)(opt + 112 + 13 * 8));
+    dir_size = rd32((const u8 *)(opt + 112 + 13 * 8 + 4));
+    if (!dir_rva || !dir_size) return;
+    stub = pe_delay_stub_va();
+    for (d = 0; d < dir_size / 32; d++) {
+        const u8 *de = (const u8 *)(base + (u64)dir_rva + (u64)d * 32);
+        u32 attr = rd32(de);
+        u32 name_f = rd32(de + 4);
+        u32 iat_f = rd32(de + 12);
+        u32 int_f = rd32(de + 16);
+        int rva_based = (attr & 1) != 0;
+        const char *dll_name;
+        char alias[64];
+        u64 target, iat_va, int_va;
+        u32 idx;
+        if (!name_f && !iat_f && !int_f) break;
+        if (!name_f || !iat_f || !int_f) continue;
+        dll_name = (const char *)(base + name_f); /* PE32+ descriptors are RVA based in practice */
+        if (!rva_based) {
+            u64 nv = pe_delay_field_va(base, image_size, name_f, 0);
+            dll_name = (const char *)nv;
+        }
+        pe_alias_dll(dll_name, alias, sizeof(alias));
+        target = pe_find_module(dll_name);
+        iat_va = pe_delay_field_va(base, image_size, iat_f, rva_based);
+        int_va = pe_delay_field_va(base, image_size, int_f, rva_based);
+        for (idx = 0; idx < 4096; idx++) {
+            u64 t = *(volatile u64 *)(int_va + (u64)idx * 8);
+            u64 va = 0;
+            int ok = 0;
+            if (!t) break;
+            total++;
+            if (t & (1ULL << 63)) {
+                if (target) ok = pe_lookup_export_ordinal(target, (u32)(t & 0xFFFF), &va);
+            } else {
+                const char *fn = (const char *)(base + (u32)t + 2);
+                if (target) ok = pe_lookup_export(target, fn, &va);
+                if (!ok && (pe_starts_ci(dll_name, "api-ms-win-") || pe_starts_ci(dll_name, "ext-ms-")))
+                    ok = pe_lookup_export_any(fn, &va);
+            }
+            if (ok) {
+                *(volatile u64 *)(iat_va + (u64)idx * 8) = va;
+                resolved++;
+            } else if (stub) {
+                *(volatile u64 *)(iat_va + (u64)idx * 8) = stub;
+                stubbed++;
+            }
+        }
+        if (verbose)
+            kprintf("[imports]   delay %s -> %s : target=%s\n", dll_name, alias, target ? "found" : "missing");
+    }
+    if (total || verbose)
+        kprintf("[imports] %s DELAY_IMPORTS: total=%llu resolved=%llu stub=%llu\n",
+                tag, (u64)total, (u64)resolved, (u64)stubbed);
+}
+
 static void pe_bind_imports_impl(const char *tag, int verbose) {
     u64 base = pe_find_module(tag);
     u64 nt, opt, imp_rva, imp_size, imp;
@@ -405,6 +503,7 @@ static void pe_bind_imports_impl(const char *tag, int verbose) {
     imp_size = rd32((const u8 *)(opt + 112 + 12));
     if (!imp_rva || !imp_size) {
         kprintf("[imports] %s : no import directory\n", tag);
+        pe_bind_delay_imports(base, tag, verbose);
         return;
     }
     imp = base + imp_rva;
@@ -483,6 +582,7 @@ static void pe_bind_imports_impl(const char *tag, int verbose) {
             tag, (u64)dll_count, (u64)dll_present, (u64)dll_missing,
             (u64)funcs_total, (u64)funcs_resolved, (u64)funcs_missing);
     kprintf("[imports] %s STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)\n", tag);
+    pe_bind_delay_imports(base, tag, verbose);
 }
 
 void pe_bind_imports(const char *tag) {

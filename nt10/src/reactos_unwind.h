@@ -92,7 +92,7 @@ typedef struct _DISPATCHER_CONTEXT {
     PRUNTIME_FUNCTION FunctionEntry;
     u64 EstablisherFrame;
     u64 TargetIp;
-    void *ContextRecord;
+    CONTEXT *ContextRecord;
     void *LanguageHandler;
     void *HandlerData;
     PUNWIND_HISTORY_TABLE HistoryTable;
@@ -100,11 +100,110 @@ typedef struct _DISPATCHER_CONTEXT {
     u32 Fill0;
 } DISPATCHER_CONTEXT, *PDISPATCHER_CONTEXT;
 
+#define UNW_FLAG_EHANDLER_VAL UNW_FLAG_EHANDLER
+#ifndef EXCEPTION_MAXIMUM_PARAMETERS
+#define EXCEPTION_MAXIMUM_PARAMETERS 15
+#endif
+#define EXCEPTION_NONCONTINUABLE  0x01u
+#define EXCEPTION_UNWINDING       0x02u
+#define EXCEPTION_EXIT_UNWIND     0x04u
+#define EXCEPTION_STACK_INVALID   0x08u
+#define EXCEPTION_NESTED_CALL     0x10u
+#define EXCEPTION_TARGET_UNWIND   0x20u
+#define EXCEPTION_COLLIDED_UNWIND 0x40u
+#define EXCEPTION_UNWIND (EXCEPTION_UNWINDING | EXCEPTION_EXIT_UNWIND | \
+                          EXCEPTION_TARGET_UNWIND | EXCEPTION_COLLIDED_UNWIND)
+#define IS_UNWINDING(Flag) (((Flag) & EXCEPTION_UNWIND) != 0)
+
+#ifndef STATUS_ACCESS_VIOLATION
+#define STATUS_ACCESS_VIOLATION      0xC0000005u
+#define STATUS_IN_PAGE_ERROR         0xC0000006u
+#define STATUS_ILLEGAL_INSTRUCTION   0xC000001Du
+#define STATUS_NONCONTINUABLE_EXCEPTION 0xC0000025u
+#define STATUS_INVALID_DISPOSITION   0xC0000026u
+#define STATUS_UNWIND                0xC0000027u
+#define STATUS_BAD_STACK             0xC0000028u
+#define STATUS_ARRAY_BOUNDS_EXCEEDED 0xC000008Cu
+#define STATUS_INTEGER_DIVIDE_BY_ZERO 0xC0000094u
+#define STATUS_PRIVILEGED_INSTRUCTION 0xC0000096u
+#define STATUS_STACK_OVERFLOW        0xC00000FDu
+#define STATUS_BAD_FUNCTION_TABLE    0xC00000FFu
+#define STATUS_DATATYPE_MISALIGNMENT 0x80000002u
+#define STATUS_BREAKPOINT            0x80000003u
+#define STATUS_SINGLE_STEP           0x80000004u
+#define STATUS_LONGJUMP              0x80000026u
+#define STATUS_UNWIND_CONSOLIDATE    0x80000029u
+#define STATUS_ASSERTION_FAILURE     0xC0000420u
+#endif
+
+typedef struct _EXCEPTION_RECORD {
+    i32 ExceptionCode;
+    u32 ExceptionFlags;
+    struct _EXCEPTION_RECORD *ExceptionRecord;
+    void *ExceptionAddress;
+    u32 NumberParameters;
+    u32 _pad;
+    u64 ExceptionInformation[EXCEPTION_MAXIMUM_PARAMETERS];
+} EXCEPTION_RECORD, *PEXCEPTION_RECORD;
+
+typedef struct _EXCEPTION_POINTERS {
+    PEXCEPTION_RECORD ExceptionRecord;
+    CONTEXT *ContextRecord;
+} EXCEPTION_POINTERS, *PEXCEPTION_POINTERS;
+
+typedef enum _EXCEPTION_DISPOSITION {
+    ExceptionContinueExecution = 0,
+    ExceptionContinueSearch = 1,
+    ExceptionNestedException = 2,
+    ExceptionCollidedUnwind = 3
+} EXCEPTION_DISPOSITION;
+
+typedef i32 (*PVECTORED_EXCEPTION_HANDLER)(EXCEPTION_POINTERS *ExceptionInfo);
+
+typedef struct _RTL_VECTORED_HANDLER_ENTRY {
+    LIST_ENTRY ListEntry;
+    PVECTORED_EXCEPTION_HANDLER Handler;
+    u32 Refs;
+    u32 Linked;
+} RTL_VECTORED_HANDLER_ENTRY, *PRTL_VECTORED_HANDLER_ENTRY;
+
 extern __declspec(dllexport) PRUNTIME_FUNCTION RtlLookupFunctionEntry(u64 ControlPc, u64 *ImageBase, PUNWIND_HISTORY_TABLE HistoryTable);
 extern __declspec(dllexport) PEXCEPTION_ROUTINE RtlVirtualUnwind(u32 HandlerType, u64 ImageBase, u64 ControlPc,
     PRUNTIME_FUNCTION FunctionEntry, CONTEXT *Context, void **HandlerData,
     u64 *EstablisherFrame, KNONVOLATILE_CONTEXT_POINTERS *ContextPointers);
 extern __declspec(dllexport) u32 RtlWalkFrameChain(void **Callers, u32 Count, u32 Flags);
 extern __declspec(dllexport) void RtlCaptureContext(CONTEXT *Context);
+
+/* dynamic function tables (reactos_dynfntbl.c) */
+extern __declspec(dllexport) PLIST_ENTRY RtlGetFunctionTableListHead(void);
+extern __declspec(dllexport) u8 RtlAddFunctionTable(PRUNTIME_FUNCTION FunctionTable, u32 EntryCount, u64 BaseAddress);
+extern __declspec(dllexport) u8 RtlInstallFunctionTableCallback(u64 TableIdentifier, u64 BaseAddress, u32 Length,
+    void *Callback, void *Context, const WCHAR *OutOfProcessCallbackDll);
+extern __declspec(dllexport) u8 RtlDeleteFunctionTable(PRUNTIME_FUNCTION FunctionTable);
+extern PRUNTIME_FUNCTION RtlpLookupDynamicFunctionEntry(u64 ControlPc, u64 *ImageBase, PUNWIND_HISTORY_TABLE HistoryTable);
+
+/* AMD64 SEH / unwind (reactos_unwind.c + reactos_except.c + asm) */
+extern __declspec(dllexport) void RtlUnwindEx(void *TargetFrame, void *TargetIp,
+    PEXCEPTION_RECORD ExceptionRecord, void *ReturnValue, CONTEXT *ContextRecord, UNWIND_HISTORY_TABLE *HistoryTable);
+extern __declspec(dllexport) void RtlUnwind(void *TargetFrame, void *TargetIp,
+    PEXCEPTION_RECORD ExceptionRecord, void *ReturnValue);
+extern __declspec(dllexport) void RtlRestoreContext(CONTEXT *ContextRecord, PEXCEPTION_RECORD ExceptionRecord);
+extern __declspec(dllexport) void RtlRaiseException(PEXCEPTION_RECORD ExceptionRecord);
+extern __declspec(dllexport) void RtlRaiseStatus(i32 Status);
+extern __declspec(dllexport) u8 RtlDispatchException(PEXCEPTION_RECORD ExceptionRecord, CONTEXT *ContextRecord);
+extern __declspec(dllexport) void *RtlAddVectoredExceptionHandler(u32 FirstHandler, PVECTORED_EXCEPTION_HANDLER Handler);
+extern __declspec(dllexport) u32 RtlRemoveVectoredExceptionHandler(void *Handle);
+extern __declspec(dllexport) void *RtlAddVectoredContinueHandler(u32 FirstHandler, PVECTORED_EXCEPTION_HANDLER Handler);
+extern __declspec(dllexport) u32 RtlRemoveVectoredContinueHandler(void *Handle);
+extern void reactos_except_init(void);
+extern i32 RtlpExecuteHandlerForUnwind(PEXCEPTION_RECORD ExceptionRecord, void *EstablisherFrame,
+    CONTEXT *ContextRecord, DISPATCHER_CONTEXT *DispatcherContext);
+extern void RtlpRestoreContextInternal(CONTEXT *ContextRecord);
+
+extern u8 RtlpUnwindInternal(void *TargetFrame, void *TargetIp, PEXCEPTION_RECORD ExceptionRecord,
+    void *ReturnValue, CONTEXT *ContextRecord, UNWIND_HISTORY_TABLE *HistoryTable, u32 HandlerType);
+extern void nt10_current_stack_bounds(u64 *low, u64 *high);
+extern void nt10_dispatch_cpu_exception(u32 vec, u64 err, u64 fault_addr, CONTEXT *ctx, u64 control_rip);
+extern int nt10_seh_dispatch_isr(void *isr_frame, u64 vec, u64 err, u64 fault_addr, CONTEXT *ctx);
 
 #endif

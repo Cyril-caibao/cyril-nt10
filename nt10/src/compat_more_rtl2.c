@@ -153,11 +153,6 @@ EXPORT u8 RtlDeleteElementGenericTableAvlEx(void *tab, void *buf, void *a)
 {
     (void)a; return RtlDeleteElementGenericTableAvl(tab, buf);
 }
-EXPORT void RtlAvlInsertNodeEx(void *a, void *b, void *c, void *d) { (void)a; (void)b; (void)c; (void)d; }
-EXPORT u8 RtlAvlRemoveNode(void *a, void *b) { (void)a; (void)b; return 0; }
-EXPORT void RtlRbInsertNodeEx(void *a, void *b, void *c, void *d) { (void)a; (void)b; (void)c; (void)d; }
-EXPORT void RtlRbReplaceNode(void *a, void *b, void *c) { (void)a; (void)b; (void)c; }
-EXPORT void RtlRbRemoveNode(void *a, void *b) { (void)a; (void)b; }
 
 /* ---------- hash tables ---------- */
 typedef struct { u32 n, cap; void *el[64]; } htab_t;
@@ -349,11 +344,6 @@ EXPORT u32 RtlQueryImageFileKeyOption(void *h, void *name, u32 cls, void *buf, u
 { (void)h; (void)name; (void)cls; (void)buf; (void)len; if (out) *out = 0; return STATUS_NOT_FOUND; }
 
 /* ---------- unwind / context / diagnostics ---------- */
-EXPORT void RtlRestoreContext(void *ctx, void *rec) { (void)ctx; (void)rec; }
-EXPORT void RtlUnwind(void *frame, void *target, void *rec, void *val) { (void)frame; (void)target; (void)rec; (void)val; }
-EXPORT void RtlUnwindEx(void *frame, void *target, void *rec, void *val, void *ctx, void *hist) { (void)frame; (void)target; (void)rec; (void)val; (void)ctx; (void)hist; }
-EXPORT void RtlRaiseException(void *rec) { (void)rec; }
-EXPORT void RtlRaiseStatus(long st) { (void)st; }
 EXPORT void RtlAssert(void *file, u32 line, void *expr, void *msg) { (void)file; (void)line; (void)expr; (void)msg; }
 EXPORT u32 RtlCreateUserThread(void *proc, void *sec, u8 suspend, u64 stack, u64 max, void *start, void *ctx, void **th, void *cid)
 { (void)proc; (void)sec; (void)suspend; (void)stack; (void)max; (void)start; (void)ctx; (void)cid; if (th) *th = 0; return STATUS_NOT_IMPLEMENTED; }

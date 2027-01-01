@@ -313,28 +313,6 @@ EXPORT u16 ExQueryDepthSList(ex_slist_t *head)
     return depth;
 }
 
-/* ---------------- lookaside ---------------- */
-typedef struct { u32 size; u32 tag; u64 alloc; u64 free; u32 depth; u32 max; } ex_lookaside_t;
-EXPORT void ExInitializeLookasideListEx(ex_lookaside_t *l, u64 alloc, u64 free, u32 pool, u32 flags, u64 size, u32 tag, u16 depth)
-{
-    (void)pool; (void)flags;
-    if (!l) return;
-    memset(l, 0, sizeof(*l));
-    l->size = (u32)size; l->tag = tag; l->alloc = alloc; l->free = free; l->max = depth;
-}
-EXPORT void ExDeleteLookasideListEx(ex_lookaside_t *l) { (void)l; }
-EXPORT void ExFlushLookasideListEx(ex_lookaside_t *l) { if (l) l->depth = 0; }
-EXPORT void ExInitializeNPagedLookasideList(ex_lookaside_t *l, u64 alloc, u64 free, u32 flags, u64 size, u32 tag, u16 depth)
-{
-    ExInitializeLookasideListEx(l, alloc, free, 0, flags, size, tag, depth);
-}
-EXPORT void ExDeleteNPagedLookasideList(ex_lookaside_t *l) { (void)l; }
-EXPORT void ExInitializePagedLookasideList(ex_lookaside_t *l, u64 alloc, u64 free, u32 flags, u64 size, u32 tag, u16 depth)
-{
-    ExInitializeLookasideListEx(l, alloc, free, 0, flags, size, tag, depth);
-}
-EXPORT void ExDeletePagedLookasideList(ex_lookaside_t *l) { (void)l; }
-
 /* ---------------- timers / misc ---------------- */
 EXPORT u64 ExAllocateTimer(u64 callback, u64 context, u32 attributes)
 {

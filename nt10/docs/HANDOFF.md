@@ -3,7 +3,9 @@
 > 项目根目录：`/home/user/Doubao/chats/38462684163848450/nt10`
 > 配套压缩包：`dist/nt10_handoff_20261230.zip`（历史包）；最新状态见文末 §9.11 与 `docs/REACTOS_SELECTIVE_PORT.md`。
 >
-> **2027-01-01 第十轮（当前最新）**：在保留自研 NT10 内核前提下，选择性移植 ReactOS RTL AVL/splay Generic Table、AMD64 unwind 核心、Ke DPC/Timer 队列；QEMU ring3 与 Python 回归全通过（`kernel selftest failures=0`，三项移植自测 PASS），最终 `dist/nt10krnl.exe` SHA-256 `d444eb9f…8f1a`，PE10 保持 33/33 节、3,099 导出、10,078 重定位。详见文末 §9.11 与 `docs/REACTOS_SELECTIVE_PORT.md`。
+> **2027-01-01 第十一轮（当前最新）**：在保留自研 NT10 PE10 内核前提下，补齐 SEH 异常分发/`RtlUnwind(Ex)`/`RtlRestoreContext`/动态函数表、RB/AVL 扩展接口、动态 Ke DPC/Timer（512 桶时间轮 + 8 槽 DPC）、lookaside、对象管理器、FsRtl 扩展（动态 MCB/tunnel/per-file context/file byte lock）、注册表内存 hive 核心 + 11 个 syscall 桥、桌面适配层（只适配不实装 Win32k/explorer），并修复延迟导入 `TermsrvOpenRegEntry` 空指针崩溃（`pe.c` 延迟导入预绑定安全桩）。最终构建 `dist/nt10krnl.exe` 852,624 B，SHA-256 `16dd5c9633450d8a95a21c7a063b44958acf55cb25fa158dbd4ebdd1814665db`；PE10：33/33 节、导出 3,131、重定位 63 块/10,084 项、异常函数 1,047、GFIDS 3,374。QEMU：15 项 reactos-port 自测全 PASS、`kernel selftest failures=0`、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`、Python `stdlib-ok ... 55` / `PYTHON_ATTEMPT_EXIT status=0`。详见文末 §9.12 与 `docs/REACTOS_SELECTIVE_PORT.md`。
+>
+> **2027-01-01 第十轮（历史）**：在保留自研 NT10 内核前提下，选择性移植 ReactOS RTL AVL/splay Generic Table、AMD64 unwind 核心、Ke DPC/Timer 队列；QEMU ring3 与 Python 回归全通过（`kernel selftest failures=0`，三项移植自测 PASS），最终 `dist/nt10krnl.exe` SHA-256 `d444eb9f…8f1a`，PE10 保持 33/33 节、3,099 导出、10,078 重定位。详见 §9.11 与 `docs/REACTOS_SELECTIVE_PORT.md`。
 
 > **2026-12-31 更新**：第 2–5 节是 2026-12-30 的历史快照。最新状态：原版 `python.exe` 3.12.7 已在自研 NT10 内核上真实执行 `-c` 脚本（`json/math/re/collections/functools`，exit 0），详见 `docs/MILESTONE_20261231.md` 与 `logs/qemu_python_stdlib_proof.log`；本文件末尾新增第 9 节（最新状态 + REA 逆向指引）。
 > **2026-12-31 PE10 第二轮**：`dist/nt10krnl.exe` 已补 `DllCharacteristics=0x4160`、280 字节 LoadConfig、排序 GFIDS 表（172×5）、`.rsrc` 版本资源、Debug REPRO、`-fstack-protector-strong` 栈保护，并用 REA + QEMU 复测通过（`logs/qemu_python_pe10_final.log`、`docs/PE10_ALIGNMENT.md` §5）。
@@ -319,3 +321,30 @@ sudo bash env/setup_env.sh          # 安装 qemu-system-x86/ovmf/mingw/mtools/d
   - `logs/qemu_reactos_port_python_final.log`：四项 ReactOS 移植自测 PASS；`[result] kernel selftest failures=0 total_ticks=60`；`stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`；`[python] original python.exe called NtTerminateProcess ... exit_status=0`；`PYTHON_ATTEMPT_EXIT status=0`。
 - **仍存真实缺口**：`RtlUnwind`/`RtlUnwindEx`/`RtlRestoreContext` 仍占位（无 SEH 分发/动态函数表）；`RtlEnumerateGenericTableLikeADirectory` 未实现、`RtlAvlInsertNodeEx`/`RtlAvlRemoveNode`/`RtlRb*` 占位；Ke DPC/Timer 为单核固定槽 PIT 适配；未移植 lookaside list 算法（根 README 已移除该误列，NT10 保留原有 `compat_ex.c` 轻量兼容）；未移植 explorer/Win32k/完整对象管理器/文件系统/注册表。其余 PE10 历史差距见 §9.10 与 `docs/PE10_ALIGNMENT.md` §10。
 - **交付**：NT10 源码/文档/日志/成品及本轮定向移植已同步到 GitHub `Cyril-caibao/cyril-nt10` 的 `cyril-nt10` 分支；另一个 agent 的交接文档随后交付。
+
+
+### 9.12 2027-01-01 第十一轮（当前最新）：SEH/动态函数表、RTL/Ke 扩展、lookaside、对象管理器、FsRtl、注册表 syscall、桌面适配
+
+- **路线不变**：保留 NT10 自研 x64 PE10 内核（33 节、启动链、ring3、调度、原版 Python 回归），只从 ReactOS 定向移植对本内核有真实提升的部件，不全量迁移、不抛弃原内核。源码/许可证说明见 `docs/REACTOS_SELECTIVE_PORT.md`、`docs/NOTICE_REACTOS_PORT.md`。
+- **新增/改动模块**：
+  1. **SEH + 动态函数表**：`src/reactos_dynfntbl.c`（`RtlAddFunctionTable`/`RtlInstallFunctionTableCallback`/`RtlDeleteFunctionTable` 等）；`src/reactos_except.c`（VEH/Continue handler、`RtlDispatchException`、`RtlRaiseException`/`RtlRaiseStatus`、内核 ISR 异常分发）；`src/reactos_unwind.c/.S` 补齐 `RtlpUnwindInternal`/`RtlUnwindEx`/`RtlUnwind`/`RtlRestoreContext`；`src/sched.c` 栈范围；`src/arch.c` 内核异常入口接入 SEH 分发。
+  2. **RTL 树补齐**：`src/reactos_rtl_ext.c`（`RtlRb*` 红黑树节点接口，`RTL_BALANCED_NODE`/`RTL_RB_TREE` 适配）；`src/reactos_rtl_tree.c` 增加 `RtlEnumerateGenericTableLikeADirectory`、`RtlAvlInsertNodeEx`、`RtlAvlRemoveNode`、`RtlGetElementGenericTableAvl`；`src/reactos_port.h` 补类型。
+  3. **Ke DPC/Timer 动态化**：`src/compat_ke.c` 重写为 512 桶时间轮 + 8 槽位 DPC 队列；支持动态插入/撤销/重设到期/周期/排空；仍按单活动 CPU、100 Hz PIT 工作。`src/reactos_ke.h` 布局断言保留。
+  4. **Lookaside**：新增 `src/reactos_lookas.h/.c`（Windows x64 `GENERAL_LOOKASIDE`/`LOOKASIDE_LIST_EX` 布局、无锁缓存栈、缓存深度上限、统计、Ex/经典/Paged/NPaged 接口、`Nt10LookasideDepth/MaxDepth`）。
+  5. **对象管理器**：`src/compat_ob.c` 重写（真实 `OB_HEADER`/`OB_TYPE`、引用计数、全局名称路径、256 槽句柄表、类型/名称查询、`ObDuplicateObject`、`ObFindHandleForObject` 等）。
+  6. **FsRtl 扩展**：`src/compat_fsrtl.c`、`src/compat_more_fs2.c` 升级为动态 MCB run 表、动态 tunnel cache 节点、真实双向链表 per-file context、字节范围文件锁（插入/解锁/查询/删除/拆分/截断）。
+  7. **注册表核心 + syscall 桥**：新增 `src/reactos_registry.h/.c`（内存 hive 树、大小写不敏感查找、键值创建/删除/枚举/统计/全路径、512 槽句柄表、种子键 `\Registry\Machine\Software\Microsoft\Windows NT\CurrentVersion`、`\Registry\Machine\System\CurrentControlSet\Control\Session Manager\Environment`）；`src/syscall.c` 启用 NtOpenKey(0x12)、NtOpenKeyEx(0x121)、NtQueryKey(0x16，class 7 HandleTags)、NtQueryValueKey(0x17)、NtCreateKey(0x1d)、NtEnumerateKey(0x32)、NtSetValueKey(0x60)、NtEnumerateValueKey(0x13)、NtDeleteKey(0xd4)、NtDeleteValueKey(0xd7)、NtFlushKey(0xea)，并支持 `OBJECT_ATTRIBUTES.RootDirectory` 相对查找/创建。
+  8. **桌面适配层（只适配不实装）**：新增 `src/reactos_desktop.h/.c`，注册 Session/Desktop 对象类型，状态 `adapted-not-installed`（`NT10_DESKTOP_ADAPTED_NOT_INSTALLED=1`）；导出 `MmSessionGetWin32Callouts(NULL)`、`MmGetSessionId(Ex)=0`、`MmIsSessionAddress=0`、`MmSessionCreate/Delete=STATUS_NOT_IMPLEMENTED`；`NtUser/NtGdi` 0x1000..0x1fff 在 `KiSystemService` 被门控返回 `STATUS_NOT_IMPLEMENTED`；无 Win32k/GDI/USER/explorer。
+  9. **兼容层延迟导入预绑定修复**：启用注册表 syscall 后 Python 启动在 KernelBase+0xb482f 调 `TermsrvOpenRegEntry`（`ext-ms-win-kernel32-registry-l1-1-0.dll` 延迟导入）因模块缺失解析为 NULL，跳到 RIP=0 触发 #PF（vector=14 err=0x15）。`src/pe.c` 新增 `pe_bind_delay_imports()`：各模块绑定导入时顺带预绑定延迟导入表，可解析符号正常写入 IAT，无法解析的 `api-ms-win-*`/`ext-ms-*` 符号指向用户态小桩 `0x7ff60000`（`xor eax,eax; ret`，可执行非 NX，权限 0x7）。实测 7 个模块共 454 项（解析 121、桩 333）；`TermsrvOpenRegEntry` 返回 0 后 KernelBase 保留原失败状态，不再崩溃。
+- **本轮排错记录**：
+  - `reactos_registry.c` 种子键静态 WCHAR 数组缺少 NUL 终止符，clang -O2 下 `reg_seed_str/dword` 越界 UB 并在初始化末尾生成 `int3`（#BP）；已给所有静态数组补 `,0` 终止符。
+  - `compat_ob.c` 句柄分配原先返回 `BASE+(i+1)*4` 而查找按 `(h-BASE)/4`，off-by-one；统一为 0-based。`reactos_registry.c` 同样问题一并修正。
+  - `reactos_port_selftest.c` FsRtl 截断测试期望 run 数按前序 remove/split 修正为 22（原 20 是测试期望错误，非实现错误）。
+  - 延迟导入桩页初次用 `0x7 | (1<<63)` 被标成 NX，执行时报 #PF err=0x15（I/D=1）；改为 `0x7` 后可执行。
+  - 自测日志中 Ob/registry/FsRtl 仍保留 `(stage=...)` 诊断后缀，属无害诊断输出。
+- **构建集成**：`env/build_nt10.sh` 已编译 `reactos_rtl_ext.c`、`reactos_dynfntbl.c`、`reactos_except.c`、`reactos_unwind.c/.S`、`reactos_lookas.c`、`reactos_registry.c`、`reactos_desktop.c`、`reactos_port_selftest.c` 等；`src/nt10krnl.c` 在 `test_pe10_exports_and_cfg()` 前调用 `reactos_port_selftest()`；最终构建日志 `logs/build_reactos_port11_final.log`（rc=0）。
+- **最终指标**：`dist/nt10krnl.exe` 852,624 B / SHA-256 `16dd5c9633450d8a95a21c7a063b44958acf55cb25fa158dbd4ebdd1814665db`；`nt10krnl.pdb` 417,792 B / `53b9d4db…3b9567f`；`BOOTX64.EFI` 15,589 B / `554f8d12…896a4f96`；`nt10krnl-esp.img` 64 MiB / `58bef172…47fc764fa`。PE10：33/33 节、导出 3,131、导入 0、重定位 63 块/10,084 项、异常函数 1,047、GFIDS 3,374（5 字节 stride @ RVA `0x17b000`）、`GuardFlags=0x10000500`、SizeOfImage `0x60b000`、CheckSum `0xdd27d`。
+- **QEMU 实测证据**：
+  - `logs/qemu_reactos_port11_m1_final.log`（及 `logs/qemu_m1_serial.log`）：15 项 `[reactos-port] ... : PASS`（AVL/RB/AVL-Ex/LikeADirectory/splay/unwind/DPC 基础/DPC 动态 80 timers + 96 DPCs/lookaside/Ob/registry+desktop/FsRtl/dynamic function table/SEH dispatch ret=0x5678/VEH ret=0x2468）；`[result] kernel selftest failures=0 total_ticks=106`；`NT10_R3_SYSCALL_PASS`；`NT10_SELFTEST_PASS`；`QEMU_M1_PASS`。
+  - `logs/qemu_reactos_port11_python_final.log`（及 `logs/qemu_python_serial.log`）：15 项 PASS；`kernel selftest failures=0 total_ticks=108`；注册表 syscall 命中 `NtOpenKey` 21 次、`NtQueryValueKey` 2 次等；`stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`；`PYTHON_ATTEMPT_EXIT status=0`。
+- **仍存真实边界**：异常分发主要在内核自测/内核异常路径，用户态完整 SEH 帧未完全对齐；对象管理器为兼容对象模型（256 槽句柄表，无安全描述符审计/OB 回调/完整对象目录）；FsRtl 仅内存辅助结构，无 NTFS/FAT 驱动/IRP/缓存管理器；注册表为内存 hive 不落盘、`NtCreateKey` 桥按 6 参处理、访问控制最小化；Ke DPC/Timer 为单活动 CPU + 100 Hz PIT（512 桶时间轮 + 8 槽 DPC 队列），无多核时钟/affinity/线程化 DPC 池；lookaside 为单活动 CPU 无锁共享缓存，无 per-CPU 列表；桌面仅适配未实装 Win32k/GDI/USER/explorer；PE10 历史差距（导入 0 vs 179、异常函数 1,047 vs 35,361、资源 3 类型 vs 4、Debug 2 项 vs 3、GFIDS 3,374 vs 7,176、GuardFlags 缺 3 位、自签证书）仍在。详见 `docs/REACTOS_SELECTIVE_PORT.md` §5 与 `docs/PE10_ALIGNMENT.md` §11。
