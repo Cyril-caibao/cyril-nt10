@@ -455,6 +455,7 @@ __declspec(code_seg("INIT")) __attribute__((noinline)) static void compat_probe(
     pe_bind_all_imports();
     pe_bind_imports("python.exe");
     pe_bind_imports("python312.dll");
+    nt10_dll_init_hooks();
 }
 
 /* Round-3: probe a user-supplied tool PE (\compat\tool.exe) inside the NT10 VM.
@@ -565,7 +566,7 @@ __declspec(dllexport) __declspec(code_seg("PAGELK")) u64 KiSystemStartup(NT10_BO
         extern void ps_set_cmdline_override(const char *s, u64 len);
         ps_set_cmdline_override((const char *)bi->compat_cmdline, bi->compat_cmdline_size);
     }
-    nt10_set_py_files(bi->compat_pyzip, bi->compat_pyzip_size, bi->compat_pypth, bi->compat_pypth_size);
+    nt10_set_py_files(bi->compat_pyzip, bi->compat_pyzip_size, bi->compat_pypth, bi->compat_pypth_size, bi->compat_tree, bi->compat_tree_size);
     if (bi->compat_nls_locale && bi->compat_nls_locale_size)
         ps_set_nls_blob(bi->compat_nls_locale, bi->compat_nls_locale_size);
 

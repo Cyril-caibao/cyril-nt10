@@ -3,16 +3,16 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 906384
+loader: nt10krnl.exe bytes = 920208
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
 loader: Magic              = 0x000000000000020b
-loader: AddressOfEntryPoint= 0x00000000000024aa
+loader: AddressOfEntryPoint= 0x000000000000245a
 loader: ImageBase          = 0x0000000140000000
 loader: SectionAlignment   = 0x0000000000001000
 loader: FileAlignment      = 0x0000000000000200
-loader: SizeOfImage        = 0x0000000000620000
+loader: SizeOfImage        = 0x000000000065f000
 loader: SizeOfHeaders      = 0x0000000000000800
 loader: Subsystem          = 0x0000000000000001
 loader: DllCharacteristics = 0x0000000000004160
@@ -20,31 +20,31 @@ loader: OS version         = 10
 loader: Image version      = 10
 loader: Subsystem version  = 10
 loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
-loader: .reloc RVA/size    = 0x000050c000170000
-loader: allocated image    = 0x000000001d887000
-loader: reloc delta        = 0xfffffffedd887000
-loader: relocations applied= 10045
+loader: .reloc RVA/size    = 0x0000511c001af000
+loader: allocated image    = 0x000000001d848000
+loader: reloc delta        = 0xfffffffedd848000
+loader: relocations applied= 10087
 loader: compat python.exe bytes = 103704
 loader: compat python312.dll bytes = 6916376
 loader: compat java.exe bytes = 60120
 loader: compat jvm.dll bytes = 13851864
-loader: compat modules.pak bytes = 12215592
+loader: compat modules.pak bytes = 21871944
 loader: compat python312.zip bytes = 3825985
 loader: compat python312._pth bytes = 80
 loader: compat locale.nls bytes = 795254
 loader: compat tool.exe bytes = 2718648
 loader: ExitBootServices OK, map_size=0x0000000000001770 desc_size=0x0000000000000030 version=0x0000000000000001
-loader: jumping to entry 0x000000001d8894aa
+loader: jumping to entry 0x000000001d84a45a
 
 ============================================================
  NT10 KERNEL M1 selftest : KiSystemStartup reached
 ============================================================
-[boot] base=0x1d887000 pe_base=0x140000000 delta=0xfffffffedd887000 image=0x620000
+[boot] base=0x1d848000 pe_base=0x140000000 delta=0xfffffffedd848000 image=0x65f000
 [boot] CPU=AuthenticAMD ABI=10.0 (build 19045)
 [boot] relocation self-test=PASS
 
 [arch] initializing GDT/TSS/IDT/PIC/PIT...
-[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d889553 FMASK=0x700
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d84a503 FMASK=0x700
 
 [sched] initializing kernel threads (main/idle + per-thread stacks)...
 [cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
@@ -57,12 +57,12 @@ loader: jumping to entry 0x000000001d8894aa
 [test] exception #BP (int3) : PASS
 
 [mm] initializing PMM/VMM/heap...
-[mm] PMM: UEFI map entries=125, conventional ranges=8 (383 MiB)
-[mm] PMM: managed free=98011 pages (382 MiB), kernel [0x1d887000..0x1dea7000)
-[test] PMM alloc/free/contiguous-4 : PASS - free=98011 pages, alloc4=0x101000, count-restored=yes
+[mm] PMM: UEFI map entries=125, conventional ranges=8 (352 MiB)
+[mm] PMM: managed free=90012 pages (351 MiB), kernel [0x1d848000..0x1dea7000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=90012 pages, alloc4=0x101000, count-restored=yes
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
-[mm] VMM: direct-map alias check @0x1d887000: low=0x100785a4d high=0x100785a4d -> PASS
+[mm] VMM: direct-map alias check @0x1d848000: low=0x100785a4d high=0x100785a4d -> PASS
 
 [heap] initializing kernel heap...
 [mm] HEAP: arena 0x10a000 size=4096 KiB
@@ -74,7 +74,7 @@ loader: jumping to entry 0x000000001d8894aa
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5867608/6019042 main=9357312 stacks=1d97f3f0/1d9833f0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5705292/5652111 main=8938240 stacks=1d9423f0/1d9463f0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -102,7 +102,7 @@ loader: jumping to entry 0x000000001d8894aa
 [reactos-port] I/O queues + device stacks + IRP builders : PASS
 
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3424 base=0x1d887000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3444 base=0x1d848000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 
@@ -179,6 +179,25 @@ loader: jumping to entry 0x000000001d8894aa
 [pack] mapped VCRUNTIME140.dll @0x200f00000 image=0x1e000 relocs=196
 [pack] mapped VCRUNTIME140_1.dll @0x201000000 image=0xc000 relocs=147
 [pack] mapped python3.dll @0x201100000 image=0xf000 relocs=0
+[pack] mapped _sqlite3.pyd @0x201200000 image=0x1f000 relocs=448
+[pack] mapped _ssl.pyd @0x201300000 image=0x2d000 relocs=2057
+[pack] mapped _socket.pyd @0x201400000 image=0x16000 relocs=214
+[pack] mapped select.pyd @0x201500000 image=0x9000 relocs=28
+[pack] mapped _bz2.pyd @0x201600000 image=0x15000 relocs=57
+[pack] mapped pyexpat.pyd @0x201700000 image=0x32000 relocs=572
+[pack] mapped _hashlib.pyd @0x201800000 image=0x11000 relocs=282
+[pack] mapped unicodedata.pyd @0x201900000 image=0x117000 relocs=215
+[pack] mapped sqlite3.dll @0x201b00000 image=0x178000 relocs=1759
+[pack] mapped libcrypto-3.dll @0x201d00000 image=0x503000 relocs=17852
+[pack] mapped libssl-3.dll @0x202300000 image=0xc3000 relocs=2376
+[pack] mapped libffi-8.dll @0x202400000 image=0xb000 relocs=17
+[pack] mapped _ctypes.pyd @0x202500000 image=0x20000 relocs=422
+[pack] mapped ole32.dll @0x202600000 image=0x3000 relocs=0
+[pack] mapped oleaut32.dll @0x202700000 image=0x3000 relocs=0
+[pack] mapped WS2_32.dll @0x202800000 image=0x4000 relocs=0
+[pack] mapped CRYPT32.dll @0x202900000 image=0x3000 relocs=0
+[pack] mapped IPHLPAPI.dll @0x202a00000 image=0x3000 relocs=0
+[pack] mapped VERSION.dll @0x202b00000 image=0x3000 relocs=0
 [compat] --- kernel PE export lookup + import binding probe ---
 [imports] ntdll.dll : no import directory
 [imports] KERNEL32.dll SUMMARY: dlls=96 present=96 missing=0 | funcs=1262 resolved=1262 missing=0
@@ -204,7 +223,39 @@ loader: jumping to entry 0x000000001d8894aa
 [imports] VCRUNTIME140_1.dll SUMMARY: dlls=5 present=5 missing=0 | funcs=39 resolved=39 missing=0
 [imports] VCRUNTIME140_1.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
 [imports] python3.dll : no import directory
-[imports] BIND_ALL: attempted 13 additional modules (quiet mode)
+[imports] _sqlite3.pyd SUMMARY: dlls=6 present=6 missing=0 | funcs=253 resolved=253 missing=0
+[imports] _sqlite3.pyd STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] _ssl.pyd SUMMARY: dlls=10 present=10 missing=0 | funcs=399 resolved=399 missing=0
+[imports] _ssl.pyd STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] _socket.pyd SUMMARY: dlls=9 present=9 missing=0 | funcs=176 resolved=176 missing=0
+[imports] _socket.pyd STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] select.pyd SUMMARY: dlls=5 present=5 missing=0 | funcs=58 resolved=58 missing=0
+[imports] select.pyd STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] _bz2.pyd SUMMARY: dlls=6 present=6 missing=0 | funcs=75 resolved=75 missing=0
+[imports] _bz2.pyd STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] pyexpat.pyd SUMMARY: dlls=9 present=9 missing=0 | funcs=108 resolved=108 missing=0
+[imports] pyexpat.pyd STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] _hashlib.pyd SUMMARY: dlls=6 present=6 missing=0 | funcs=127 resolved=127 missing=0
+[imports] _hashlib.pyd STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] unicodedata.pyd SUMMARY: dlls=6 present=6 missing=0 | funcs=72 resolved=72 missing=0
+[imports] unicodedata.pyd STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] sqlite3.dll SUMMARY: dlls=8 present=8 missing=0 | funcs=131 resolved=131 missing=0
+[imports] sqlite3.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] libcrypto-3.dll SUMMARY: dlls=15 present=15 missing=0 | funcs=179 resolved=179 missing=0
+[imports] libcrypto-3.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] libssl-3.dll SUMMARY: dlls=10 present=10 missing=0 | funcs=542 resolved=542 missing=0
+[imports] libssl-3.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] libffi-8.dll SUMMARY: dlls=3 present=3 missing=0 | funcs=33 resolved=33 missing=0
+[imports] libffi-8.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] _ctypes.pyd SUMMARY: dlls=9 present=9 missing=0 | funcs=234 resolved=231 missing=3
+[imports] _ctypes.pyd STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] ole32.dll : no import directory
+[imports] oleaut32.dll : no import directory
+[imports] WS2_32.dll : no import directory
+[imports] CRYPT32.dll : no import directory
+[imports] IPHLPAPI.dll : no import directory
+[imports] VERSION.dll : no import directory
+[imports] BIND_ALL: attempted 32 additional modules (quiet mode)
 [imports]   python312.dll [loaded -> python312.dll] : 1/1 resolved
 [imports]   VCRUNTIME140.dll [loaded -> VCRUNTIME140.dll] : 5/5 resolved
 [imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 18/18 resolved
@@ -215,8 +266,8 @@ loader: jumping to entry 0x000000001d8894aa
 [imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 15/15 resolved
 [imports] python.exe SUMMARY: dlls=8 present=8 missing=0 | funcs=44 resolved=44 missing=0
 [imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
-[imports]   VERSION.dll MISSING_MODULE (alias=VERSION.dll, funcs=3)
-[imports]   WS2_32.dll MISSING_MODULE (alias=WS2_32.dll, funcs=3)
+[imports]   VERSION.dll [loaded -> VERSION.dll] : 3/3 resolved
+[imports]   WS2_32.dll [loaded -> WS2_32.dll] : 3/3 resolved
 [imports]   api-ms-win-core-path-l1-1-0.dll [loaded -> KernelBase.dll] : 2/2 resolved
 [imports]   bcrypt.dll [loaded -> bcrypt.dll] : 1/1 resolved
 [imports]   ADVAPI32.dll [loaded -> ADVAPI32.dll] : 21/21 resolved
@@ -234,8 +285,24 @@ loader: jumping to entry 0x000000001d8894aa
 [imports]   api-ms-win-crt-process-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
 [imports]   api-ms-win-crt-conio-l1-1-0.dll [loaded -> ucrtbase.dll] : 8/8 resolved
 [imports]   api-ms-win-crt-filesystem-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
-[imports] python312.dll SUMMARY: dlls=19 present=17 missing=2 | funcs=361 resolved=355 missing=6
+[imports] python312.dll SUMMARY: dlls=19 present=19 missing=0 | funcs=361 resolved=361 missing=0
 [imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[dll] hook python.exe: patched=1
+[dll] hook python312.dll: patched=8
+[dll] hook _sqlite3.pyd: patched=0
+[dll] hook _ssl.pyd: patched=0
+[dll] hook _socket.pyd: patched=0
+[dll] hook select.pyd: patched=0
+[dll] hook _bz2.pyd: patched=0
+[dll] hook pyexpat.pyd: patched=0
+[dll] hook _hashlib.pyd: patched=0
+[dll] hook unicodedata.pyd: patched=0
+[dll] hook sqlite3.dll: patched=4
+[dll] hook libcrypto-3.dll: patched=7
+[dll] hook libssl-3.dll: patched=1
+[dll] hook libffi-8.dll: patched=0
+[dll] hook _ctypes.pyd: patched=3
+[dll] loader hooks ready: thunks=0x50000000 modules=34 patched=1+8+15
 
 [tool] === NT10 tool PE probe (\compat\tool.exe, 2718648 bytes) ===
 [tool] PE machine=0x14c (I386) sections=5 optional_magic=0x10b

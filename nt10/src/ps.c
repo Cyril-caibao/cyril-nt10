@@ -592,7 +592,7 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
         if (vmm_user_alloc_pages(pp, 2, 0x7ULL | (1ULL << 63))) {
             u64 str = pp + 0x800;
             u64 image_path = str, curdir = str + 0x100, cmdline = str + 0x400;
-            u64 env = str + 0x200, title = str + 0x220, desktop = str + 0x260;
+            u64 env = pp + 0x1200, title = str + 0x220, desktop = str + 0x260;
             u32 n;
             memset((void *)pp, 0, 0x2000);
             static const char cmdstr[] = "\"C:\\Python312\\python.exe\" -c \"import re, collections, functools; print('stdlib-ok', re.sub('NT10','kernel','hello NT10'), collections.Counter('abracadabra').most_common(2), functools.reduce(lambda a,b:a+b, range(1,11)))\"";
@@ -601,7 +601,31 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
             n = ascii_to_utf16(image_path, "C:\\Python312\\python.exe");
             n = ascii_to_utf16(cmdline, cmduse);
             n = ascii_to_utf16(curdir, "C:\\Python312");
-            wr16(env, 0); wr16(env + 2, 0); /* empty environment block */
+            {
+                static const char *envs[] = {
+                    "PATH=C:\\Python312;C:\\Windows\\System32;C:\\Windows",
+                    "SystemRoot=C:\\Windows", "windir=C:\\Windows",
+                    "TEMP=C:\\temp", "TMP=C:\\temp",
+                    "COMSPEC=C:\\Windows\\System32\\cmd.exe",
+                    "PATHEXT=.COM;.EXE;.BAT;.CMD",
+                    "OS=Windows_NT", "NUMBER_OF_PROCESSORS=1",
+                    "HOMEDRIVE=C:", "HOMEPATH=\\",
+                    "USERPROFILE=C:\\Users\\user",
+                    "APPDATA=C:\\Users\\user\\AppData\\Roaming",
+                    "LOCALAPPDATA=C:\\Users\\user\\AppData\\Local",
+                    "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1",
+                    0
+                };
+                u32 eo = 0;
+                for (u32 ei = 0; envs[ei]; ei++) {
+                    const char *es = envs[ei];
+                    for (u32 ej = 0; es[ej]; ej++) { wr16(env + eo, (u16)(u8)es[ej]); eo += 2; }
+                    wr16(env + eo, 0); eo += 2;
+                }
+                wr16(env + eo, 0); eo += 2;
+                wr32(pp + 0x3F0, eo); /* EnvironmentSize */
+                kprintf("[ps] environment block @0x%llx bytes=%u\n", env, (u64)eo);
+            }
             n = ascii_to_utf16(title, "python.exe");
             n = ascii_to_utf16(desktop, "WinSta0\\Default");
             (void)n;

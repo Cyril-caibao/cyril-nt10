@@ -45,6 +45,9 @@ typedef struct _NT10_BOOT_INFO {
     u64 compat_tool_exe_size;
     u64 compat_cmdline;
     u64 compat_cmdline_size;
+    /* Round-5: seeded RAMFS directory tree payload (NT10TR01 TLV archive) */
+    u64 compat_tree;
+    u64 compat_tree_size;
 } NT10_BOOT_INFO;
 
 /* arch.c / arch.S */
@@ -143,6 +146,14 @@ u64 pe_entry_point(u64 base);
 u32 pe_module_count(void);
 int pe_module_get(u32 index, const char **name, u64 *base, u64 *image_size, u64 *entry);
 
+/* nt10_dll.c — preloaded module runtime loader hooks for CPython .pyd */
+void nt10_dll_init_hooks(void);
+int nt10_dll_patch_iat_function(const char *dllname, const char *fname, u64 newva);
+u64 nt10_dll_load_name(const char *path);
+u64 nt10_dll_get_handle(const char *path);
+u64 nt10_dll_lookup(u64 base, const char *name, int by_ordinal, u32 ordinal);
+int nt10_dll_name_for_base(u64 base, char *out, u64 cap);
+
 
 /* security.c — CFG / LoadConfig metadata and GFIDS validator */
 extern u64 g_nt10_image_base;
@@ -168,7 +179,7 @@ u64 sched_preemptions(void);
 u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6);
 int ring3_selftest(void);
 void python_attempt(void);
-void nt10_set_py_files(u64 zip, u64 zipsz, u64 pth, u64 pthsz);
+void nt10_set_py_files(u64 zip, u64 zipsz, u64 pth, u64 pthsz, u64 tree, u64 treesz);
 
 /* nt10krnl.c */
 void qemu_exit(u32 code);

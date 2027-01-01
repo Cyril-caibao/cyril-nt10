@@ -287,7 +287,7 @@ int vmm_user_unmap_page(u64 va) {
     u64 *pte = vmm_user_pte(va & ~0xFFFULL);
     u64 pa;
     if (!pte || !(*pte & 1ULL)) return 0;
-    pa = *pte & ~0xFFFULL;
+    pa = *pte & 0x000FFFFFFFFFF000ULL; /* strip present/flags and NX bit */
     *pte = 0;
     invlpg(va & ~0xFFFULL);
     if (pa) pmm_free_page(pa);
@@ -379,8 +379,10 @@ u64 vmm_user_commit(u64 base, u64 size, u64 flags) {
             if (!pa || !vmm_map_user_page(va, pa, flags)) {
                 u64 rollback;
                 if (pa) pmm_free_page(pa);
-                for (rollback = mapped_start; rollback < va; rollback += 0x1000ULL)
-                    vmm_user_unmap_page(rollback);
+                if (mapped_start) {
+                    for (rollback = mapped_start; rollback < va; rollback += 0x1000ULL)
+                        vmm_user_unmap_page(rollback);
+                }
                 return 0;
             }
             if (!mapped_start) mapped_start = va;

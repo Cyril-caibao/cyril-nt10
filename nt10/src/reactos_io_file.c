@@ -106,6 +106,19 @@ static void iof_free_file_object(PFILE_OBJECT fo)
     kfree(fo);
 }
 
+u64 nt10_io_file_handle_dup(u64 handle)
+{
+    PFILE_OBJECT fo = nt10_io_file_from_handle(handle);
+    if (!fo) return 0;
+    for (u32 i = 0; i < NT10_MAX_HANDLES; i++) {
+        if (!g_file_table[i]) {
+            g_file_table[i] = fo;
+            return NT10_IO_HANDLE_BASE + (u64)i * NT10_IO_HANDLE_STEP;
+        }
+    }
+    return 0;
+}
+
 PFILE_OBJECT nt10_io_file_from_handle(u64 handle)
 {
     if (handle < NT10_IO_HANDLE_BASE) return 0;
@@ -375,6 +388,9 @@ NTSTATUS nt10_io_close_handle(u64 handle)
     u64 d = handle - NT10_IO_HANDLE_BASE;
     u64 idx = d / NT10_IO_HANDLE_STEP;
     if (idx < NT10_MAX_HANDLES && g_file_table[idx] == fo) g_file_table[idx] = 0;
+    /* Still referenced by a duplicated handle?  Shared file object stays alive. */
+    for (u32 i = 0; i < NT10_MAX_HANDLES; i++)
+        if (g_file_table[i] == fo) return STATUS_SUCCESS;
     NTSTATUS st = iof_send_close(fo, IRP_MJ_CLEANUP);
     iof_send_close(fo, IRP_MJ_CLOSE);
     iof_free_file_object(fo);

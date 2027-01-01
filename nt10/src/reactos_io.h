@@ -685,6 +685,7 @@ NT10_IO_API u32 IoCheckQuerySetVolumeInformation(u32 cls, u32 len, u8 set);
 NT10_IO_API PFILE_OBJECT nt10_io_file_from_handle(u64 handle);
 NT10_IO_API u64 nt10_io_file_handle_alloc(PFILE_OBJECT fo);
 NT10_IO_API NTSTATUS nt10_io_close_handle(u64 handle);
+NT10_IO_API u64 nt10_io_file_handle_dup(u64 handle);
 NT10_IO_API NTSTATUS nt10_io_sys_create(const char *low_path, u64 access, u64 share, u64 disp, u64 opts, u64 attrs, u64 *out_handle, u64 *out_info);
 NT10_IO_API NTSTATUS nt10_io_sys_open(const char *low_path, u64 access, u64 share, u64 opts, u64 *out_handle, u64 *out_info);
 NT10_IO_API NTSTATUS nt10_io_read(PFILE_OBJECT fo, i64 *offset_ptr, void *buf, u32 len, u32 *done);
@@ -703,6 +704,7 @@ NT10_IO_API NTSTATUS nt10_io_path_to_device(const char *low_path, PDEVICE_OBJECT
 /* ---- RAMFS driver (reactos_ramfs.c) ---- */
 NT10_IO_API void nt10_ramfs_init(void);
 NT10_IO_API void nt10_ramfs_set_payload(u64 zip, u64 zipsz, u64 pth, u64 pthsz);
+NT10_IO_API void nt10_ramfs_set_tree(const u8 *tree, u64 treesz);
 
 /* ---- tests (reactos_io_selftest.c) ---- */
 NT10_IO_API int nt10_io_selftest(void);

@@ -287,6 +287,8 @@ typedef struct {
     u64 compat_tool_exe_size;
     u64 compat_cmdline;
     u64 compat_cmdline_size;
+    u64 compat_tree;
+    u64 compat_tree_size;
 } NT10_BOOT_INFO;
 
 static u64 apply_relocations(u8 *img, u32 reloc_rva, u32 reloc_size, u64 delta, int *ok) {
@@ -393,6 +395,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *ST) {
     u64 nls_locale_addr = 0, nls_locale_size = 0;
     u64 compat_flags = 0, flag_addr = 0, flag_size = 0;
     u64 tool_addr = 0, tool_size = 0, cmdline_addr = 0, cmdline_size = 0;
+    u64 tree_addr = 0, tree_size = 0;
 
     gConOut = ST ? ST->ConOut : 0;
     bs = ST ? (EFI_BOOT_SERVICES *)ST->BootServices : 0;
@@ -509,7 +512,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *ST) {
     }
 
     /* Preload original-Windows compatibility probe payloads (optional). */
-    if (load_optional_file(bs, root, L"\\compat\\python.exe", 1ULL << 20, &py_exe_addr, &py_exe_size) == EFI_SUCCESS)
+    if (load_optional_file(bs, root, L"\\compat\\python.exe", 16ULL << 20, &py_exe_addr, &py_exe_size) == EFI_SUCCESS)
         log_kv_dec("loader: compat python.exe bytes = ", py_exe_size);
     else
         py_exe_addr = py_exe_size = 0;
@@ -525,7 +528,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *ST) {
         log_kv_dec("loader: compat jvm.dll bytes = ", jvm_dll_size);
     else
         jvm_dll_addr = jvm_dll_size = 0;
-    if (load_optional_file(bs, root, L"\\compat\\modules.pak", 16ULL << 20, &compat_pack_addr, &compat_pack_size) == EFI_SUCCESS)
+    if (load_optional_file(bs, root, L"\\compat\\modules.pak", 32ULL << 20, &compat_pack_addr, &compat_pack_size) == EFI_SUCCESS)
         log_kv_dec("loader: compat modules.pak bytes = ", compat_pack_size);
     else
         compat_pack_addr = compat_pack_size = 0;
@@ -537,6 +540,10 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *ST) {
         log_kv_dec("loader: compat python312._pth bytes = ", pypth_size);
     else
         pypth_addr = pypth_size = 0;
+    if (load_optional_file(bs, root, L"\\compat\\tree.pak", 24ULL << 20, &tree_addr, &tree_size) == EFI_SUCCESS)
+        log_kv_dec("loader: compat tree.pak bytes = ", tree_size);
+    else
+        tree_addr = tree_size = 0;
     if (load_optional_file(bs, root, L"\\compat\\locale.nls", 4ULL << 20, &nls_locale_addr, &nls_locale_size) == EFI_SUCCESS)
         log_kv_dec("loader: compat locale.nls bytes = ", nls_locale_size);
     else
@@ -600,6 +607,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *ST) {
     bi.compat_flags = compat_flags;
     bi.compat_tool_exe = tool_addr; bi.compat_tool_exe_size = tool_size;
     bi.compat_cmdline = cmdline_addr; bi.compat_cmdline_size = cmdline_size;
+    bi.compat_tree = tree_addr; bi.compat_tree_size = tree_size;
 
     entry = (u64 (*)(NT10_BOOT_INFO *))(new_base + entry_rva);
     ser_puts("loader: jumping to entry ");

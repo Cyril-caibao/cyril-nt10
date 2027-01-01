@@ -8,12 +8,14 @@ OVMF=/usr/share/OVMF/OVMF_CODE_4M.fd
 cp -f env/OVMF_VARS_4M.fd build/OVMF_VARS_tool.fd
 cp -f dist/nt10krnl-esp.img build/esp_tool.img
 mcopy -o -i build/esp_tool.img build/tool/python312_sqlmap.zip ::/compat/python312.zip
-mcopy -o -i build/esp_tool.img build/tool/cmdline_sqlmap.txt ::/compat/cmdline.txt
+python3 env/make_tree_pak.py build/tool/sqlmap_root build/tool/tree.pak
+mcopy -o -i build/esp_tool.img build/tool/tree.pak ::/compat/tree.pak
+mcopy -o -i build/esp_tool.img build/tool/cmdline_sqlmap_tree.txt ::/compat/cmdline.txt
 printf '1' > build/python_mode.flag
 mcopy -o -i build/esp_tool.img build/python_mode.flag ::/compat/python_mode.flag
 rm -f logs/qemu_sqlmap_serial.log
 set +e
-timeout 90 qemu-system-x86_64 -machine q35 -m 512 -smp 1 -display none \
+timeout 240 qemu-system-x86_64 -machine q35 -m 512 -smp 1 -display none \
   -serial file:logs/qemu_sqlmap_serial.log \
   -drive if=pflash,format=raw,readonly=on,file="$OVMF" \
   -drive if=pflash,format=raw,file=build/OVMF_VARS_tool.fd \

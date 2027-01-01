@@ -15,6 +15,7 @@ extern void nt10_enter_ring3(u64 entry, u64 user_rsp, u64 teb_va);
 /* ReactOS-ported I/O manager + RAMFS (reactos_iomgr.c / reactos_io_file.c / reactos_ramfs.c) */
 extern void nt10_io_init(void);
 extern void nt10_ramfs_set_payload(u64 zip, u64 zipsz, u64 pth, u64 pthsz);
+extern void nt10_ramfs_set_tree(const u8 *tree, u64 treesz);
 extern int nt10_io_sys_create(const char *low_path, u64 access, u64 share, u64 disp, u64 opts, u64 attrs, u64 *out_handle, u64 *out_info);
 extern int nt10_io_sys_open(const char *low_path, u64 access, u64 share, u64 opts, u64 *out_handle, u64 *out_info);
 extern void *nt10_io_file_from_handle(u64 handle);
@@ -29,6 +30,7 @@ extern int nt10_io_query_directory_ex(void *fo, u32 cls, void *buf, u32 len, voi
 extern int nt10_io_query_full_attributes(const char *low_path, void *info, u32 len);
 extern int nt10_io_query_attributes(const char *low_path, void *info, u32 len);
 extern int nt10_io_close_handle(u64 handle);
+extern u64 nt10_io_file_handle_dup(u64 handle);
 static void fs_iosb(u64 iosb, u64 status, u64 info);
 #define NT10_IO_HANDLE_BASE 0x50000ULL
 #define NT10_IO_HANDLE_LIMIT (NT10_IO_HANDLE_BASE + 64ULL * 4ULL)
@@ -111,6 +113,111 @@ static int user_ptr_ok(u64 addr, u64 len) {
         va += 0x1000ULL;
     }
     return 1;
+}
+
+static int sys_read_user_cstr(u64 ptr, char *out, u64 cap) {
+    if (!ptr || !cap) return 0;
+    for (u64 i = 0; i + 1 < cap; i++) {
+        if (!user_ptr_ok(ptr + i, 1)) { out[i] = 0; return 0; }
+        char c = *(volatile char *)(ptr + i);
+        out[i] = c;
+        if (!c) return 1;
+    }
+    out[cap - 1] = 0;
+    return 0;
+}
+
+static int sys_read_user_wstr_ascii(u64 ptr, char *out, u64 cap) {
+    if (!ptr || !cap) return 0;
+    for (u64 i = 0; i + 1 < cap; i++) {
+        u64 at = ptr + i * 2;
+        if (at < ptr || !user_ptr_ok(at, 2)) { out[i] = 0; return 0; }
+        u16 c = *(volatile u16 *)at;
+        if (!c) { out[i] = 0; return 1; }
+        out[i] = (c < 0x80) ? (char)c : '?';
+    }
+    out[cap - 1] = 0;
+    return 0;
+}
+
+static u64 sys_dll_load_w(u64 path, u64 hfile, u64 flags) {
+    char nm[512];
+    (void)hfile; (void)flags;
+    if (!sys_read_user_wstr_ascii(path, nm, sizeof(nm))) return 0;
+    return nt10_dll_load_name(nm);
+}
+static u64 sys_dll_load_a(u64 path, u64 hfile, u64 flags) {
+    char nm[512];
+    (void)hfile; (void)flags;
+    if (!sys_read_user_cstr(path, nm, sizeof(nm))) return 0;
+    return nt10_dll_load_name(nm);
+}
+static u64 sys_dll_get_proc(u64 hmod, u64 name) {
+    if (name && name < 0x10000ULL) return nt10_dll_lookup(hmod, 0, 1, (u32)name);
+    char nm[256];
+    if (!sys_read_user_cstr(name, nm, sizeof(nm))) return 0;
+    return nt10_dll_lookup(hmod, nm, 0, 0);
+}
+static u64 sys_dll_get_handle_w(u64 path) {
+    char nm[512];
+    if (!path) return nt10_dll_get_handle(0);
+    if (!sys_read_user_wstr_ascii(path, nm, sizeof(nm))) return 0;
+    return nt10_dll_get_handle(nm);
+}
+static u64 sys_dll_get_handle_a(u64 path) {
+    char nm[512];
+    if (!path) return nt10_dll_get_handle(0);
+    if (!sys_read_user_cstr(path, nm, sizeof(nm))) return 0;
+    return nt10_dll_get_handle(nm);
+}
+static u64 sys_dll_get_file_name_w(u64 hmod, u64 buf, u64 size) {
+    char name[96], full[160];
+    u64 base = hmod ? hmod : pe_find_module("python.exe");
+    if (!size || !buf) return 0;
+    if (!nt10_dll_name_for_base(base, name, sizeof(name))) return 0;
+    const char *pfx = "C:\\Python312\\";
+    u64 k = 0;
+    while (pfx[k] && k + 1 < sizeof(full)) { full[k] = pfx[k]; k++; }
+    u64 j = 0;
+    while (name[j] && k + 1 < sizeof(full)) { full[k++] = name[j++]; }
+    full[k] = 0;
+    if (k + 1 > size) return 0;
+    if (!user_ptr_ok(buf, (k + 1) * 2)) return 0;
+    for (u64 i = 0; i <= k; i++) *(volatile u16 *)(buf + i * 2) = (u16)(u8)full[i];
+    return k;
+}
+
+static u64 sys_dll_get_handle_ex_w(u64 flags, u64 name_or_addr, u64 phmod) {
+    u64 h = 0;
+    u64 fl = flags & 0xFFFFFFFFULL;
+    if (!phmod || !user_ptr_ok(phmod, 8)) return 0;
+    if (fl & 0x4ULL) { /* GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS */
+        u32 n = pe_module_count();
+        for (u32 i = 0; i < n; i++) {
+            u64 mb = 0, msz = 0;
+            if (pe_module_get(i, 0, &mb, &msz, 0) && name_or_addr >= mb &&
+                name_or_addr < mb + msz) { h = mb; break; }
+        }
+        if (!h) return 0;
+    } else {
+        char nm[512];
+        if (!name_or_addr) h = nt10_dll_get_handle(0);
+        else if (!sys_read_user_wstr_ascii(name_or_addr, nm, sizeof(nm))) return 0;
+        else h = nt10_dll_get_handle(nm);
+        if (!h) return 0;
+    }
+    *(volatile u64 *)phmod = h;
+    return 1;
+}
+
+static u64 sys_duplicate_object(u64 sp, u64 sh, u64 tp, u64 out, u64 access, u64 opts) {
+    (void)sp; (void)tp; (void)access; (void)opts;
+    if (!out || !user_ptr_ok(out, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    u64 nh = 0;
+    if (io_handle_is_new(sh)) nh = nt10_io_file_handle_dup(sh);
+    if (!nh) nh = sh; /* best-effort for non-I/O-manager handles */
+    *(volatile u64 *)out = nh;
+    return NT_STATUS_SUCCESS;
 }
 
 static u64 protect_to_pte(u64 protect) {
@@ -226,7 +333,7 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
     if ((alloc_type & 0x1000ULL) && !(alloc_type & 0x2000ULL)) {
         u64 hint = base & ~0xFFFULL;
         if (!hint) return NT_STATUS_INVALID_PARAMETER;
-        if (!vmm_user_commit(hint, aligned_size, flags)) return NT_STATUS_CONFLICTING_ADDRESSES;
+        if (!vmm_user_commit(hint, aligned_size, flags)) { kprintf("[mm] commit FAILED base=0x%llx size=0x%llx\n", hint, aligned_size); return NT_STATUS_CONFLICTING_ADDRESSES; }
         *(volatile u64 *)base_ptr = hint;
         *(volatile u64 *)size_ptr = aligned_size;
         g_r3_mem_alloc_count++;
@@ -584,12 +691,13 @@ static u64 g_fs_pyzip_size;
 static const u8 *g_fs_pypth;
 static u64 g_fs_pypth_size;
 
-void nt10_set_py_files(u64 zip, u64 zipsz, u64 pth, u64 pthsz) {
+void nt10_set_py_files(u64 zip, u64 zipsz, u64 pth, u64 pthsz, u64 tree, u64 treesz) {
     g_fs_pyzip = (const u8 *)zip; g_fs_pyzip_size = zipsz;
     g_fs_pypth = (const u8 *)pth; g_fs_pypth_size = pthsz;
     nt10_io_init();
     nt10_ramfs_set_payload(zip, zipsz, pth, pthsz);
-    kprintf("[fs] python312.zip=0x%llx/%llu python312._pth=0x%llx/%llu (io/ramfs payload updated)\n", zip, zipsz, pth, pthsz);
+    nt10_ramfs_set_tree((const u8 *)tree, treesz);
+    kprintf("[fs] python312.zip=0x%llx/%llu python312._pth=0x%llx/%llu tree=0x%llx/%llu (io/ramfs payload updated)\n", zip, zipsz, pth, pthsz, tree, treesz);
 }
 
 static void fs_oa_lower(u64 oa, char *out, unsigned cap) {
@@ -1825,6 +1933,19 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
         return reactos_desktop_syscall(nr, a1, a2, a3, a4, a5, a6);
     switch (nr) {
     case 0x33: return sys_open_file(a1, a2, a3, a4, a5, a6);
+    case 0x1f0: return sys_dll_load_w(a1, a2, a3);
+    case 0x1f1: return sys_dll_get_proc(a1, a2);
+    case 0x1f2: return 1; /* FreeLibrary: preloaded module kept mapped */
+    case 0x1f3: return sys_dll_load_a(a1, a2, a3);
+    case 0x1f4: return sys_dll_get_handle_w(a1);
+    case 0x1f5: return sys_dll_get_file_name_w(a1, a2, a3);
+    case 0x1f6: return sys_dll_get_handle_a(a1);
+    case 0x1f7: return 0xA1D1ULL; /* AddDllDirectory cookie */
+    case 0x1f8: return 1;         /* RemoveDllDirectory */
+    case 0x1f9: return sys_dll_get_handle_ex_w(a1, a2, a3);
+    case 0x5c: /* NtSetInformationObject: accept handle flag changes (inherit/protect) */
+        return NT_STATUS_SUCCESS;
+    case 0x3c: return sys_duplicate_object(a1, a2, a3, a4, a5, a6);
     case 0x143: return sys_query_directory_file(a1, a2, a3, a4, a5, a6, 1);
     case 0x35: return sys_query_directory_file(a1, a2, a3, a4, a5, a6, 0);
     case 0x121: return NT_STATUS_NOT_IMPLEMENTED; /* disabled */
@@ -2039,6 +2160,18 @@ void python_attempt(void) {
             kprintf("[python] seeded KernelBase gAnsiCodePage/gOemCodePage = 65001\n");
         }
     }
+    /* ntdll FLS bookkeeping: on a normal Windows process ntdll's loader init has
+     * already formed the empty FlsListHead list (self-linked at +0x16d338/+0x16d340).
+     * Because NT10 maps ntdll from a pack without running its DllMain, RtlFlsSetValue
+     * dereferenced a NULL list head (cr2=0) when msedge_elf.dll's DllMain ran. */
+    {
+        u64 ntdll = pe_find_module("ntdll.dll");
+        if (ntdll) {
+            *(volatile u64 *)(ntdll + 0x16d338ULL) = ntdll + 0x16d338ULL;
+            *(volatile u64 *)(ntdll + 0x16d340ULL) = ntdll + 0x16d338ULL;
+            kprintf("[python] seeded ntdll FLS list head @0x%llx\n", ntdll + 0x16d338ULL);
+        }
+    }
     /* E8-style: for each DLL with non-zero entry, call DllMain(base, 1, 0). */
     for (i = 0; i < sizeof(init_mods) / sizeof(init_mods[0]); i++) {
         u64 mbase = pe_find_module(init_mods[i]);
@@ -2079,6 +2212,40 @@ void python_attempt(void) {
             code[p++] = 0x49; code[p++] = 0x89; code[p++] = 0x03;
             code[p++] = 0x49; code[p++] = 0xBB; *(u64 *)(code + p) = ntdll + 0x16cc58ULL; p += 8;
             code[p++] = 0x41; code[p++] = 0xC7; code[p++] = 0x03; *(u32 *)(code + p) = 0; p += 4;
+        }
+    }
+    /* Run CRT/DllMain(PROCESS_ATTACH) for the preloaded extension/CRT modules.
+     * Our LoadLibraryExW hook returns already-mapped images; Windows would have
+     * invoked each dependency's DllMain during LoadLibrary. In particular
+     * libcrypto/libssl/pyd modules initialize their __scrt_onexit_table there,
+     * which OpenSSL atexit registration requires. Dependency-safe order. */
+    {
+        static const char *post_init_mods[] = {
+            "sqlite3.dll", "libcrypto-3.dll", "libssl-3.dll",
+            "_socket.pyd", "select.pyd", "_ssl.pyd", "_hashlib.pyd",
+            "_sqlite3.pyd", "_bz2.pyd", "pyexpat.pyd", "unicodedata.pyd",
+            "libffi-8.dll", "_ctypes.pyd", "msedge_elf.dll"
+        };
+        for (i = 0; i < sizeof(post_init_mods) / sizeof(post_init_mods[0]); i++) {
+            u64 mbase = pe_find_module(post_init_mods[i]);
+            u64 m_entry = mbase ? pe_entry_point(mbase) : 0;
+            if (!mbase || !m_entry) continue;
+            kprintf("[python] post-init %s: DllMain @ 0x%llx (base 0x%llx)\n",
+                    post_init_mods[i], m_entry, mbase);
+            code[p++] = 0x49; code[p++] = 0xBB;
+            *(u64 *)(code + p) = 0x70030848ULL; p += 8;
+            code[p++] = 0x41; code[p++] = 0xC7; code[p++] = 0x03;
+            *(u32 *)(code + p) = (u32)(16 + i); p += 4;
+            code[p++] = 0x48; code[p++] = 0xB9;
+            *(u64 *)(code + p) = mbase; p += 8;
+            code[p++] = 0xBA; *(u32 *)(code + p) = 1; p += 4;
+            code[p++] = 0x45; code[p++] = 0x31; code[p++] = 0xC0;
+            code[p++] = 0x48; code[p++] = 0xB8;
+            *(u64 *)(code + p) = m_entry; p += 8;
+            code[p++] = 0xFF; code[p++] = 0xD0;
+            code[p++] = 0x49; code[p++] = 0xBB;
+            *(u64 *)(code + p) = 0x70030800ULL + (16ULL + i) * 8ULL; p += 8;
+            code[p++] = 0x49; code[p++] = 0x89; code[p++] = 0x03;
         }
     }
     /* KernelBase DllMain aborts early at CsrClientConnectToServer (no CSRSS yet),
@@ -2143,11 +2310,8 @@ void python_attempt(void) {
         u32 si;
         for (si = 0; si < sizeof(rng_stub); si++) *(volatile u8 *)(stub_va + si) = rng_stub[si];
         {
-            u64 py312 = pe_find_module("python312.dll");
-            if (py312) {
-                *(volatile u64 *)(py312 + 0x280bd0ULL) = stub_va;
-                kprintf("[python] patched python312 IAT BCryptGenRandom -> RNG stub @0x%llx\n", stub_va);
-            }
+            int rngp = nt10_dll_patch_iat_function("bcrypt.dll", "BCryptGenRandom", stub_va);
+            kprintf("[python] patched BCryptGenRandom IAT -> RNG stub @0x%llx (slots=%d)\n", stub_va, rngp);
         }
     }
     /* Match Windows x64 entry ABI: RSP % 16 == 8 on entry to the PE entry point. */

@@ -11,7 +11,7 @@ extern void *memcpy(void *d, const void *s, u64 n);
 extern void *memset(void *d, int c, u64 n);
 extern void kfree(void *p);
 
-#define RF_MAX_NODES 96
+#define RF_MAX_NODES 2048
 #define RF_NAME_MAX 64
 #define STATUS_ACCESS_DENIED_RF 0xC0000022u
 #define FILE_DELETE_ON_CLOSE_RF 0x00001000u
@@ -43,6 +43,8 @@ static u64 g_rf_pyzip;
 static u64 g_rf_pyzip_sz;
 static u64 g_rf_pypth;
 static u64 g_rf_pypth_sz;
+static const u8 *g_rf_tree;
+static u64 g_rf_tree_sz;
 
 static u64 g_rf_rz = 0;
 static u64 g_rf_wz = 0;
@@ -127,7 +129,16 @@ static rf_node_t *rf_node_alloc(rf_node_t *parent, const char *name, int is_dir)
         n->is_dir = is_dir ? 1 : 0;
         n->id = g_rf_next_id++;
         n->attrs = is_dir ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL;
-        rf_copy_low(n->name, sizeof(n->name), name ? name : "");
+        {
+            u32 ni = 0;
+            const char *ns = name ? name : "";
+            for (; ns[ni] && ni + 1 < sizeof(n->name); ni++) {
+                char c = ns[ni];
+                if (c == '/') c = '\\';
+                n->name[ni] = c;
+            }
+            n->name[ni] = 0;
+        }
         n->parent = parent;
         return n;
     }
@@ -180,6 +191,60 @@ static void rf_apply_payload(void)
     }
 }
 
+/* Round-5: seed real files/dirs into the RAMFS from the NT10TR01 TLV tree
+ * payload loaded by the UEFI loader (compat\tree.pak).  Each entry carries its
+ * own data pointer inside the loaded blob; nodes are read-only (owned=0). */
+static void rf_apply_tree(void)
+{
+    const u8 *p = g_rf_tree;
+    u64 rem = g_rf_tree_sz, off = 0;
+    u32 count, i;
+    if (!p || rem < 16) return;
+    if (p[0] != 'N' || p[1] != 'T' || p[2] != '1' || p[3] != '0' ||
+        p[4] != 'T' || p[5] != 'R' || p[6] != '0' || p[7] != '1')
+        return;
+    count = (u32)p[8] | ((u32)p[9] << 8) | ((u32)p[10] << 16) | ((u32)p[11] << 24);
+    off = 16;
+    for (i = 0; i < count && off + 8 <= rem; i++) {
+        u32 plen = (u32)p[off] | ((u32)p[off+1] << 8) | ((u32)p[off+2] << 16) | ((u32)p[off+3] << 24);
+        u32 dlen = (u32)p[off+4] | ((u32)p[off+5] << 8) | ((u32)p[off+6] << 16) | ((u32)p[off+7] << 24);
+        off += 8;
+        if (!plen || plen > 250 || off + plen + dlen > rem) break;
+        const char *path = (const char *)(p + off);
+        const u8 *data = p + off + plen;
+        off += plen + dlen;
+        /* walk/create directory components */
+        char comp[64];
+        rf_node_t *cur = g_rf_root;
+        u32 ci = 0, k, ok = 1;
+        for (k = 0; k <= plen; k++) {
+            char c = (k < plen) ? path[k] : 0;
+            if (c == '/' || c == '\\' || c == 0) {
+                if (ci == 0) continue;
+                comp[ci] = 0; ci = 0;
+                int last = (k >= plen);
+                rf_node_t *child = rf_find_child(cur, comp);
+                if (!child) {
+                    child = rf_node_alloc(cur, comp, last ? 0 : 1);
+                    if (!child) { ok = 0; break; }
+                    if (!last) child->attrs = FILE_ATTRIBUTE_DIRECTORY;
+                } else if (!last && !child->is_dir) { ok = 0; break; }
+                cur = child;
+            } else if (ci + 1 < sizeof(comp)) {
+                comp[ci++] = c;
+            }
+        }
+        if (ok && cur && !cur->is_dir) {
+            cur->payload_kind = 0;
+            cur->payload = (u8 *)data;
+            cur->size = dlen;
+            cur->alloc = (dlen + 0xFFFULL) & ~0xFFFULL;
+            cur->owned = 0;
+        }
+    }
+    kprintf("[ramfs] tree payload seeded entries=%u\n", count);
+}
+
 static rf_node_t *rf_seed_file(rf_node_t *dir, const char *name, u32 kind)
 {
     rf_node_t *n = rf_node_alloc(dir, name, 0);
@@ -211,8 +276,23 @@ static void rf_seed(void)
         rf_seed_file(p, "python3.dll", 0);
         rf_seed_file(p, "vcruntime140.dll", 0);
         rf_seed_file(p, "vcruntime140_1.dll", 0);
+        /* CPython extension modules preloaded via NT10PK01 pack: directory
+         * entries let importlib FileFinder discover them; LoadLibraryExW is
+         * hooked to return the mapped image base. */
+        rf_seed_file(p, "_sqlite3.pyd", 0);
+        rf_seed_file(p, "_ssl.pyd", 0);
+        rf_seed_file(p, "_socket.pyd", 0);
+        rf_seed_file(p, "select.pyd", 0);
+        rf_seed_file(p, "_bz2.pyd", 0);
+        rf_seed_file(p, "pyexpat.pyd", 0);
+        rf_seed_file(p, "_hashlib.pyd", 0);
+        rf_seed_file(p, "unicodedata.pyd", 0);
+        rf_seed_file(p, "_ctypes.pyd", 0);
+        rf_seed_file(p, "libffi-8.dll", 0);
+        rf_seed_file(p, "sqlite3.dll", 0);
     }
     rf_apply_payload();
+    rf_apply_tree();
 }
 
 /* normalize relative path and resolve existing node (NULL if not found) */
@@ -966,4 +1046,10 @@ void nt10_ramfs_set_payload(u64 zip, u64 zipsz, u64 pth, u64 pthsz)
     g_rf_pyzip = zip; g_rf_pyzip_sz = zipsz;
     g_rf_pypth = pth; g_rf_pypth_sz = pthsz;
     if (g_rf_root) rf_apply_payload();
+}
+
+void nt10_ramfs_set_tree(const u8 *tree, u64 treesz)
+{
+    g_rf_tree = tree; g_rf_tree_sz = treesz;
+    if (g_rf_root && tree && treesz) rf_apply_tree();
 }

@@ -206,6 +206,21 @@ static int pe_alias_dll(const char *name, char *out, u64 cap) {
         pe_copy_name(out, cap, "KernelBase.dll");
         return 1;
     }
+    /* Win32 LoadLibrary accepts module names without the ".dll" suffix. */
+    {
+        const char *base = name;
+        int has_dot = 0;
+        for (const char *p = name; *p; p++) {
+            if (*p == '\\' || *p == '/' || *p == ':') { base = p + 1; has_dot = 0; }
+            else if (*p == '.') has_dot = 1;
+        }
+        if (!has_dot && *base) {
+            u64 k = 0;
+            while (name[k] && k + 5 < cap) { out[k] = name[k]; k++; }
+            out[k++] = '.'; out[k++] = 'd'; out[k++] = 'l'; out[k++] = 'l'; out[k] = 0;
+            return 1;
+        }
+    }
     pe_copy_name(out, cap, name);
     return 0;
 }
@@ -358,7 +373,7 @@ int pe_load_package(const u8 *pak, u64 size) {
         return 0;
     }
     count = rd32(pak + 8);
-    if (count == 0 || count > 32 || 16 + (u64)count * 80ULL > size) {
+    if (count == 0 || count > PE_MAX_MODULES || 16 + (u64)count * 80ULL > size) {
         kprintf("[pack] invalid count=%u size=%llu\n", (u64)count, size);
         return 0;
     }

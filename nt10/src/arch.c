@@ -330,13 +330,21 @@ void isr_dispatch(void *frame_ptr) {
                         *(volatile u32 *)0x2006ef460ULL,
                         *(volatile u32 *)0x2006ef464ULL,
                         *(volatile u32 *)0x2006f0178ULL);
-                {
-                    u64 *iv = (u64 *)0x70030880ULL;
-                    int j;
-                    kprintf("  xi ret:");
-                    for (j = 0; j < 16; j++) kprintf(" %llx", iv[j]);
-                    kprintf("\n");
+                kprintf("  regs2: r10=%llx r11=%llx r12=%llx r13=%llx r14=%llx r15=%llx\n",
+                        f->r10, f->r11, f->r12, f->r13, f->r14, f->r15);
+                if (f->r12 >= 0x10000ULL && f->r12 < 0x800000000000ULL) {
+                    const char *nm = (const char *)f->r12;
+                    kprintf("  r12str: %.32s\n", nm);
                 }
+                kprintf("  tlsdbg: flag=%x key=%x slot5=%llx slot0=%llx slot1=%llx slot2=%llx slot3=%llx slot4=%llx slot6=%llx\n",
+                        *(volatile u32 *)0x201fbf410ULL, *(volatile u32 *)0x201fbf40cULL,
+                        *(volatile u64 *)(0x7ffde000ULL + 0x1480 + 5*8),
+                        *(volatile u64 *)(0x7ffde000ULL + 0x1480 + 0*8),
+                        *(volatile u64 *)(0x7ffde000ULL + 0x1480 + 1*8),
+                        *(volatile u64 *)(0x7ffde000ULL + 0x1480 + 2*8),
+                        *(volatile u64 *)(0x7ffde000ULL + 0x1480 + 3*8),
+                        *(volatile u64 *)(0x7ffde000ULL + 0x1480 + 4*8),
+                        *(volatile u64 *)(0x7ffde000ULL + 0x1480 + 6*8));
             }
         }
         kprintf("NT10_USER_EXCEPTION vector=%u rip=0x%llx\n", (u64)vec, f->rip);

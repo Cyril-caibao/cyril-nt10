@@ -30,7 +30,7 @@ for src in nt10krnl arch mm lib syscall pe ps security sched ntapi ntdata \
              compat_fsrtl compat_ob compat_misc compat_pool compat_dbg compat_vf \
              compat_bgfx compat_trace compat_kva compat_sections compat_init compat_dispatch compat_data \
              compat_more_rtl compat_more_ke compat_more_io compat_more_sys \
-             compat_more_rtl2 compat_more_fs2 compat_more_hal compat_crt compat_final_gap reactos_rtl_tree reactos_rtl_ext reactos_lookas reactos_registry reactos_desktop reactos_unwind reactos_dynfntbl reactos_except reactos_port_selftest reactos_iomgr reactos_io_file reactos_ramfs reactos_io_selftest; do
+             compat_more_rtl2 compat_more_fs2 compat_more_hal compat_crt compat_final_gap reactos_rtl_tree reactos_rtl_ext reactos_lookas reactos_registry reactos_desktop reactos_unwind reactos_dynfntbl reactos_except reactos_port_selftest reactos_iomgr reactos_io_file reactos_ramfs reactos_io_selftest nt10_dll; do
   echo "  - src/$src.c"
   $CLANG "${CFLAGS_CFG[@]}" -c "src/$src.c" -o "build/m1/$src.obj"
 done
@@ -66,7 +66,7 @@ $LLD /machine:x64 /entry:nt10_stack_entry /subsystem:native /nodefaultlib \
       build/m1/compat_vf.obj build/m1/compat_bgfx.obj build/m1/compat_trace.obj build/m1/compat_kva.obj \
       build/m1/compat_sections.obj build/m1/compat_init.obj build/m1/compat_dispatch.obj build/m1/compat_data.obj build/m1/compat_more_rtl.obj \
       build/m1/compat_more_ke.obj build/m1/compat_more_io.obj build/m1/compat_more_sys.obj \
-      build/m1/compat_more_rtl2.obj build/m1/compat_more_fs2.obj build/m1/compat_more_hal.obj build/m1/compat_crt.obj build/m1/compat_final_gap.obj build/m1/reactos_rtl_tree.obj build/m1/reactos_rtl_ext.obj build/m1/reactos_lookas.obj build/m1/reactos_registry.obj build/m1/reactos_desktop.obj build/m1/reactos_unwind.obj build/m1/reactos_unwind_asm.obj build/m1/reactos_dynfntbl.obj build/m1/reactos_except.obj build/m1/reactos_port_selftest.obj build/m1/reactos_iomgr.obj build/m1/reactos_io_file.obj build/m1/reactos_ramfs.obj build/m1/reactos_io_selftest.obj build/m1/retpol.obj build/m1/imageinfo.obj
+      build/m1/compat_more_rtl2.obj build/m1/compat_more_fs2.obj build/m1/compat_more_hal.obj build/m1/compat_crt.obj build/m1/compat_final_gap.obj build/m1/reactos_rtl_tree.obj build/m1/reactos_rtl_ext.obj build/m1/reactos_lookas.obj build/m1/reactos_registry.obj build/m1/reactos_desktop.obj build/m1/reactos_unwind.obj build/m1/reactos_unwind_asm.obj build/m1/reactos_dynfntbl.obj build/m1/reactos_except.obj build/m1/reactos_port_selftest.obj build/m1/reactos_iomgr.obj build/m1/reactos_io_file.obj build/m1/reactos_ramfs.obj build/m1/reactos_io_selftest.obj build/m1/nt10_dll.obj build/m1/retpol.obj build/m1/imageinfo.obj
 
 echo "[4/7] pe10_post: PE10 headers, 5-byte GFIDS section, relocs, CodeView+REPRO, checksum"
 python3 env/pe10_post.py build/pe10/nt10krnl_lld.exe build/pe10/nt10krnl.map build/pe10/nt10krnl_unsigned.exe --pdb-name nt10krnl.pdb
@@ -82,6 +82,7 @@ x86_64-w64-mingw32-gcc -ffreestanding -fno-builtin -fno-stack-protector -mno-sta
       -o build/BOOTX64.EFI src/uefi_loader.c
 
 echo "[7/7] build FAT16 ESP image (64 MiB) with compat probe payloads"
+python3 env/build_stub_dlls.py >/dev/null
 python3 env/make_compat_pak.py build/compat/modules.pak >/dev/null
 dd if=/dev/zero of=build/esp.img bs=1M count=64 status=none
 mkfs.vfat -F 16 -n NT10ESP build/esp.img >/dev/null

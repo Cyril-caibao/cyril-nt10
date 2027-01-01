@@ -351,3 +351,13 @@ sudo bash env/setup_env.sh          # 安装 qemu-system-x86/ovmf/mingw/mtools/d
 - 回归：`logs/qemu_round4_m1.log`（reactos-port 18 项 PASS、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`）；`logs/qemu_round4_python.log`（原版 Python 经新 I/O/RAMFS 路径运行，`stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`、`PYTHON_ATTEMPT_EXIT status=0`）。
 - sqlmap/nmap 重测：sqlmap 仍卡在 `.pyd` 扩展（无运行时 DLL 加载器）+ `time.strftime` OSError 22，exit 1 → 不能跑；nmap 仍为 PE32 i386 `RESULT=UNSUPPORTED_MACHINE` 且缺 25 DLL → 不能跑（`logs/qemu_round4_sqlmap.out`、`logs/qemu_round4_nmap.out`）。
 - 仍存缺口：无真实 Windows 内核驱动加载器（IoCallDriver 仅分发 NT10 轻量驱动）、无 NTFS/FAT/Cc/PnP/Power/卷挂载管理器、无 Win32k/GDI/USER/explorer 实装、无 hive 持久化、无运行时 DLL 加载器/WoW64/Winsock/AFD/TCP-IP/SCM/COM/WMI、ucrt time.strftime EINVAL 未修。
+
+
+### 9.15 2027-01-01 第十四轮（分支 `nt10-exc-seh-port` 独立副本）：运行时 DLL/.pyd 加载器 + sqlmap 跑通 + Edge 内核环境探查 + Nmap 复测
+
+- 运行时加载：`nt10_dll.c/h` 新增通用 IAT 函数补丁 `nt10_dll_patch_iat_function()`（BCryptGenRandom → XorShift64 ring3 RNG stub 0x70030e00）；`syscall.c` post-init 扩展至 `libffi-8.dll`/`_ctypes.pyd`/可选 `msedge_elf.dll`；`pe.c` 模块上限 48、无扩展名 DLL 自动补 `.dll`；`ps.c` 构造 762 字节 UTF-16 环境块；`reactos_ramfs.c` 保留原始文件名大小写并种子 `_ctypes.pyd`/`libffi-8.dll`；`build_stub_dlls.py` 新增 CRYPT32 空证书库成功返回、ole32/oleaut32、WS2_32 `InetPtonW`/`InetNtopW`。
+- sqlmap：完整 `sqlmap_root` 784 文件 → `tree.pak`（14,524,305 B），QEMU 实测 `--version` 成功输出 `1.10.12.501#dev`，`PYTHON_ATTEMPT_EXIT status=0`（`logs/qemu_sqlmap_serial.log`）。
+- Edge：下载官方 Enterprise x64 159.0.4402.78 MSI（295,714,816 B SHA-256 `6790c7b0…bd26`），经 Wine 提取 + 7z 展开得到 `msedge.exe`/`msedge.dll`/`msedge_elf.dll`。REA 取证：msedge.exe 19 DLL/269 导入 + 16 DLL/158 延迟；msedge.dll 75 DLL/1604 导入；msedge_elf.dll 239 导入/109 延迟。QEMU 探测：UEFI `python.exe` 槽上限 1→16 MiB，Edge 模块包 `env/make_edge_pak.py`（26 模块）＋`bcryptprimitives.dll!ProcessPrng` 桩；内核在进入 ring3 前初始化 `ntdll+0x16d338/+0x16d340` FLS 自链表头（修复 `RtlFlsSetValue` cr2=0）。结果：已进入 msedge.exe 入口与 `msedge_elf.dll` DllMain，随后在 `msedge_elf.dll+0x290b34` 触发 Chromium ImmediateCrash（vector 13 code 0x3b）；仍不能启动，阻塞于 Win32k/GDI/USER/COM/WinRT/CSRSS 等缺失。
+- Nmap：仍为 PE32 i386 `RESULT=UNSUPPORTED_MACHINE`（无 WoW64）；官方无 win64 包；25 DLL/491 导入 + wpcap/packet 延迟导入。
+- 构建：`logs/build_round5_edge3.log` rc=0；`dist/nt10krnl.exe` 920,208 B SHA-256 `6d1e96b7f564847e6c42860b2a0e8b7f12b999a1af2eeae6865807469de41357`；33 节/导出 3,163/异常函数 1,130/重定位 10,126；`nt10krnl-esp.img` `a0162bb8b401c036d16c8c7517b00885bd89b47278b72b8b6bdf60aac73e3ca3`。
+- 回归：原版 python `PYTHON_ATTEMPT_EXIT status=0`；sqlmap 成功；nmap 与 Edge 失败如上述。交付文档 `docs/NT10_交付文档_20270101_Round5_Edge_SQLMap.md`。

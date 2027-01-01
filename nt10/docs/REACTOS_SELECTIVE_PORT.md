@@ -227,3 +227,9 @@ QEMU 自测 / 回归证据：
 
 - I/O 栈已有真实 IRP 分发/完成、设备栈、符号链接、共享访问、队列、定时器与 RAMFS 文件系统驱动，但**不是完整 Windows I/O 管理器**：无 PnP/Power IRP、无 IoCsq、无 cancel-safe 队列、无 IoReplaceFileObjectName/ECP 全量、无 VPB/卷挂载管理器，无 NTFS/FAT/Cc 缓存；`IoCallDriver` 只向已注册的 NT10 轻量驱动（RAMFS 与自测驱动）分发，尚未接入真实 Windows 内核驱动 PE（无 PE 内核驱动加载器/导入解析/重定位）。
 - 仍无 Win32k/GDI/USER/explorer 实装（`reactos_desktop.c` 仅 adapt-not-install 门控）、无 hive 文件加载持久化、无运行时 DLL 加载器（`LdrLoadDll`/节映射）、无 WoW64/Winsock/AFD/TCP-IP、无 SCM/COM/WMI；`time.strftime` EINVAL 未修复；sqlmap/nmap 不能运行的原因均属这些未实装子系统。
+
+### 8.7 Round 5（运行时 DLL 加载 + Edge 内核环境探查）
+
+- 本轮不新增 ReactOS 内核移植文件，而是补齐用户态运行支撑：预映射模块包 + IAT hook 的 DLL 加载器路径、通用 IAT 函数补丁、环境块、RAMFS 大小写修复；sqlmap 已能跑通 `--version`。
+- Edge 实测推动两处内核/loader 环境修复：`\compat\python.exe` 装载窗口 1→16 MiB；进入 ring3 前初始化 ntdll FLS 自链表头（`ntdll+0x16d338/+0x16d340`），并补 `bcryptprimitives.dll!ProcessPrng` 桩。Edge 已进到 msedge_elf.dll DllMain 后触发 Chromium ImmediateCrash，仍不能启动。
+- REA 取证：`logs/rea_round5/`（msedge.exe/msedge.dll/msedge_elf.dll/nmap 导入面、ntdll RtlFlsSetValue 反编译）；详见 `docs/NT10_交付文档_20270101_Round5_Edge_SQLMap.md`。
