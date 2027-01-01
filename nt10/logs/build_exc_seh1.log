@@ -1,0 +1,12 @@
+[1/7] build ring3 native test PE32+ image + blob
+[2/7] compile kernel C modules (clang -cfguard, unwind tables on)
+  - src/nt10krnl.c
+  - src/arch.c
+src/arch.c:348:44: error: use of undeclared identifier 'frame'
+        if (nt10_kernel_exception_dispatch(frame, vec, f->err, (vec == 14) ? read_cr2() : 0))
+                                           ^
+1 error generated.
+
+real	0m0.866s
+user	0m0.404s
+sys	0m0.316s

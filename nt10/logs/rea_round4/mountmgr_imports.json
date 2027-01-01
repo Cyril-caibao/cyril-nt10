@@ -1,0 +1,171 @@
+evidence_id: ev_f899330a3b994b4191179ef10087ed6ed2a2cb22dba8075470445ef92d4af7f4
+evidence_format: 2
+subject:
+  identity:
+    kind: file
+    sha256: ee3598deca591e8735de0f449f292e9dddbce28a8a7b814e78dfd90ac867b7f2
+    selection: null
+    format: pe
+    architecture: x86_64
+  name: mountmgr.sys
+  local_path: /home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/mountmgr.sys
+provider:
+  id: rea-pe-imports
+  name: REA PE import parser
+  version: "1"
+analysis_profile: null
+predicate_type: rea.analysis
+operation: inspect_pe_imports
+parameters:
+  path: /home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/mountmgr.sys
+  max_file_bytes: 67108864
+  max_dlls: 256
+  max_functions: 8192
+  max_text_bytes: 16777216
+raw_result: null
+normalized_result:
+  artifact:
+    path: /home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/mountmgr.sys
+    sha256: ee3598deca591e8735de0f449f292e9dddbce28a8a7b814e78dfd90ac867b7f2
+    bytes: 110392
+  format: pe32-plus
+  machine: 34404
+  bits: 64
+  architecture: amd64
+  image_base: 0x1c0000000
+  import_directory:
+    rva: 33520
+    size: 40
+    locations[1]{offset,bytes}:
+      21744,40
+  delay_import_directory: null
+  imports[1]:
+    - index: 0
+      name: ntoskrnl.exe
+      name_rva: 36488
+      original_first_thunk_rva: 33560
+      first_thunk_rva: 32768
+      time_date_stamp: 0
+      forwarder_chain: 0
+      location:
+        offset: 21744
+        bytes: 20
+      functions[91]{hint,name,ordinal,ilt_rva,iat_rva,iat_va,thunk_hex}:
+        2747,ZwFsControlFile,null,33560,32768,0x1c0008000,85f8
+        1992,RtlCompareUnicodeString,null,33568,32776,0x1c0008008,860a
+        2773,ZwOpenEvent,null,33576,32784,0x1c0008010,"8624"
+        711,IoAllocateWorkItem,null,33584,32792,0x1c0008018,"8632"
+        2311,RtlQueryRegistryValuesEx,null,33592,32800,0x1c0008020,"8648"
+        2432,RtlWriteRegistryValue,null,33600,32808,0x1c0008028,"8664"
+        1071,KeAcquireSpinLockRaiseToDpc,null,33608,32816,0x1c0008030,867c
+        2913,ZwWaitForSingleObject,null,33616,32824,0x1c0008038,869a
+        2833,ZwQuerySymbolicLinkObject,null,33624,32832,0x1c0008040,86b2
+        2044,RtlDeleteRegistryValue,null,33632,32840,0x1c0008048,86ce
+        1958,RtlAppendUnicodeStringToString,null,33640,32848,0x1c0008050,"86e8"
+        907,IoRegisterDriverReinitialization,null,33648,32856,0x1c0008058,870a
+        1796,PsGetJobSilo,null,33656,32864,0x1c0008060,872e
+        2843,ZwReadFile,null,33664,32872,0x1c0008068,873e
+        1632,ObQueryNameString,null,33672,32880,0x1c0008070,874c
+        1834,PsGetThreadHardErrorsAreDisabled,null,33680,32888,0x1c0008078,"8760"
+        1852,PsIsHostSilo,null,33688,32896,0x1c0008080,"8784"
+        2066,RtlEqualUnicodeString,null,33696,32904,0x1c0008088,"8794"
+        1159,KeInitializeMutex,null,33704,32912,0x1c0008090,87ac
+        999,IoUnregisterPlugPlayNotification,null,33712,32920,0x1c0008098,87c0
+        2840,ZwQueryVolumeInformationFile,null,33720,32928,0x1c00080a0,"87e4"
+        1623,ObIsDosDeviceLocallyMapped,null,33728,32936,0x1c00080a8,"8804"
+        933,IoReportTargetDeviceChangeAsynchronous,null,33736,32944,0x1c00080b0,"8822"
+        2020,RtlCreateRegistryKey,null,33744,32952,0x1c00080b8,884c
+        2410,RtlUpcaseUnicodeChar,null,33752,32960,0x1c00080c0,"8864"
+        1866,PsJobType,null,33760,32968,0x1c00080c8,887c
+        1650,ObfDereferenceObject,null,33768,32976,0x1c00080d0,"8888"
+        2114,RtlFreeUnicodeString,null,33776,32984,0x1c00080d8,88a0
+        2174,RtlInitUnicodeString,null,33784,32992,0x1c00080e0,88b8
+        248,ExQueueWorkItem,null,33792,33000,0x1c00080e8,88d0
+        2788,ZwOpenSymbolicLinkObject,null,33800,33008,0x1c00080f0,"88e2"
+        1163,KeInitializeSpinLock,null,33808,33016,0x1c00080f8,88fe
+        2022,RtlCreateSystemVolumeInformationFolder,null,33816,33024,0x1c0008100,"8916"
+        1791,PsGetHostSilo,null,33824,33032,0x1c0008108,"8940"
+        772,IoDeleteDevice,null,33832,33040,0x1c0008110,"8950"
+        1752,PsAttachSiloToCurrentThread,null,33840,33048,0x1c0008118,"8962"
+        2011,RtlCopyUnicodeString,null,33848,33056,0x1c0008120,"8980"
+        813,IoGetDeviceAttachmentBaseRef,null,33856,33064,0x1c0008128,"8998"
+        720,IoBuildDeviceIoControlRequest,null,33864,33072,0x1c0008130,89b8
+        2914,ZwWriteFile,null,33872,33080,0x1c0008138,89d8
+        819,IoGetDeviceObjectPointer,null,33880,33088,0x1c0008140,"89e6"
+        1251,KeReleaseMutex,null,33888,33096,0x1c0008148,8a02
+        774,IoDeleteSymbolicLink,null,33896,33104,0x1c0008150,8a14
+        2296,RtlPrefixUnicodeString,null,33904,33112,0x1c0008158,8a2c
+        421,FsRtlGetVirtualDiskNestingLevel,null,33912,33120,0x1c0008160,8a46
+        1254,KeReleaseSpinLock,null,33920,33128,0x1c0008168,8a68
+        2808,ZwQueryDirectoryFile,null,33928,33136,0x1c0008170,8a7c
+        787,IoFileObjectType,null,33936,33144,0x1c0008178,8a94
+        1285,KeSetEvent,null,33944,33152,0x1c0008180,8aa8
+        1162,KeInitializeSemaphore,null,33952,33160,0x1c0008188,8ab6
+        1634,ObReferenceObjectByHandle,null,33960,33168,0x1c0008190,8ace
+        974,IoSetThreadHardErrorMode,null,33968,33176,0x1c0008198,8aea
+        1253,KeReleaseSemaphore,null,33976,33184,0x1c00081a0,8b06
+        121,EtwUnregister,null,33984,33192,0x1c00081a8,8b1c
+        915,IoRegisterShutdownNotification,null,33992,33200,0x1c00081b0,8b2c
+        2873,ZwSetInformationFile,null,34000,33208,0x1c00081b8,8b4e
+        2366,RtlStringFromGUID,null,34008,33216,0x1c00081c0,8b66
+        913,IoRegisterPlugPlayNotification,null,34016,33224,0x1c00081c8,8b7a
+        752,IoCreateFile,null,34024,33232,0x1c00081d0,8b9c
+        1758,PsCreateSiloContext,null,34032,33240,0x1c00081d8,8bac
+        1412,MmGetSystemRoutineAddress,null,34040,33248,0x1c00081e0,8bc2
+        800,IoFreeWorkItem,null,34048,33256,0x1c00081e8,8bde
+        1847,PsInsertPermanentSiloContext,null,34056,33264,0x1c00081f0,8bf0
+        122,EtwWrite,null,34064,33272,0x1c00081f8,8c10
+        163,ExAllocatePoolWithTag,null,34072,33280,0x1c0008200,8c1c
+        1002,IoUnregisterShutdownNotification,null,34080,33288,0x1c0008208,8c34
+        116,EtwRegister,null,34088,33296,0x1c0008210,8c58
+        748,IoCreateDevice,null,34096,33304,0x1c0008218,8c66
+        1037,IofCallDriver,null,34104,33312,0x1c0008220,8c78
+        696,IoAcquireCancelSpinLock,null,34112,33320,0x1c0008228,8c88
+        202,ExFreePoolWithTag,null,34120,33328,0x1c0008230,8ca2
+        1024,IoWMIRegistrationControl,null,34128,33336,0x1c0008238,8cb6
+        2774,ZwOpenFile,null,34136,33344,0x1c0008240,8cd2
+        1765,PsDetachSiloFromCurrentThread,null,34144,33352,0x1c0008248,8ce0
+        331,ExUuidCreate,null,34152,33360,0x1c0008250,8d00
+        1155,KeInitializeEvent,null,34160,33368,0x1c0008258,8d10
+        892,IoQueueWorkItem,null,34168,33376,0x1c0008260,8d24
+        1038,IofCompleteRequest,null,34176,33384,0x1c0008268,8d36
+        1920,PsSetThreadHardErrorsAreDisabled,null,34184,33392,0x1c0008270,8d4c
+        1769,PsFreeSiloContextSlot,null,34192,33400,0x1c0008278,8d70
+        2816,ZwQueryInformationFile,null,34200,33408,0x1c0008280,8d88
+        1328,KeWaitForSingleObject,null,34208,33416,0x1c0008288,8da2
+        760,IoCreateSymbolicLink,null,34216,33424,0x1c0008290,8dba
+        916,IoReleaseCancelSpinLock,null,34224,33432,0x1c0008298,8dd2
+        2052,RtlDuplicateUnicodeString,null,34232,33440,0x1c00082a0,8dec
+        2696,ZwClose,null,34240,33448,0x1c00082a8,"8e08"
+        806,IoGetAttachedDeviceReference,null,34248,33456,0x1c00082b0,"8e12"
+        1764,PsDereferenceSiloContext,null,34256,33464,0x1c00082b8,"8e32"
+        2776,ZwOpenKey,null,34264,33472,0x1c00082c0,8e4e
+        1989,RtlCompareMemory,null,34272,33480,0x1c00082c8,8e5a
+        1749,PsAllocSiloContextSlot,null,34280,33488,0x1c00082d0,8e6e
+  delay_imports: []
+  imphash:
+    algorithm: pefile
+    md5: 8adac00aebdd6d90498022e2a8d51d3b
+    reason: null
+  coverage:
+    status: complete
+    reason: null
+    examined_dlls: 1
+    imports: 91
+    delay_imports: 0
+  issues: []
+  header_anomalies: []
+  limitations[2]: "Rows reproduce the PE import and delay-load directories; they do not establish that an import is bound, forwarded or reachable at runtime.","Bound import snapshots, the import address table as loaded, and export-forward resolution in another DLL remain unobserved."
+confidence: observed
+authority: shipped-artifact
+environment: null
+limitations[2]: "Rows reproduce the PE import and delay-load directories; they do not establish that an import is bound, forwarded or reachable at runtime.","Bound import snapshots, the import address table as loaded, and export-forward resolution in another DLL remain unobserved."
+relationship_coverage: null
+locations[2]:
+  - kind: artifact-path
+    path: /home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/mountmgr.sys
+  - kind: file-offset-range
+    start: 21744
+    end: 21784
+evidence_links: []
+caller_input_path: extract/win10_19045/System32/drivers/mountmgr.sys

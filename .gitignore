@@ -4,3 +4,5 @@ nt10/extract/
 nt10/prebuilt/
 __pycache__/
 *.pyc
+
+nt10/dist/*.img

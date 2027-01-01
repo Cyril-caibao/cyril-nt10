@@ -12,6 +12,33 @@ extern u8 g_umtest_bin_start[];
 extern u8 g_umtest_bin_end[];
 extern void nt10_enter_ring3(u64 entry, u64 user_rsp, u64 teb_va);
 
+/* ReactOS-ported I/O manager + RAMFS (reactos_iomgr.c / reactos_io_file.c / reactos_ramfs.c) */
+extern void nt10_io_init(void);
+extern void nt10_ramfs_set_payload(u64 zip, u64 zipsz, u64 pth, u64 pthsz);
+extern void nt10_ramfs_set_tree(const u8 *tree, u64 treesz);
+extern int nt10_io_sys_create(const char *low_path, u64 access, u64 share, u64 disp, u64 opts, u64 attrs, u64 *out_handle, u64 *out_info);
+extern int nt10_io_sys_open(const char *low_path, u64 access, u64 share, u64 opts, u64 *out_handle, u64 *out_info);
+extern void *nt10_io_file_from_handle(u64 handle);
+extern int nt10_io_read(void *fo, i64 *offset_ptr, void *buf, u32 len, u32 *done);
+extern int nt10_io_write(void *fo, i64 *offset_ptr, void *buf, u32 len, u32 *done);
+extern int nt10_io_query_info(void *fo, u32 cls, void *buf, u32 len, u32 *done);
+extern int nt10_io_set_info(void *fo, u32 cls, void *buf, u32 len);
+extern int nt10_io_query_volume(void *fo, u32 cls, void *buf, u32 len, u32 *done);
+extern int nt10_io_device_ioctl(void *fo, u32 code, void *inbuf, u32 inlen, void *outbuf, u32 outlen, u32 *done);
+extern int nt10_io_query_directory(void *fo, u32 cls, void *buf, u32 len, void *name, u32 namelen, u32 *done, u8 restart);
+extern int nt10_io_query_directory_ex(void *fo, u32 cls, void *buf, u32 len, void *name, u32 namelen, u32 *done, u8 restart, u8 single);
+extern int nt10_io_query_full_attributes(const char *low_path, void *info, u32 len);
+extern int nt10_io_query_attributes(const char *low_path, void *info, u32 len);
+extern int nt10_io_close_handle(u64 handle);
+extern u64 nt10_io_file_handle_dup(u64 handle);
+static void fs_iosb(u64 iosb, u64 status, u64 info);
+#define NT10_IO_HANDLE_BASE 0x50000ULL
+#define NT10_IO_HANDLE_LIMIT (NT10_IO_HANDLE_BASE + 64ULL * 4ULL)
+static int io_handle_is_new(u64 h)
+{
+    return h >= NT10_IO_HANDLE_BASE && h < NT10_IO_HANDLE_LIMIT && ((h - NT10_IO_HANDLE_BASE) % 4ULL) == 0;
+}
+
 static volatile u64 g_r3_display_count;
 static volatile u64 g_r3_entry_ticks;
 static volatile u64 g_r3_mem_alloc_count;
@@ -89,6 +116,111 @@ static int user_ptr_ok(u64 addr, u64 len) {
         va += 0x1000ULL;
     }
     return 1;
+}
+
+static int sys_read_user_cstr(u64 ptr, char *out, u64 cap) {
+    if (!ptr || !cap) return 0;
+    for (u64 i = 0; i + 1 < cap; i++) {
+        if (!user_ptr_ok(ptr + i, 1)) { out[i] = 0; return 0; }
+        char c = *(volatile char *)(ptr + i);
+        out[i] = c;
+        if (!c) return 1;
+    }
+    out[cap - 1] = 0;
+    return 0;
+}
+
+static int sys_read_user_wstr_ascii(u64 ptr, char *out, u64 cap) {
+    if (!ptr || !cap) return 0;
+    for (u64 i = 0; i + 1 < cap; i++) {
+        u64 at = ptr + i * 2;
+        if (at < ptr || !user_ptr_ok(at, 2)) { out[i] = 0; return 0; }
+        u16 c = *(volatile u16 *)at;
+        if (!c) { out[i] = 0; return 1; }
+        out[i] = (c < 0x80) ? (char)c : '?';
+    }
+    out[cap - 1] = 0;
+    return 0;
+}
+
+static u64 sys_dll_load_w(u64 path, u64 hfile, u64 flags) {
+    char nm[512];
+    (void)hfile; (void)flags;
+    if (!sys_read_user_wstr_ascii(path, nm, sizeof(nm))) return 0;
+    return nt10_dll_load_name(nm);
+}
+static u64 sys_dll_load_a(u64 path, u64 hfile, u64 flags) {
+    char nm[512];
+    (void)hfile; (void)flags;
+    if (!sys_read_user_cstr(path, nm, sizeof(nm))) return 0;
+    return nt10_dll_load_name(nm);
+}
+static u64 sys_dll_get_proc(u64 hmod, u64 name) {
+    if (name && name < 0x10000ULL) return nt10_dll_lookup(hmod, 0, 1, (u32)name);
+    char nm[256];
+    if (!sys_read_user_cstr(name, nm, sizeof(nm))) return 0;
+    return nt10_dll_lookup(hmod, nm, 0, 0);
+}
+static u64 sys_dll_get_handle_w(u64 path) {
+    char nm[512];
+    if (!path) return nt10_dll_get_handle(0);
+    if (!sys_read_user_wstr_ascii(path, nm, sizeof(nm))) return 0;
+    return nt10_dll_get_handle(nm);
+}
+static u64 sys_dll_get_handle_a(u64 path) {
+    char nm[512];
+    if (!path) return nt10_dll_get_handle(0);
+    if (!sys_read_user_cstr(path, nm, sizeof(nm))) return 0;
+    return nt10_dll_get_handle(nm);
+}
+static u64 sys_dll_get_file_name_w(u64 hmod, u64 buf, u64 size) {
+    char name[96], full[160];
+    u64 base = hmod ? hmod : pe_find_module("python.exe");
+    if (!size || !buf) return 0;
+    if (!nt10_dll_name_for_base(base, name, sizeof(name))) return 0;
+    const char *pfx = "C:\\Python312\\";
+    u64 k = 0;
+    while (pfx[k] && k + 1 < sizeof(full)) { full[k] = pfx[k]; k++; }
+    u64 j = 0;
+    while (name[j] && k + 1 < sizeof(full)) { full[k++] = name[j++]; }
+    full[k] = 0;
+    if (k + 1 > size) return 0;
+    if (!user_ptr_ok(buf, (k + 1) * 2)) return 0;
+    for (u64 i = 0; i <= k; i++) *(volatile u16 *)(buf + i * 2) = (u16)(u8)full[i];
+    return k;
+}
+
+static u64 sys_dll_get_handle_ex_w(u64 flags, u64 name_or_addr, u64 phmod) {
+    u64 h = 0;
+    u64 fl = flags & 0xFFFFFFFFULL;
+    if (!phmod || !user_ptr_ok(phmod, 8)) return 0;
+    if (fl & 0x4ULL) { /* GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS */
+        u32 n = pe_module_count();
+        for (u32 i = 0; i < n; i++) {
+            u64 mb = 0, msz = 0;
+            if (pe_module_get(i, 0, &mb, &msz, 0) && name_or_addr >= mb &&
+                name_or_addr < mb + msz) { h = mb; break; }
+        }
+        if (!h) return 0;
+    } else {
+        char nm[512];
+        if (!name_or_addr) h = nt10_dll_get_handle(0);
+        else if (!sys_read_user_wstr_ascii(name_or_addr, nm, sizeof(nm))) return 0;
+        else h = nt10_dll_get_handle(nm);
+        if (!h) return 0;
+    }
+    *(volatile u64 *)phmod = h;
+    return 1;
+}
+
+static u64 sys_duplicate_object(u64 sp, u64 sh, u64 tp, u64 out, u64 access, u64 opts) {
+    (void)sp; (void)tp; (void)access; (void)opts;
+    if (!out || !user_ptr_ok(out, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    u64 nh = 0;
+    if (io_handle_is_new(sh)) nh = nt10_io_file_handle_dup(sh);
+    if (!nh) nh = sh; /* best-effort for non-I/O-manager handles */
+    *(volatile u64 *)out = nh;
+    return NT_STATUS_SUCCESS;
 }
 
 static u64 protect_to_pte(u64 protect) {
@@ -482,6 +614,18 @@ static u64 sys_device_io_control(u64 handle, u64 event, u64 apc, u64 ctx, u64 io
     u64 outbuf = *(volatile u64 *)(ursp + 0x48);
     u32 outlen = (u32)*(volatile u64 *)(ursp + 0x50);
     code = (u32)code;
+    if (io_handle_is_new(handle)) {
+        void *fo = nt10_io_file_from_handle(handle);
+        if (!fo) return NT_STATUS_INVALID_HANDLE;
+        if (inbuf && inlen && !user_ptr_ok(inbuf, inlen)) return NT_STATUS_ACCESS_VIOLATION;
+        if (outbuf && outlen && !user_ptr_ok(outbuf, outlen)) return NT_STATUS_ACCESS_VIOLATION;
+        if (inlen > 0x10000 || outlen > 0x10000) return NT_STATUS_INVALID_PARAMETER;
+        u32 done = 0;
+        int ist = nt10_io_device_ioctl(fo, code, (void *)inbuf, inlen, (void *)outbuf, outlen, &done);
+        fs_iosb(iosb, (u64)(u32)ist, (ist >= 0) ? (u64)done : 0);
+        kprintf("[fs/io] DeviceIoControl handle=0x%llx code=0x%llx -> status=0x%x info=%u\n", handle, code, (u32)ist, done);
+        return (u64)(u32)ist;
+    }
     kprintf("[NtDeviceIoControlFile] handle=0x%llx code=0x%llx in=0x%llx/%llu out=0x%llx/%llu iosb=0x%llx\n",
             handle, code, inbuf, (u64)inlen, outbuf, (u64)outlen, iosb);
     if (inbuf && inlen && user_ptr_ok(inbuf, inlen)) {
@@ -555,10 +699,13 @@ static u64 g_fs_pyzip_size;
 static const u8 *g_fs_pypth;
 static u64 g_fs_pypth_size;
 
-void nt10_set_py_files(u64 zip, u64 zipsz, u64 pth, u64 pthsz) {
+void nt10_set_py_files(u64 zip, u64 zipsz, u64 pth, u64 pthsz, u64 tree, u64 treesz) {
     g_fs_pyzip = (const u8 *)zip; g_fs_pyzip_size = zipsz;
     g_fs_pypth = (const u8 *)pth; g_fs_pypth_size = pthsz;
-    kprintf("[fs] python312.zip=0x%llx/%llu python312._pth=0x%llx/%llu\n", zip, zipsz, pth, pthsz);
+    nt10_io_init();
+    nt10_ramfs_set_payload(zip, zipsz, pth, pthsz);
+    nt10_ramfs_set_tree((const u8 *)tree, treesz);
+    kprintf("[fs] python312.zip=0x%llx/%llu python312._pth=0x%llx/%llu tree=0x%llx/%llu (io/ramfs payload updated)\n", zip, zipsz, pth, pthsz, tree, treesz);
 }
 
 static void fs_oa_lower(u64 oa, char *out, unsigned cap) {
@@ -773,12 +920,71 @@ static void fs_iosb(u64 iosb, u64 status, u64 info) {
     }
 }
 
+
+static u64 sys_query_directory_file_io(u64 handle, u64 iosb, u64 info, u64 len,
+                                        u64 cls64, u64 single_entry, u64 fname_ustr, u64 restart_flag) {
+    u32 cls = (u32)cls64;
+    u8 restart = (u8)(restart_flag ? 1 : 0);
+    u8 single = (u8)(single_entry ? 1 : 0);
+    void *fo = nt10_io_file_from_handle(handle);
+    u32 ulen = (u32)len;
+    if (!fo) return NT_STATUS_INVALID_HANDLE;
+    if (!info || ulen == 0) return NT_STATUS_INVALID_PARAMETER;
+    if (ulen > 0x100000) ulen = 0x100000;
+    if (!user_ptr_ok(info, ulen)) return NT_STATUS_ACCESS_VIOLATION;
+    char pat[160]; u32 patlen = 0;
+    if (fname_ustr) {
+        u16 uslen = 0; u64 usbuf = 0;
+        if (user_ptr_ok(fname_ustr, 0x10)) {
+            uslen = *(volatile u16 *)fname_ustr;
+            usbuf = *(volatile u64 *)(fname_ustr + 8);
+        }
+        if (uslen && usbuf && user_ptr_ok(usbuf, uslen)) {
+            u32 n = uslen / 2; if (n > 159) n = 159;
+            for (u32 i = 0; i < n; i++) pat[i] = (char)(*(volatile u16 *)(usbuf + i * 2) & 0x7F);
+            pat[n] = 0; patlen = n;
+        }
+    }
+    u32 done = 0;
+    int st = (int)nt10_io_query_directory_ex(fo, cls, (void *)info, ulen, patlen ? pat : 0, patlen,
+                                             &done, restart, single);
+    fs_iosb(iosb, (u64)(u32)st, st >= 0 ? (u64)done : 0);
+    if ((u32)st != 0x80000006u)
+        kprintf("[fs/io] QueryDirectory handle=0x%llx class=%u len=%u restart=%u single=%u -> status=0x%x done=%u\n",
+                handle, cls, ulen, restart, single, (u32)st, done);
+    return (u64)(u32)st;
+}
+
 static u64 sys_create_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 alloc_size, u64 attrs) {
     char nm[160], low[200]; fs_lookup_t r;
-    (void)access; (void)alloc_size; (void)attrs;
+    (void)alloc_size;
     if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
     sys_get_oa_name(oa, nm, sizeof(nm));
     fs_oa_lower(oa, low, sizeof(low));
+    /* ReactOS-ported I/O manager (RAMFS volume) first; fall back to the legacy
+     * Python-suffix mini FS for paths the new stack does not own. */
+    if (low[0]) {
+        u64 share = 7, disp = 3, opts = 0x60;
+        u64 ursp = g_syscall_user_rsp;
+        if (ursp) {
+            share = *(volatile u64 *)(ursp + 0x38);
+            disp  = *(volatile u64 *)(ursp + 0x40);
+            opts  = *(volatile u64 *)(ursp + 0x48);
+        }
+        u64 ih = 0, cinfo = 0;
+        int ist = nt10_io_sys_create(low, access, share, disp, opts, attrs, &ih, &cinfo);
+        if (ist == 0 && ih) {
+            *(volatile u64 *)out_ptr = ih;
+            fs_iosb(iosb, NT_STATUS_SUCCESS, 1);
+            kprintf("[fs/io] CreateFile \"%s\" -> io handle=0x%llx (create_info=%llu)\n", nm, ih, cinfo);
+            return NT_STATUS_SUCCESS;
+        }
+        if (ist != (int)0xC0000034 && ist != (int)0xC000003Au) {
+            fs_iosb(iosb, (u64)(u32)ist, 0);
+            kprintf("[fs/io] CreateFile \"%s\" -> status=0x%x\n", nm, (u32)ist);
+            return (u64)(u32)ist;
+        }
+    }
     if (!fs_lookup(low, &r)) {
         kprintf("[fs] CreateFile \"%s\" -> NOT FOUND\n", nm);
         fs_iosb(iosb, NT_STATUS_OBJECT_NAME_NOT_FOUND, 0);
@@ -799,6 +1005,18 @@ static u64 sys_query_information_file(u64 handle, u64 iosb, u64 info, u64 len, u
     fs_entry_t *e = fs_handle_get(handle);
     u64 n = 0;
     if (!info || !user_ptr_ok(info, len ? len : 1)) return NT_STATUS_ACCESS_VIOLATION;
+    if (io_handle_is_new(handle)) {
+        void *fo = nt10_io_file_from_handle(handle);
+        if (!fo) return NT_STATUS_INVALID_HANDLE;
+        u32 done = 0;
+        int ist = nt10_io_query_info(fo, cls, (void *)info, (u32)len, &done);
+        if (ist == (int)0xC00000BB) ist = (int)0xC0000002;
+        fs_iosb(iosb, (u64)(u32)ist, (u64)done);
+        if (ist != 0)
+            kprintf("[fs/io] QueryInformationFile handle=0x%llx class=%u len=%llu -> status=0x%x info=%u\n",
+                    handle, cls, len, (u32)ist, done);
+        return (u64)(u32)ist;
+    }
     if (!e) {
         /* Std handles (stdin/stdout/stderr) and other non-FS handles still get
          * queried by ucrt / CPython (e.g. FileAllInformation to check seekability). */
@@ -895,6 +1113,17 @@ static u64 sys_query_information_file(u64 handle, u64 iosb, u64 info, u64 len, u
 static u64 sys_set_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64 cls64) {
     u32 cls = (u32)cls64;
     fs_entry_t *e = fs_handle_get(handle);
+    if (io_handle_is_new(handle)) {
+        void *fo = nt10_io_file_from_handle(handle);
+        if (!fo) return NT_STATUS_INVALID_HANDLE;
+        if (info && len && !user_ptr_ok(info, len > 0x10000 ? 0x10000 : len)) return NT_STATUS_ACCESS_VIOLATION;
+        int ist = nt10_io_set_info(fo, cls, (void *)info, (u32)(len > 0x10000 ? 0x10000 : len));
+        if (ist == (int)0xC00000BB) ist = (int)0xC0000002;
+        fs_iosb(iosb, (u64)(u32)ist, 0);
+        kprintf("[fs/io] SetInformationFile handle=0x%llx class=%u len=%llu -> status=0x%x\n",
+                handle, cls, len, (u32)ist);
+        return (u64)(u32)ist;
+    }
     if (cls == 14 && e && info && user_ptr_ok(info, 8) && len >= 8) {
         e->pos = *(volatile u64 *)info;
         fs_iosb(iosb, NT_STATUS_SUCCESS, 0);
@@ -909,6 +1138,14 @@ static u64 sys_query_full_attributes_file(u64 oa, u64 info) {
     char nm[160], low[200]; fs_lookup_t r;
     sys_get_oa_name(oa, nm, sizeof(nm));
     fs_oa_lower(oa, low, sizeof(low));
+    if (low[0] && info && user_ptr_ok(info, 0x38)) {
+        int ist = nt10_io_query_full_attributes(low, (void *)info, 0x38);
+        if (ist == 0) {
+            kprintf("[fs/io] QueryFullAttributes \"%s\" -> io ok\n", nm);
+            return NT_STATUS_SUCCESS;
+        }
+        if (ist != (int)0xC0000034 && ist != (int)0xC000003Au) return (u64)(u32)ist;
+    }
     if (!fs_lookup(low, &r)) return NT_STATUS_OBJECT_NAME_NOT_FOUND;
     if (info && user_ptr_ok(info, 0x38)) {
         memset((void *)info, 0, 0x38);
@@ -942,7 +1179,9 @@ static u64 sys_open_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 share, u
         return NT_STATUS_SUCCESS;
     }
     /* Round 12: allow opening our RAM/rootfs files and directories (needed by
-     * KernelBase FindFirstFileExW/FindNextFileW directory enumeration). */
+     * KernelBase FindFirstFileExW/FindNextFileW directory enumeration).  Try
+     * the ReactOS-derived I/O manager (RAMFS) first, then fall back to the
+     * boot-time fs/tree/rootfs registry. */
     {
         char low[200]; fs_lookup_t r;
         unsigned n;
@@ -951,6 +1190,24 @@ static u64 sys_open_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 share, u
         while (n > 0 && (low[n-1] == '\\' || low[n-1] == '/')) low[--n] = 0;
         if (n >= 2 && low[n-2] == '\\' && low[n-1] == '*') { low[n-2] = 0; }
         else if (n >= 4 && low[n-4] == '\\' && low[n-3] == '*' && low[n-2] == '.' && low[n-1] == '*') { low[n-4] = 0; }
+        if (low[0]) {
+            u64 ih = 0, cinfo = 0;
+            int ist = nt10_io_sys_open(low, access, share, opts, &ih, &cinfo);
+            if (ist == 0 && ih) {
+                *(volatile u64 *)out_ptr = ih;
+                if (iosb && user_ptr_ok(iosb, 0x10)) {
+                    *(volatile u64 *)iosb = NT_STATUS_SUCCESS;
+                    *(volatile u64 *)(iosb + 8) = 1;
+                }
+                kprintf("[fs/io] OpenFile \"%s\" -> io handle=0x%llx\n", low, ih);
+                return NT_STATUS_SUCCESS;
+            }
+            if (ist != (int)0xC0000034 && ist != (int)0xC000003A) {
+                if (iosb && user_ptr_ok(iosb, 0x10)) { *(volatile u64 *)iosb = (u64)(u32)ist; *(volatile u64 *)(iosb + 8) = 0; }
+                kprintf("[fs/io] OpenFile \"%s\" -> status=0x%x\n", low, (u32)ist);
+                return (u64)(u32)ist;
+            }
+        }
         if (fs_lookup(low, &r)) {
             u64 h = fs_handle_new(&r);
             if (!h) return NT_STATUS_NO_MEMORY;
@@ -965,6 +1222,16 @@ static u64 sys_open_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 share, u
 
 static u64 sys_query_volume_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64 cls64) {
     u32 cls = (u32)cls64;
+    if (io_handle_is_new(handle)) {
+        void *fo = nt10_io_file_from_handle(handle);
+        if (!fo) return NT_STATUS_INVALID_HANDLE;
+        if (info && len && len <= 0x10000 && !user_ptr_ok(info, len)) return NT_STATUS_ACCESS_VIOLATION;
+        u32 done = 0;
+        int ist = nt10_io_query_volume(fo, cls, (void *)info, (u32)len, &done);
+        if (ist == (int)0xC00000BB) ist = (int)0xC0000002;
+        fs_iosb(iosb, (u64)(u32)ist, (u64)done);
+        return (u64)(u32)ist;
+    }
     if (cls == 4 && len >= 8) { /* FileFsDeviceInformation */
         /* Report DISK for std handles too: Python treats FILE_DEVICE_CONSOLE as a
          * Windows console and goes down the CONIN$/CONOUT$ + ConDrv IOCTL path,
@@ -1042,8 +1309,8 @@ static int fs_read_ustr_ascii(u64 ustr, char *out, unsigned cap) {
     if (cap) out[n] = 0;
     return (int)n;
 }
-static u64 sys_query_directory_file(u64 handle, u64 iosb, u64 info_buf, u64 length,
-                                    u64 cls64, u64 single_entry, u64 fname_ustr, u64 restart) {
+static u64 sys_query_directory_file_fs(u64 handle, u64 iosb, u64 info_buf, u64 length,
+                                       u64 cls64, u64 single_entry, u64 fname_ustr, u64 restart) {
     static const char *fixed_names[] = {
         "python.exe", "python312.dll", "python3.dll", "python312.zip", "python312._pth",
         "vcruntime140.dll", "vcruntime140_1.dll"
@@ -1168,10 +1435,28 @@ static u64 sys_query_directory_file(u64 handle, u64 iosb, u64 info_buf, u64 leng
     return NT_STATUS_SUCCESS;
 }
 
+static u64 sys_query_directory_file(u64 handle, u64 iosb, u64 info_buf, u64 length,
+                                    u64 cls64, u64 single_entry, u64 fname_ustr, u64 restart) {
+    if (io_handle_is_new(handle)) {
+        return sys_query_directory_file_io(handle, iosb, info_buf, length, cls64,
+                                           single_entry, fname_ustr, restart);
+    }
+    return sys_query_directory_file_fs(handle, iosb, info_buf, length, cls64,
+                                       single_entry, fname_ustr, restart);
+}
+
 static u64 sys_query_attributes_file(u64 oa, u64 info) {
     char nm[160], low[200]; fs_lookup_t r;
     sys_get_oa_name(oa, nm, sizeof(nm));
     fs_oa_lower(oa, low, sizeof(low));
+    if (low[0] && info && user_ptr_ok(info, 0x28)) {
+        int ist = nt10_io_query_attributes(low, (void *)info, 0x28);
+        if (ist == 0) {
+            kprintf("[fs/io] QueryAttributes \"%s\" -> io ok\n", nm);
+            return NT_STATUS_SUCCESS;
+        }
+        if (ist != (int)0xC0000034 && ist != (int)0xC000003Au) return (u64)(u32)ist;
+    }
     if (!fs_lookup(low, &r)) {
         kprintf("[fs] QueryAttributes \"%s\" -> NOT FOUND\n", nm);
         return NT_STATUS_OBJECT_NAME_NOT_FOUND;
@@ -1194,6 +1479,19 @@ static u64 sys_read_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 buf
     u64 boff_ptr = *(volatile u64 *)(ursp + 0x40);
     fs_entry_t *e = fs_handle_get(handle);
     (void)ev; (void)apc; (void)ctx;
+    if (io_handle_is_new(handle)) {
+        void *fo = nt10_io_file_from_handle(handle);
+        if (!fo) return NT_STATUS_INVALID_HANDLE;
+        if (len == 0) { fs_iosb(iosb, NT_STATUS_SUCCESS, 0); return NT_STATUS_SUCCESS; }
+        if (len > 0x10000000ULL || !buf || !user_ptr_ok(buf, len)) return NT_STATUS_ACCESS_VIOLATION;
+        i64 bo = 0; i64 *bop = 0;
+        if (boff_ptr && user_ptr_ok(boff_ptr, 8)) { bo = *(volatile i64 *)boff_ptr; bop = &bo; }
+        u32 done = 0;
+        int ist = nt10_io_read(fo, bop, (void *)buf, (u32)len, &done);
+        fs_iosb(iosb, (u64)(u32)ist, ist == 0 ? (u64)done : 0);
+        kprintf("[fs/io] ReadFile handle=0x%llx len=%llu -> status=0x%x done=%u\n", handle, len, (u32)ist, done);
+        return (u64)(u32)ist;
+    }
     if (!e) {
         if (iosb && user_ptr_ok(iosb, 0x10)) {
             *(volatile u64 *)iosb = NT_STATUS_SUCCESS;
@@ -1233,6 +1531,19 @@ static u64 sys_write_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 bu
                 handle, buf, len, ursp);
         if (iosb && user_ptr_ok(iosb, 0x10)) { *(volatile u64 *)iosb = 0xC000000DULL; *(volatile u64 *)(iosb + 8) = 0; }
         return 0xC000000DULL;
+    }
+    if (io_handle_is_new(handle)) {
+        void *fo = nt10_io_file_from_handle(handle);
+        if (!fo) return NT_STATUS_INVALID_HANDLE;
+        u64 boff_ptr = ursp ? *(volatile u64 *)(ursp + 0x40) : 0;
+        i64 bo = 0; i64 *bop = 0;
+        if (boff_ptr && user_ptr_ok(boff_ptr, 8)) { bo = *(volatile i64 *)boff_ptr; bop = &bo; }
+        u64 wlen = len > 0x7FFFFFFFULL ? 0x7FFFFFFFULL : len;
+        u32 done = 0;
+        int ist = nt10_io_write(fo, bop, (void *)buf, (u32)wlen, &done);
+        fs_iosb(iosb, (u64)(u32)ist, ist == 0 ? (u64)done : 0);
+        kprintf("[fs/io] WriteFile handle=0x%llx len=%llu -> status=0x%x done=%u\n", handle, len, (u32)ist, done);
+        return (u64)(u32)ist;
     }
     if (handle == 0x104 || handle == 0x108) {
         kprintf("[console] write handle=0x%llx len=%llu\n", handle, len);
@@ -1727,6 +2038,11 @@ static void sys_terminate_process(u64 handle, u64 exit_status) {
 
 static u64 sys_close(u64 handle) {
     fs_entry_t *e = fs_handle_get(handle);
+    if (io_handle_is_new(handle)) {
+        int ist = nt10_io_close_handle(handle);
+        kprintf("[fs/io] Close handle=0x%llx -> status=0x%x\n", handle, (u32)ist);
+        return (u64)(u32)ist;
+    }
     if (e) {
         kprintf("[fs] Close handle=0x%llx (%s)%s\n", handle, e->name,
                 e->permanent ? " (permanent object kept)" : "");
@@ -1915,31 +2231,6 @@ static u64 sys_shutdown_system(u64 action) {
     return NT_STATUS_INVALID_PARAMETER;
 }
 
-/* ---- NtDuplicateObject (0x3c) ----
- * CPython/ucrt opens files through NtCreateFile followed by NtDuplicateObject
- * (e.g. linecache reading source for tracebacks).  Duplicate NT10's in-memory
- * FS handles into a fresh slot; std/other handles are returned unchanged. */
-static u64 sys_duplicate_object(u64 src_proc, u64 src_handle, u64 tgt_proc,
-                                u64 out_ptr, u64 access, u64 attrs) {
-    fs_entry_t *e = fs_handle_get(src_handle);
-    u64 nh = src_handle;
-    (void)src_proc; (void)tgt_proc; (void)access; (void)attrs;
-    if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
-    if (e) {
-        fs_lookup_t r;
-        memset(&r, 0, sizeof(r));
-        r.data = e->data; r.size = e->size; r.attrs = e->attrs;
-        {
-            u32 k; for (k = 0; k < 46 && e->name[k]; k++) r.name[k] = e->name[k];
-        }
-        nh = fs_handle_new(&r);
-        if (!nh) return NT_STATUS_NO_MEMORY;
-    }
-    *(volatile u64 *)out_ptr = nh;
-    kprintf("[dup] handle 0x%llx -> 0x%llx\n", src_handle, nh);
-    return NT_STATUS_SUCCESS;
-}
-
 /* ---- NtMakePermanentObject ---- */
 static u64 sys_make_permanent_object(u64 handle) {
     fs_entry_t *e = fs_handle_get(handle);
@@ -2099,6 +2390,16 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
         return reactos_desktop_syscall(nr, a1, a2, a3, a4, a5, a6);
     switch (nr) {
     case 0x33: return sys_open_file(a1, a2, a3, a4, a5, a6);
+    case 0x1f0: return sys_dyn_load_library_wide(a1);
+    case 0x1f1: return sys_dyn_get_proc_address(a1, a2);
+    case 0x1f2: { kprintf("[dynload] FreeLibrary(0x%llx) -> 1 (modules retained)\n", a1); return 1; }
+    case 0x1f5: return sys_dyn_get_module_handle(a1);
+    case 0x1f6: return sys_dyn_get_module_filename(a1, a2, a3);
+    case 0x1f7: return sys_dyn_load_library_ansi(a1);
+    case 0x1f8: return sys_dyn_get_module_handle_ex(a1, a2, a3);
+    case 0x1f9: return sys_dll_get_handle_a(a1);
+    case 0x5c: /* NtSetInformationObject: accept handle flag changes (inherit/protect) */
+        return NT_STATUS_SUCCESS;
     case 0x121: /* NtOpenKeyEx */ return sys_open_key(a1, a2, a3, a4);
     case 0x154: /* NtQueryLicenseValue */ return NT_STATUS_OBJECT_NAME_NOT_FOUND;
     case 0x104: /* NtIsUILanguageComitted */ return 0;
@@ -2182,13 +2483,6 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x148: return sys_query_information_atom(a1, a2, a3, a4, a5);
     case 0x75: return sys_allocate_uuids(a1, a2, a3, a4);
     case 0x9c: return sys_compare_signing_levels(a1, a2);
-    case 0x1F0: return sys_dyn_load_library_wide(a1);
-    case 0x1F1: return sys_dyn_get_proc_address(a1, a2);
-    case 0x1F2: { kprintf("[dynload] FreeLibrary(0x%llx) -> 1 (modules retained)\n", a1); return 1; }
-    case 0x1F5: return sys_dyn_get_module_handle(a1);
-    case 0x1F6: return sys_dyn_get_module_filename(a1, a2, a3);
-    case 0x1F7: return sys_dyn_load_library_ansi(a1);
-    case 0x1F8: return sys_dyn_get_module_handle_ex(a1, a2, a3);
     case 0x1b5: return sys_shutdown_system(a1);
     case 0x10f: return sys_make_permanent_object(a1);
     case 0x1d0: /* NtVdmControl */ return NT_STATUS_NOT_IMPLEMENTED;
@@ -2336,6 +2630,18 @@ void python_attempt(void) {
             kprintf("[python] seeded KernelBase gAnsiCodePage/gOemCodePage = 65001\n");
         }
     }
+    /* ntdll FLS bookkeeping: on a normal Windows process ntdll's loader init has
+     * already formed the empty FlsListHead list (self-linked at +0x16d338/+0x16d340).
+     * Because NT10 maps ntdll from a pack without running its DllMain, RtlFlsSetValue
+     * dereferenced a NULL list head (cr2=0) when msedge_elf.dll's DllMain ran. */
+    {
+        u64 ntdll = pe_find_module("ntdll.dll");
+        if (ntdll) {
+            *(volatile u64 *)(ntdll + 0x16d338ULL) = ntdll + 0x16d338ULL;
+            *(volatile u64 *)(ntdll + 0x16d340ULL) = ntdll + 0x16d338ULL;
+            kprintf("[python] seeded ntdll FLS list head @0x%llx\n", ntdll + 0x16d338ULL);
+        }
+    }
     /* E8-style: for each DLL with non-zero entry, call DllMain(base, 1, 0). */
     for (i = 0; i < sizeof(init_mods) / sizeof(init_mods[0]); i++) {
         u64 mbase = pe_find_module(init_mods[i]);
@@ -2376,6 +2682,46 @@ void python_attempt(void) {
             code[p++] = 0x49; code[p++] = 0x89; code[p++] = 0x03;
             code[p++] = 0x49; code[p++] = 0xBB; *(u64 *)(code + p) = ntdll + 0x16cc58ULL; p += 8;
             code[p++] = 0x41; code[p++] = 0xC7; code[p++] = 0x03; *(u32 *)(code + p) = 0; p += 4;
+        }
+    }
+    /* Run CRT/DllMain(PROCESS_ATTACH) for the preloaded extension/CRT modules.
+     * Our LoadLibraryExW hook returns already-mapped images; Windows would have
+     * invoked each dependency's DllMain during LoadLibrary. In particular
+     * libcrypto/libssl/pyd modules initialize their __scrt_onexit_table there,
+     * which OpenSSL atexit registration requires. Dependency-safe order. */
+    {
+        static const char *post_init_mods[] = {
+            "sqlite3.dll", "libcrypto-3.dll", "libssl-3.dll",
+            "_socket.pyd", "select.pyd", "_ssl.pyd", "_hashlib.pyd",
+            "_sqlite3.pyd", "_bz2.pyd", "pyexpat.pyd", "unicodedata.pyd",
+            "libffi-8.dll", "_ctypes.pyd", "msedge_elf.dll"
+        };
+        for (i = 0; i < sizeof(post_init_mods) / sizeof(post_init_mods[0]); i++) {
+            u64 mbase = pe_find_module(post_init_mods[i]);
+            u64 m_entry = mbase ? pe_entry_point(mbase) : 0;
+            /* Only invoke msedge_elf's DllMain in the Edge probe (where the
+             * Python runtime module is absent).  In Python mode the Edge DLL is
+             * merely mapped by the loader selftest and its DllMain crashes on
+             * missing Win32k/COM/WinRT; Python must keep running cleanly. */
+            if (strcmp(post_init_mods[i], "msedge_elf.dll") == 0 &&
+                pe_find_module("python312.dll")) continue;
+            if (!mbase || !m_entry) continue;
+            kprintf("[python] post-init %s: DllMain @ 0x%llx (base 0x%llx)\n",
+                    post_init_mods[i], m_entry, mbase);
+            code[p++] = 0x49; code[p++] = 0xBB;
+            *(u64 *)(code + p) = 0x70030848ULL; p += 8;
+            code[p++] = 0x41; code[p++] = 0xC7; code[p++] = 0x03;
+            *(u32 *)(code + p) = (u32)(16 + i); p += 4;
+            code[p++] = 0x48; code[p++] = 0xB9;
+            *(u64 *)(code + p) = mbase; p += 8;
+            code[p++] = 0xBA; *(u32 *)(code + p) = 1; p += 4;
+            code[p++] = 0x45; code[p++] = 0x31; code[p++] = 0xC0;
+            code[p++] = 0x48; code[p++] = 0xB8;
+            *(u64 *)(code + p) = m_entry; p += 8;
+            code[p++] = 0xFF; code[p++] = 0xD0;
+            code[p++] = 0x49; code[p++] = 0xBB;
+            *(u64 *)(code + p) = 0x70030800ULL + (16ULL + i) * 8ULL; p += 8;
+            code[p++] = 0x49; code[p++] = 0x89; code[p++] = 0x03;
         }
     }
     /* KernelBase DllMain aborts early at CsrClientConnectToServer (no CSRSS yet),
@@ -2441,14 +2787,10 @@ void python_attempt(void) {
         g_nt10_rng_stub_va = stub_va;
         for (si = 0; si < sizeof(rng_stub); si++) *(volatile u8 *)(stub_va + si) = rng_stub[si];
         {
-            u64 py312 = pe_find_module("python312.dll");
-            if (py312) {
-                *(volatile u64 *)(py312 + 0x280bd0ULL) = stub_va;
-                kprintf("[python] patched python312 IAT BCryptGenRandom -> RNG stub @0x%llx\n", stub_va);
-            }
+            int rngp = nt10_dll_patch_iat_function("bcrypt.dll", "BCryptGenRandom", stub_va);
+            kprintf("[python] patched BCryptGenRandom IAT -> RNG stub @0x%llx (slots=%d)\n", stub_va, rngp);
         }
     }
-
     /* Match Windows x64 entry ABI: RSP % 16 == 8 on entry to the PE entry point. */
     code[p++] = 0x48; code[p++] = 0x83; code[p++] = 0xEC; code[p++] = 0x08; /* sub rsp,8 */
     /* mov rax, imm64; jmp rax */

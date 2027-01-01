@@ -427,6 +427,10 @@ void reactos_ke_tick(void)
             e = next;
         }
     }
+    {
+        extern void nt10_io_timer_tick(void);
+        nt10_io_timer_tick();
+    }
     g_ke_irql = old_irql;
     rx_dpc_drain_locked();
 }

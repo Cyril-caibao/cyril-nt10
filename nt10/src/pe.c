@@ -206,6 +206,21 @@ static int pe_alias_dll(const char *name, char *out, u64 cap) {
         pe_copy_name(out, cap, "KernelBase.dll");
         return 1;
     }
+    /* Win32 LoadLibrary accepts module names without the ".dll" suffix. */
+    {
+        const char *base = name;
+        int has_dot = 0;
+        for (const char *p = name; *p; p++) {
+            if (*p == '\\' || *p == '/' || *p == ':') { base = p + 1; has_dot = 0; }
+            else if (*p == '.') has_dot = 1;
+        }
+        if (!has_dot && *base) {
+            u64 k = 0;
+            while (name[k] && k + 5 < cap) { out[k] = name[k]; k++; }
+            out[k++] = '.'; out[k++] = 'd'; out[k++] = 'l'; out[k++] = 'l'; out[k] = 0;
+            return 1;
+        }
+    }
     pe_copy_name(out, cap, name);
     return 0;
 }
@@ -483,7 +498,7 @@ int pe_load_package(const u8 *pak, u64 size) {
         return 0;
     }
     count = rd32(pak + 8);
-    if (count == 0 || count > 32 || 16 + (u64)count * 80ULL > size) {
+    if (count == 0 || count > PE_MAX_MODULES || 16 + (u64)count * 80ULL > size) {
         kprintf("[pack] invalid count=%u size=%llu\n", (u64)count, size);
         return 0;
     }
@@ -545,7 +560,9 @@ static u64 pe_dynapi_alloc(void) {
     { u32 q=0xC0; u8 st[] = {0x4C,0x8B,0xD1, 0xB8,0xF8,0x01,0x00,0x00, 0x0F,0x05, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[6] = g_pe_dynapi_page + q; }
     /* 7: generic "return 1" stub (CertOpenStore for _ssl.enum_certificates) */
     { u32 q=0xE0; u8 st[] = {0xB8, 0x01, 0x00, 0x00, 0x00, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[7] = g_pe_dynapi_page + q; }
-    kprintf("[imports] dynamic loader trampolines @0x%llx (7 syscalls 0x1F0-0x1F8)\n", g_pe_dynapi_page);
+    /* 8: GetModuleHandleA -> 0x1F9 */
+    { u32 q=0x100; u8 st[] = {0x4C,0x8B,0xD1, 0xB8,0xF9,0x01,0x00,0x00, 0x0F,0x05, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[8] = g_pe_dynapi_page + q; }
+    kprintf("[imports] dynamic loader trampolines @0x%llx (8 syscalls 0x1F0-0x1F9)\n", g_pe_dynapi_page);
     return g_pe_dynapi_page;
 }
 
@@ -560,6 +577,7 @@ static u64 pe_dynapi_lookup(const char *fn) {
     if (pe_ieq(fn, "GetModuleHandleW")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[3]; }
     if (pe_ieq(fn, "GetModuleFileNameW")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[4]; }
     if (pe_ieq(fn, "GetModuleHandleExW")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[6]; }
+    if (pe_ieq(fn, "GetModuleHandleA")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[8]; }
     return 0;
 }
 

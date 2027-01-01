@@ -1,0 +1,110 @@
+summary:
+  evidence_id: ev_a7910f10cdb7205d96c757f29b269c8fab604e8c89964cb64d7670650d8b57b9
+  evidence_format: 2
+  subject:
+    identity:
+      kind: file
+      sha256: 0f27357806e9e28f1436a855cac4133a899db579e9c70c01a7edf3e9a2448457
+      selection: null
+      format: pe
+      architecture: x86_64
+    name: ntfs.sys
+    local_path: /home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/ntfs.sys
+  provider:
+    id: rea-analysis-view
+    name: REA analysis view projection
+    version: "1"
+  analysis_profile: null
+  predicate_type: rea.analysis-view
+  operation: inspect_analysis_view
+  parameters:
+    parent_evidence_id: ev_274bbb93fcd902bd39a307921180b78d97c42200a9681a67385bdd60c4a9169b
+    view:
+      kind: summary
+  raw_result: null
+  normalized_result:
+    kind: summary
+    view:
+      kind: summary
+    parent_evidence_id: ev_274bbb93fcd902bd39a307921180b78d97c42200a9681a67385bdd60c4a9169b
+    parent_digest: 274bbb93fcd902bd39a307921180b78d97c42200a9681a67385bdd60c4a9169b
+    view_digest: 002dc830c2919f6e9dc620d0099a025c22b425071acbab50e73a8436d0dd5e5a
+    artifact:
+      path: /home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/ntfs.sys
+      sha256: 0f27357806e9e28f1436a855cac4133a899db579e9c70c01a7edf3e9a2448457
+    coverage:
+      status: complete-within-view
+      examined: 8
+      total: 8
+      next_offset: null
+      exhausted: true
+    limitations[2]: "Bound import snapshots, the import address table as loaded, and export-forward resolution in another DLL remain unobserved.","Rows reproduce the PE import and delay-load directories; they do not establish that an import is bound, forwarded or reachable at runtime."
+    unknowns: []
+    parent_operation: inspect_pe_imports
+    summary:
+      artifact:
+        path: /home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/ntfs.sys
+        sha256: 0f27357806e9e28f1436a855cac4133a899db579e9c70c01a7edf3e9a2448457
+        bytes: 2841984
+      format: pe32-plus
+      machine: 34404
+      bits: 64
+      architecture: amd64
+      imphash:
+        algorithm: pefile
+        md5: bb6ce7ad8c372440e0d37e7d31f55522
+        reason: null
+      coverage:
+        status: complete
+        reason: null
+        examined_dlls: 8
+        imports: 695
+        delay_imports: 0
+      dlls:
+        items[8]{name,delay_load,function_count}:
+          ntoskrnl.exe,false,624
+          HAL.dll,false,1
+          msrpc.sys,false,6
+          ext-ms-win-fs-clfs-l1-1-0.dll,false,36
+          ksecdd.sys,false,15
+          ext-ms-win-ntos-clipsp-l1-1-0.dll,false,1
+          ext-ms-win-crypto-xbox-l1-1-0.dll,false,5
+          ext-ms-win-ntos-ksr-l1-1-1.dll,false,7
+        omitted: 0
+      issue_count: 0
+      limitation_count: 2
+  confidence: derived
+  authority: shipped-artifact
+  environment: null
+  limitations[2]: "Bound import snapshots, the import address table as loaded, and export-forward resolution in another DLL remain unobserved.","Rows reproduce the PE import and delay-load directories; they do not establish that an import is bound, forwarded or reachable at runtime."
+  relationship_coverage: null
+  locations[1]{kind,path}:
+    artifact-path,/home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/ntfs.sys
+  evidence_links[1]: ev_274bbb93fcd902bd39a307921180b78d97c42200a9681a67385bdd60c4a9169b
+  caller_input_path: extract/win10_19045/System32/drivers/ntfs.sys
+evidence_bundle:
+  path: /runtime/cache/user/rea/evidence/cc520fd3e00c74013f7f958dec80597506afdb59c40b989fa949b6a5dcba68e4.json
+  bytes: 99853
+  record_sha256: b56033e11760b7886bef02ddea42cf4d05bd41d1a1f1501f9bf0616e89e351a8
+delivery:
+  kind: agent-budget-summary
+  setting: delivery.agent_result_budget_bytes
+  budget_bytes: 32768
+  budget_source: default
+  budget_minimum: 4096
+  budget_maximum: 10485760
+  complete_bytes: 99535
+  estimated_complete_tokens: 33179
+  evidence_id: ev_274bbb93fcd902bd39a307921180b78d97c42200a9681a67385bdd60c4a9169b
+  retained: cache-file
+  next:
+    operation: inspect_analysis_view
+    arguments:
+      source:
+        kind: evidence-file
+        path: /runtime/cache/user/rea/evidence/cc520fd3e00c74013f7f958dec80597506afdb59c40b989fa949b6a5dcba68e4.json
+        evidence_id: ev_274bbb93fcd902bd39a307921180b78d97c42200a9681a67385bdd60c4a9169b
+      view:
+        kind: evidence-json
+        offset: 0
+  note: "Complete inspect_pe_imports Evidence ev_274bbb93fcd902bd39a307921180b78d97c42200a9681a67385bdd60c4a9169b is 99535 bytes (about 33179 tokens, estimated at 3 bytes per token), over the agent result budget of 32768 bytes (delivery.agent_result_budget_bytes, source default), so its summary was delivered. Nothing was truncated. It was saved to REA's private retained-Evidence cache, named by its Evidence ID: rea inspect-analysis-view with next.arguments pages its exact JSON. The cache keeps at most delivery.cli_retained_evidence_bytes bytes in total and removes records unused for 7 days. Pass --detail complete for all of it inline, --evidence_output <path> to save it elsewhere, or --no-retain to write nothing."

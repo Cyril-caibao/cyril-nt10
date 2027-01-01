@@ -13,73 +13,7 @@ typedef struct { u32 size; u32 stack_count; u32 current; u32 status; u64 user[6]
 typedef struct { u64 driver, next, flags, extension, name_ptr; } mo_device_t;
 typedef struct { u64 size, flags, driver_start, extension, name_ptr; } mo_driver_t;
 
-/* cancel/vpb spin locks */
-static volatile u32 g_io_cancel_lock, g_io_vpb_lock;
-EXPORT void IoAcquireCancelSpinLock(u8 *old_irql)
-{ while (__atomic_exchange_n(&g_io_cancel_lock, 1, __ATOMIC_ACQUIRE)) {} if (old_irql) *old_irql = 0; }
-EXPORT void IoReleaseCancelSpinLock(u8 new_irql) { (void)new_irql; __atomic_store_n(&g_io_cancel_lock, 0, __ATOMIC_RELEASE); }
-EXPORT void IoAcquireVpbSpinLock(u8 *old_irql)
-{ while (__atomic_exchange_n(&g_io_vpb_lock, 1, __ATOMIC_ACQUIRE)) {} if (old_irql) *old_irql = 0; }
-EXPORT void IoReleaseVpbSpinLock(u8 new_irql) { (void)new_irql; __atomic_store_n(&g_io_vpb_lock, 0, __ATOMIC_RELEASE); }
-
-/* device stack attach/detach */
-EXPORT u32 IoAttachDevice(void *src, void *target, void **attached)
-{
-    mo_device_t *s = (mo_device_t *)src;
-    if (!s || !target) return STATUS_INVALID_PARAMETER;
-    s->next = (u64)target;
-    if (attached) *attached = s;
-    return 0;
-}
-EXPORT u32 IoAttachDeviceByPointer(void *src, void *target)
-{ return IoAttachDevice(src, target, 0); }
-EXPORT void *IoAttachDeviceToDeviceStack(void *src, void *target)
-{ return IoAttachDevice(src, target, 0) == 0 ? target : 0; }
-EXPORT u32 IoAttachDeviceToDeviceStackSafe(void *src, void *target, void **attached)
-{ return IoAttachDevice(src, target, attached); }
-EXPORT void IoDetachDevice(void *target) { if (target) { mo_device_t *d = (mo_device_t *)target; if (d->next && d->next != (u64)target) d->next = 0; } }
-
-/* IRP build helpers: allocate a real IRP with stack_count slots and fill the common header */
-EXPORT void *IoBuildSynchronousFsdRequest(u8 major, void *dev, void *buf, u32 len, u64 off, void *ev, void *iosb)
-{
-    mo_irp_t *irp = (mo_irp_t *)IoAllocateIrp(2, 0); (void)major; (void)dev; (void)off;
-    if (!irp) return 0;
-    irp->user[0] = (u64)buf; irp->user[1] = len; irp->user[2] = (u64)ev; irp->user[3] = (u64)iosb;
-    irp->user[4] = (u64)dev; irp->status = STATUS_PENDING;
-    return irp;
-}
-EXPORT void *IoBuildAsynchronousFsdRequest(u8 major, void *dev, void *buf, u32 len, u64 off, void *iosb)
-{ mo_irp_t *irp = (mo_irp_t *)IoBuildSynchronousFsdRequest(major, dev, buf, len, off, 0, iosb); return irp; }
-EXPORT void *IoBuildDeviceIoControlRequest(u32 code, void *dev, void *inbuf, u32 inlen, void *outbuf, u32 outlen, u8 internal, void *ev, void *iosb)
-{
-    mo_irp_t *irp = (mo_irp_t *)IoAllocateIrp(2, 0);
-    if (!irp) return 0;
-    irp->user[0] = (u64)inbuf; irp->user[1] = inlen; irp->user[2] = (u64)outbuf; irp->user[3] = outlen;
-    irp->user[4] = (u64)ev; irp->user[5] = (u64)iosb; irp->current = code; irp->status = internal ? 0x40000000u : STATUS_PENDING;
-    return irp;
-}
-EXPORT void *IoMakeAssociatedIrp(void *irp, u8 stack)
-{ (void)irp; return IoAllocateIrp(stack, 0); }
-EXPORT void *IoMakeAssociatedIrpEx(void *dev, void *irp, u8 stack)
-{ (void)dev; (void)irp; return IoAllocateIrp(stack, 0); }
-EXPORT u8 IoCancelIrp(void *irp)
-{ mo_irp_t *p = (mo_irp_t *)irp; if (!p) return 0; p->status = 0xC0000120u; return 1; }
-EXPORT u32 IoCancelFileOpen(void *dev, void *file) { (void)dev; (void)file; return 0; }
-EXPORT void IoCleanupIrp(void *irp) { if (irp) IoFreeIrp(irp); }
-EXPORT void IoEnqueueIrp(void *irp) { (void)irp; }
-EXPORT void IoQueueThreadIrp(void *irp) { (void)irp; }
-EXPORT u32 IoForwardAndCatchIrp(void *dev, void *irp) { return IoCallDriver(dev, irp); }
-EXPORT u32 IoForwardIrpSynchronously(void *dev, void *irp) { return IoCallDriver(dev, irp); }
-EXPORT u32 IoSynchronousCallDriver(void *dev, void *irp) { return IoCallDriver(dev, irp); }
-EXPORT u8 IoIsOperationSynchronous(void *irp)
-{ mo_irp_t *p = (mo_irp_t *)irp; return p && !(p->current & 0x1000u) ? 1 : 0; }
-EXPORT u8 IoIsValidIrpStatus(u32 status)
-{ return (status == 0 || status == STATUS_PENDING || (status & 0xC0000000u) == 0xC0000000u) ? 1 : 0; }
-EXPORT void IoSetMasterIrpStatus(void *irp, u32 status) { if (irp) ((mo_irp_t *)irp)->status = status; }
-EXPORT void IoSetIoCompletion(void *irp, void *key, void *ctx, u32 status, u64 info, u8 boost)
-{ (void)key; (void)ctx; (void)boost; if (irp) { mo_irp_t *p = (mo_irp_t *)irp; p->status = status; p->user[0] = info; } }
-EXPORT void IoSetIoCompletionEx(void *irp, void *key, void *ctx, u32 status, u64 info, u8 boost, void *pkt)
-{ (void)pkt; IoSetIoCompletion(irp, key, ctx, status, info, boost); }
+/* cancel/vpb spin locks, attach/detach and IRP builders now live in reactos_iomgr.c */
 
 /* events / threads */
 EXPORT void *IoCreateNotificationEvent(UNICODE_STRING *name, void **handle)
@@ -119,14 +53,6 @@ EXPORT void *IoCsqRemoveIrp(csq_t *q, void *irp, void *ctx)
 { (void)ctx; if (!q || !irp) return 0; { u32 i; for (i = 0; i < q->n; i++) if (q->e[i].irp == irp) { q->e[i] = q->e[--q->n]; return irp; } } return 0; }
 
 /* sharing / access checks */
-EXPORT u32 IoCheckDesiredAccess(u32 *access, u32 desired)
-{ if (!access) return STATUS_INVALID_PARAMETER; *access |= desired; return 0; }
-EXPORT u32 IoCheckFunctionAccess(u32 granted, u8 major, u8 minor, void *args)
-{ (void)granted; (void)major; (void)minor; (void)args; return 0; }
-EXPORT u32 IoCheckQuerySetFileInformation(u32 cls, u32 len, u8 set)
-{ (void)set; if (cls > 0x100) return STATUS_INVALID_INFO_CLASS; return len ? 0 : STATUS_INFO_LENGTH_MISMATCH; }
-EXPORT u32 IoCheckQuerySetVolumeInformation(u32 cls, u32 len, u8 set)
-{ (void)set; if (cls > 0x100) return STATUS_INVALID_INFO_CLASS; return len ? 0 : STATUS_INFO_LENGTH_MISMATCH; }
 EXPORT u32 IoCheckEaBufferValidity(void *buf, u32 len, u32 *offset)
 { (void)offset; if (!buf || len < 4) return STATUS_INVALID_PARAMETER; return 0; }
 EXPORT u32 IoCheckQuotaBufferValidity(void *buf, u32 len, u32 *offset)
@@ -139,10 +65,6 @@ EXPORT void IoSetFileObjectIgnoreSharing(void *f, u8 v) { if (f) { mo_irp_t *p =
 EXPORT u8 IoIsFileOriginRemote(void *f) { (void)f; return 0; }
 EXPORT void IoSetFileOrigin(void *f, u8 remote) { (void)f; (void)remote; }
 EXPORT u32 IoGetInitiatorProcess(void *f, void **proc) { (void)f; if (proc) *proc = 0; return 0; }
-EXPORT u32 IoSetShareAccess(u32 access, u32 share, void *file, void *out)
-{ if (out) { *(u32 *)out = access; *((u32 *)out + 1) = share; } (void)file; return 0; }
-EXPORT u32 IoSetShareAccessEx(u32 access, u32 share, void *file, void *out, u8 *bypass)
-{ (void)bypass; return IoSetShareAccess(access, share, file, out); }
 EXPORT u32 IoSetLinkShareAccess(u32 a, u32 b, void *f, void *l, void *o) { (void)a; (void)b; (void)f; (void)l; if (o) *(u32 *)o = 0; return 0; }
 EXPORT u32 IoUpdateLinkShareAccess(void *f, void *l, void *o) { (void)f; (void)l; if (o) *(u32 *)o = 0; return 0; }
 EXPORT u32 IoUpdateLinkShareAccessEx(void *f, void *l, void *o, u8 *x) { (void)x; return IoUpdateLinkShareAccess(f, l, o); }
@@ -205,15 +127,7 @@ EXPORT u32 IoRequestDeviceEject(void *pdo) { (void)pdo; return 0; }
 EXPORT u32 IoRequestDeviceEjectEx(void *pdo, void *a, u32 b, void *c) { (void)pdo; (void)a; (void)b; (void)c; return 0; }
 EXPORT u32 IoRequestDeviceRemovalForReset(void *pdo, u32 a) { (void)pdo; (void)a; return 0; }
 
-/* packet queue start routines */
-EXPORT void IoStartPacket(void *dev, void *irp, u32 *key, void (*cancel)(void *, void *))
-{ (void)dev; (void)key; (void)cancel; if (irp) IoCompleteRequest(irp, 0); }
-EXPORT void IoStartNextPacket(void *dev, u8 cancelable) { (void)dev; (void)cancelable; }
-EXPORT void IoStartNextPacketByKey(void *dev, u8 cancelable, u32 key) { (void)dev; (void)cancelable; (void)key; }
-EXPORT void IoInitializeTimer(void *dev, void (*cb)(void *, void *), void *ctx)
-{ if (dev) { mo_device_t *d = (mo_device_t *)dev; d->flags = (u64)cb; d->extension = (u64)ctx; } }
-EXPORT void IoStartTimer(void *dev) { if (dev) ((mo_device_t *)dev)->flags |= 1; }
-EXPORT void IoStopTimer(void *dev) { if (dev) ((mo_device_t *)dev)->flags &= ~1ULL; }
+/* IoStartPacket/IoStartNextPacket/timers now live in reactos_iomgr.c */
 
 /* volume <-> dos name / guid */
 EXPORT u32 IoVolumeDeviceToDosName(void *dev, UNICODE_STRING *name)

@@ -909,5 +909,9 @@ int reactos_port_selftest(void)
     fail += reactos_ppb_selftest();
     fail += reactos_lwip_selftest();
     fail += win32k_core_selftest();
+    {
+        extern int nt10_io_selftest(void);
+        fail += nt10_io_selftest();
+    }
     return fail;
 }

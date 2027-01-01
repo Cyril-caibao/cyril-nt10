@@ -331,18 +331,7 @@ EXPORT u32 IoConvertFileHandleToKernelHandle(void *a, void *b) { (void)a; (void)
 EXPORT void IoCopyDeviceObjectHint(void *a, void *b) { (void)a; (void)b; }
 EXPORT u32 IoCreateArcName(void *a, void *b) { (void)a; (void)b; return 0; }
 EXPORT u32 IoCreateDisk(void *a, void *b, void **c) { (void)a; (void)b; if (c) *c = 0; return STATUS_NOT_SUPPORTED; }
-EXPORT u32 IoCreateFile(void **out, u32 access, void *oa, void *iosb, u64 alloc, u32 attrs, u32 share, u32 disp, u32 opts, void *ea, u32 ealen, u32 unk)
-{ (void)access; (void)oa; (void)iosb; (void)alloc; (void)attrs; (void)share; (void)disp; (void)opts; (void)ea; (void)ealen; (void)unk; if (out) *out = 0; return STATUS_NOT_IMPLEMENTED; }
-EXPORT u32 IoCreateFileEx(void **out, u32 access, void *oa, void *iosb, u64 alloc, u32 attrs, u32 share, u32 disp, u32 opts, void *ea, u32 ealen, void *ctx, u32 unk)
-{ (void)ctx; return IoCreateFile(out, access, oa, iosb, alloc, attrs, share, disp, opts, ea, ealen, unk); }
-EXPORT u32 IoCreateFileSpecifyDeviceObjectHint(void **out, u32 access, void *oa, void *iosb, u64 alloc, u32 attrs, u32 share, u32 disp, u32 opts, void *ea, u32 ealen, void *dev, u32 unk)
-{ (void)dev; return IoCreateFile(out, access, oa, iosb, alloc, attrs, share, disp, opts, ea, ealen, unk); }
-EXPORT void *IoCreateStreamFileObject(void *a) { (void)a; return 0; }
-EXPORT void *IoCreateStreamFileObjectEx(void *a, void *b) { (void)a; (void)b; return 0; }
-EXPORT void *IoCreateStreamFileObjectEx2(void *a, void *b, void *c) { (void)a; (void)b; (void)c; return 0; }
-EXPORT void *IoCreateStreamFileObjectLite(void *a) { (void)a; return 0; }
 EXPORT u32 IoDuplicateDependency(void *a, void *b, u64 *c) { (void)a; (void)b; if (c) *c = 0; return 0; }
-EXPORT u32 IoEnumerateDeviceObjectList(void *a, void **list, u32 len, u32 *out) { (void)a; (void)list; (void)len; if (out) *out = 0; return 0; }
 EXPORT u32 IoEnumerateRegisteredFiltersList(void *list, u32 len, u32 *out) { (void)list; (void)len; if (out) *out = 0; return 0; }
 EXPORT u32 IoFastQueryNetworkAttributes(void *a, void *b, void *c, u32 *d) { (void)a; (void)b; (void)c; if (d) *d = 0; return STATUS_NOT_IMPLEMENTED; }
 EXPORT void IoInitializeMiniCompletionPacket(void *a, void *b) { (void)a; (void)b; }

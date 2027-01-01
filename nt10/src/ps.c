@@ -434,6 +434,23 @@ void ps_set_nls_blob(u64 blob, u64 size) {
             g_nls_locale_va, size, pages);
 }
 
+static char g_cmdline_override[1536];
+static int g_has_cmdline_override = 0;
+
+void ps_set_cmdline_override(const char *s, u64 len) {
+    u64 i;
+    if (!s || !len) { g_has_cmdline_override = 0; return; }
+    if (len >= sizeof(g_cmdline_override)) len = sizeof(g_cmdline_override) - 1;
+    for (i = 0; i < len && s[i]; i++) {
+        char c = s[i];
+        if (c == '\r' || c == '\n') break;
+        g_cmdline_override[i] = c;
+    }
+    g_cmdline_override[i] = 0;
+    g_has_cmdline_override = (i > 0);
+    kprintf("[ps] custom cmdline override (%llu bytes): %s\n", i, g_cmdline_override);
+}
+
 void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
     u64 teb = NT10_TEB_VA, peb = NT10_PEB_VA, kuser = NT10_KUSER_VA;
     u64 i;
@@ -608,8 +625,14 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
             memset((void *)pp, 0, 0x2000);
             static const char default_cmdstr[] = "\"C:\\Python312\\python.exe\" -c \"import re, collections, functools; print('stdlib-ok', re.sub('NT10','kernel','hello NT10'), collections.Counter('abracadabra').most_common(2), functools.reduce(lambda a,b:a+b, range(1,11)))\"";
             char cmdstr[2048];
+            const char *cmduse = cmdstr;
             u32 clen = 0;
-            if (g_cmdline_blob && g_cmdline_blob_size) {
+            if (g_has_cmdline_override) {
+                while (g_cmdline_override[clen] && clen < sizeof(cmdstr) - 1) {
+                    cmdstr[clen] = g_cmdline_override[clen]; clen++;
+                }
+                cmdstr[clen] = 0;
+            } else if (g_cmdline_blob && g_cmdline_blob_size) {
                 u64 bi;
                 for (bi = 0; bi < g_cmdline_blob_size && clen < sizeof(cmdstr) - 1; bi++) {
                     u8 c = g_cmdline_blob[bi];
@@ -625,7 +648,7 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
                 cmdstr[clen] = 0;
             }
             n = ascii_to_utf16(image_path, "C:\\Python312\\python.exe");
-            n = ascii_to_utf16(cmdline, cmdstr);
+            n = ascii_to_utf16(cmdline, cmduse);
             n = ascii_to_utf16(curdir, "C:\\Python312");
             {
                 /* Populate a minimal Windows environment block (UTF-16, double NUL). */
@@ -642,15 +665,20 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
                     "HOMEPATH=\\Users\\User",
                     "USERNAME=User",
                     "COMPUTERNAME=NT10",
+                    "APPDATA=C:\\Users\\User\\AppData\\Roaming",
+                    "LOCALAPPDATA=C:\\Users\\User\\AppData\\Local",
                     "OS=Windows_NT",
                     "NUMBER_OF_PROCESSORS=4",
                     "PROCESSOR_ARCHITECTURE=AMD64",
+                    "PYTHONIOENCODING=utf-8",
+                    "PYTHONUTF8=1",
                     0
                 };
                 u64 ep = env;
                 int ev;
                 for (ev = 0; env_vars[ev]; ev++) ep += ascii_to_utf16(ep, env_vars[ev]) + 2ULL;
                 wr16(ep, 0); /* final terminator -> double NUL */
+                wr32(pp + 0x3F0, (u32)(ep - env + 2ULL)); /* EnvironmentSize */
                 kprintf("[ps] environment block @0x%llx (%llu bytes)\n", env, ep - env + 2ULL);
             }
             n = ascii_to_utf16(title, "python.exe");
@@ -677,14 +705,14 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
                 wr16(pp + 0x50, 0); wr16(pp + 0x52, 0); wr64(pp + 0x58, 0);
                 wr16(pp + 0x60, len_img); wr16(pp + 0x62, len_img + 2); wr64(pp + 0x68, image_path);
                 wr16(pp + 0x70, len_cmd); wr16(pp + 0x72, len_cmd + 2); wr64(pp + 0x78, cmdline);
-                kprintf("[ps] CommandLine len=%u text=%s\n", (u64)len_cmd, cmdstr);
+                kprintf("[ps] CommandLine len=%u text=%s\n", (u64)len_cmd, cmduse);
                 {
                     /* KernelBase's DllMain bailed at CsrClientConnectToServer before
                      * caching GetCommandLineW/A; those exports return these globals. */
                     u64 kb = pe_find_module("KernelBase.dll");
                     u64 ansi = str + 0xC00; /* after 0x400..0xC00 UTF-16 cmdline, avoid overlap for long -c */
                     u32 ci;
-                    for (ci = 0; ci <= clen; ci++) *(volatile char *)(ansi + ci) = cmdstr[ci];
+                    for (ci = 0; ci <= clen; ci++) *(volatile char *)(ansi + ci) = cmduse[ci];
                     if (kb) {
                         wr64(kb + 0x2b7f58ULL, cmdline); /* GetCommandLineW result */
                         wr64(kb + 0x2b7f68ULL, ansi);    /* GetCommandLineA result */
