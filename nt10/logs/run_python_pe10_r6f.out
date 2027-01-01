@@ -1,0 +1,41 @@
+QEMU exit=1 (isa-debug-exit status=0)
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501dc000 size=0x2000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5006d000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50011000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50069000 size=0x1000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50063000 size=0x3000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50300000 size=0x4000 type=0x8000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xd stage=5
+[syscall] NtSetInformationThread(ThreadHideFromDebugger) -> ok
+[sys-trace] nr=0xd stage=5
+[syscall] NtSetInformationThread(ThreadHideFromDebugger) -> ok
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x2c stage=5
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=0, ticks_while_CPL3=73
+  dllmain ret: kb=c0000000 ucrt=1 bcrypt=0 vcrt=1 vcrt1=1 py=1
+  user stack trace (from rsp=0x7001fe08):
+    [rsp+0x0] ntdll.dll+0x5da24 (0x20005da24)
+    [rsp+0x10] python.exe+0x1200 (0x180001200)
+    [rsp+0x18] python.exe+0x1200 (0x180001200)
+    [rsp+0x30] ucrtbase.dll+0x205bc (0x2006205bc)
+    [rsp+0x50] ucrtbase.dll+0xf0e40 (0x2006f0e40)
+    [rsp+0x60] ucrtbase.dll+0x2045f (0x20062045f)
+    [rsp+0x88] ntdll.dll+0x2 (0x200000002)
+    [rsp+0xb0] python.exe+0x1297 (0x180001297)
+    [rsp+0x100] python.exe+0x12a0 (0x1800012a0)
+PYTHON_ATTEMPT_EXIT status=0

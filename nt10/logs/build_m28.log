@@ -1,0 +1,65 @@
+[1/6] build ring3 native test PE32+ image + blob
+[2/6] compile kernel C modules
+  - src/nt10krnl.c
+  - src/arch.c
+  - src/mm.c
+  - src/lib.c
+  - src/syscall.c
+src/syscall.c: In function ‘fs_has_suffix’:
+src/syscall.c:557:5: warning: this ‘while’ clause does not guard... [-Wmisleading-indentation]
+  557 |     while (s[a]) a++; while (suf[b]) b++;
+      |     ^~~~~
+src/syscall.c:557:23: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘while’
+  557 |     while (s[a]) a++; while (suf[b]) b++;
+      |                       ^~~~~
+  - src/pe.c
+  - src/ps.c
+  - src/security.c
+[3/6] link raw PE32+ (entry nt10_stack_entry, Native 10.0, relocs)
+[4/6] pe10ify: align PE headers with Win10 22H2 ntoskrnl PE10
+[pe10ify] build/m1/nt10krnl_raw.exe -> build/pe10/nt10krnl.exe
+  e_lfanew: 0x80 -> 0x110
+  SizeOfHeaders: 0x400 -> 0x800
+  Subsystem: 1 -> 1 (NATIVE)
+  Versions OS/Image/Subsystem: -> 10.0
+  Characteristics: 0x226 -> 0x22
+  DllCharacteristics: 0x160 -> 0x4160 (GUARD_CF)
+  Sections: 9 -> 10 (GFIDS @ RVA 0x6a000, 172 entries, 860 bytes)
+  LoadConfig: RVA 0x177f0 size 280, GuardFlags=0x10000400
+  DebugDir: RVA 0x17908 type=REPRO(16) payload_rva=0x17928 sha256=f5063e74e771d5c8...
+  SecurityCookie: 0x14000e060, GuardCheck=0x14000e048, GuardDispatch=0x14000e040
+  SizeOfImage: 0x6a000 -> 0x6b000
+  CheckSum: 0x1c5c7
+  SizeOfCode=0xc600 SizeOfInitializedData=0xa400 SizeOfUninitializedData=0x4cd60
+[5/6] build UEFI loader (EFI Application, subsystem 10)
+src/uefi_loader.c:326:38: warning: "/*" within comment [-Wcomment]
+  326 |  * Returns EFI_SUCCESS with *out_addr/*out_size (zero if missing or failed). */
+      |                                       
+[6/6] build FAT16 ESP image (64 MiB) with compat probe payloads
+  compat payloads: python.exe, python312.dll, java.exe, jvm.dll, modules.pak (12215592 bytes)
+wrote analysis/pe10_compare.json
+  OK   ImageBase
+  OK   SectionAlignment
+  OK   FileAlignment
+  OK   MajorOperatingSystemVersion
+  OK   MajorImageVersion
+  OK   MajorSubsystemVersion
+  OK   Subsystem
+  OK   Magic
+  OK   Machine
+  OK   Characteristics
+  OK   SizeOfHeaders
+  OK   NumberOfRvaAndSizes
+  info MajorLinkerVersion: orig=14 ours=14
+  info MinorLinkerVersion: orig=20 ours=20
+  info DllCharacteristics: orig=0x4160 ours=0x4160
+  info AddressOfEntryPoint: orig=0x992010 ours=0x2893
+  sections: orig=33 ours=10
+  exports: orig=3091 ours=9
+  imports: orig=179 ours=0
+947b7d05edf56a58bd196997d0ef13b3a858139f7a7f8c8257337b8a3391f19b  dist/nt10krnl.exe
+aac9d9c0c374b6ddc6bb3b9baade8a183d8a1097abbb9025cbea2af95dd1a4e0  dist/BOOTX64.EFI
+0b4c2bb515b1bd58cbc91484fe1d9942919759e0824d2ce749409cc953f689bc  dist/nt10krnl-esp.img
+-rwxr-xr-x 1 user user 15589 Dec 31 23:15 build/BOOTX64.EFI
+-rw-r--r-- 1 user user 94720 Dec 31 23:15 build/pe10/nt10krnl.exe
+build OK: M1 kernel -> dist/nt10krnl.exe

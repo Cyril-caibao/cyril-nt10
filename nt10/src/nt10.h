@@ -1,0 +1,171 @@
+/* nt10.h — NT10 kernel shared types and boot interface */
+#ifndef NT10_H
+#define NT10_H
+
+typedef unsigned char u8;
+typedef unsigned short u16;
+typedef unsigned int u32;
+typedef unsigned long long u64;
+typedef signed long long i64;
+
+#define NT10_BOOT_MAGIC   0x4E54313050453130ULL /* "NT10PE10" */
+#define NT10_RETURN_MAGIC 0x4E543130ULL         /* "NT10" */
+
+/* Boot information passed from our UEFI loader (already after ExitBootServices). */
+typedef struct _NT10_BOOT_INFO {
+    u64 magic;
+    u64 load_base;
+    u64 image_base_pe;
+    u64 reloc_delta;
+    u64 image_size;
+    u64 memmap;            /* EFI_MEMORY_DESCRIPTOR array physical pointer */
+    u64 memmap_size;
+    u64 memmap_desc_size;
+    u64 memmap_version;
+    /* Optional original-Windows compatibility probe payloads (0 if absent) */
+    u64 compat_python_exe;
+    u64 compat_python_exe_size;
+    u64 compat_python_dll;
+    u64 compat_python_dll_size;
+    u64 compat_java_exe;
+    u64 compat_java_exe_size;
+    u64 compat_jvm_dll;
+    u64 compat_jvm_dll_size;
+    u64 compat_pack;
+    u64 compat_pack_size;
+    u64 compat_nls_locale;
+    u64 compat_nls_locale_size;
+    u64 compat_pyzip;
+    u64 compat_pyzip_size;
+    u64 compat_pypth;
+    u64 compat_pypth_size;
+    u64 compat_flags;
+} NT10_BOOT_INFO;
+
+/* arch.c / arch.S */
+void arch_init_gdt_tss(void);
+void arch_init_idt(void);
+void arch_init_pic_pit(void);
+void arch_init_syscall(void);
+void arch_enable_interrupts(void);
+void arch_set_tss_rsp0(u64 rsp0);
+void arch_switch_context(u64 *old_rsp, u64 new_rsp);
+extern volatile u64 g_ticks;
+extern u64 g_timer_hz;
+extern u64 g_last_fault_vec;
+extern u64 g_last_fault_err;
+extern u64 g_last_fault_rip;
+extern u64 g_last_fault_cr2;
+extern u64 g_fault_count;
+extern u64 g_bp_count;
+extern volatile u64 g_test_recover_rip;
+extern volatile int g_expect_fault;
+extern volatile int g_expect_bp;
+void isr_dispatch(void *frame);
+void arch_load_idt_raw(const void *idtr);
+void arch_load_gdt_raw(const void *gdtr);
+void nt10_probe_div0(void);
+void nt10_probe_div0_recover(void);
+void nt10_probe_ud2(void);
+void nt10_probe_ud2_recover(void);
+void nt10_probe_gp(void);
+void nt10_probe_gp_recover(void);
+void nt10_probe_pf(void);
+void nt10_probe_pf_recover(void);
+void nt10_probe_int3(void);
+
+/* lib.c / console */
+void *memset(void *dst, int c, u64 n);
+void *memcpy(void *dst, const void *src, u64 n);
+void *memmove(void *dst, const void *src, u64 n);
+u64 strlen(const char *s);
+int strcmp(const char *a, const char *b);
+void console_init(void);
+void console_putc(char c);
+void console_puts(const char *s);
+int kvsnprintf(char *buf, u64 cap, const char *fmt, __builtin_va_list ap);
+int ksnprintf(char *buf, u64 cap, const char *fmt, ...);
+void kprintf(const char *fmt, ...);
+u64 mmio_read64(u64 addr);
+
+/* mm.c */
+void pmm_init(NT10_BOOT_INFO *bi);
+u64 pmm_alloc_page(void);
+u64 pmm_alloc_pages(u64 n);
+void pmm_free_page(u64 pa);
+void pmm_free_pages(u64 pa, u64 n);
+u64 pmm_total_pages(void);
+u64 pmm_free_page_count(void);
+void vmm_init(NT10_BOOT_INFO *bi);
+u64 vmm_get_cr3(void);
+u64 vmm_direct_base(void);
+void heap_init(void);
+void *kmalloc(u64 size);
+void kfree(void *ptr);
+u64 heap_used_blocks(void);
+u64 heap_free_bytes(void);
+int vmm_map_user_page(u64 va, u64 pa, u64 flags);
+int vmm_user_is_mapped(u64 va);
+u64 vmm_user_get_pte(u64 va);
+int vmm_user_set_flags(u64 va, u64 flags);
+int vmm_user_unmap_page(u64 va);
+u64 vmm_user_alloc_pages(u64 hint, u64 pages, u64 flags);
+u64 vmm_user_reserve(u64 hint, u64 size);
+u64 vmm_user_commit(u64 base, u64 size, u64 flags);
+void vmm_user_release(u64 base, u64 size);
+int vmm_user_range_reserved(u64 base, u64 size);
+
+/* ps.c */
+void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit);
+void ps_set_nls_blob(u64 blob, u64 size);
+extern u64 g_nls_locale_va;
+extern u64 g_nls_locale_size;
+u64 ps_get_teb(void);
+u64 ps_get_peb(void);
+u64 ps_get_kuser_shared_data(void);
+
+/* pe.c */
+int pe_load_image(const u8 *raw, u64 raw_size, u64 base_hint, void *out_result);
+void pe_map_probe(const char *tag, u64 raw_addr, u64 raw_size, u64 base_hint);
+int pe_register_module(const char *name, u64 base);
+u64 pe_find_module(const char *name);
+int pe_lookup_export(u64 base, const char *name, u64 *out_va);
+int pe_lookup_export_ordinal(u64 base, u32 ordinal, u64 *out_va);
+void pe_bind_imports(const char *tag);
+void pe_bind_all_imports(void);
+int pe_load_package(const u8 *pak, u64 size);
+u64 pe_entry_point(u64 base);
+u32 pe_module_count(void);
+int pe_module_get(u32 index, const char **name, u64 *base, u64 *image_size, u64 *entry);
+
+
+/* security.c — CFG / LoadConfig metadata and GFIDS validator */
+extern u64 g_nt10_image_base;
+extern u64 g_nt10_gfids_table;
+extern u64 g_nt10_gfids_count;
+int nt10_cfg_is_valid_target(u64 target);
+u64 nt10_cfg_callee(u64 arg);
+u64 nt10_cfg_dispatch_call_test(void *fn, u64 arg);
+
+/* sched.c — kernel threads and preemptive scheduler */
+void sched_init(void);
+void sched_tick(void);
+void sched_yield(void);
+void thread_exit(u64 exit_code) __attribute__((noreturn));
+void thread_sleep(u64 ticks);
+int thread_create(const char *name, u64 (*entry)(void *), void *arg, int priority);
+int thread_join(int tid, u64 *exit_code);
+int sched_current_tid(void);
+u64 sched_context_switches(void);
+u64 sched_preemptions(void);
+
+/* syscall.c */
+u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6);
+int ring3_selftest(void);
+void python_attempt(void);
+void nt10_set_py_files(u64 zip, u64 zipsz, u64 pth, u64 pthsz);
+
+/* nt10krnl.c */
+void qemu_exit(u32 code);
+
+#endif

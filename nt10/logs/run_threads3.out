@@ -1,0 +1,42 @@
+qemu-system-x86_64: terminating on signal 15 from pid 5096 (timeout)
+QEMU exit=124 (isa-debug-exit status=62)
+loader: jumping to entry 0x000000001ddfbf72
+
+============================================================
+ NT10 KERNEL M1 selftest : KiSystemStartup reached
+============================================================
+[boot] base=0x1ddf9000 pe_base=0x140000000 delta=0xfffffffedddf9000 image=0xae000
+[boot] CPU=AuthenticAMD ABI=10.0 (build 19045)
+[boot] relocation self-test=PASS
+
+[arch] initializing GDT/TSS/IDT/PIC/PIT...
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1ddfc01b FMASK=0x700
+
+[sched] initializing kernel threads (main/idle + per-thread stacks)...
+[cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
+[cpu] CR0=0x80010033 CR4=0x668 EFER=0xd01
+[test] GDT/TSS/IDT loaded : PASS
+[test] exception #DE (div-by-zero) : PASS
+[test] exception #UD (ud2) : PASS
+[test] exception #GP (bad segment) : PASS
+[test] exception #PF (unmapped read) : PASS
+[test] exception #BP (int3) : PASS
+
+[mm] initializing PMM/VMM/heap...
+[mm] PMM: UEFI map entries=124, conventional ranges=7 (404 MiB)
+[mm] PMM: managed free=103500 pages (404 MiB), kernel [0x1ddf9000..0x1dea7000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=103500 pages, alloc4=0x101000, count-restored=yes
+[mm] VMM: own 4-level page tables active, CR3=0x105000
+[mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
+[mm] VMM: direct-map alias check @0x1ddf9000: low=0x300905a4d high=0x300905a4d -> PASS
+
+[heap] initializing kernel heap...
+[mm] HEAP: arena 0x10a000 size=4096 KiB
+[test] HEAP alloc/free/reuse : PASS - 256/1024/4096 blocks, reuse=yes, used=0
+
+[irq] enabling interrupts and testing PIT...
+[test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
+
+[threads] testing real kernel threads, per-thread stacks and PIT preemption...
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5929625/6004639 main=8234240 stacks=1de6ccb8/1de70cb8
+[test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)

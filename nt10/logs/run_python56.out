@@ -1,0 +1,41 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[sys-trace] nr=0x21 stage=5
+[syscall] NtQueryInformationToken (#0x21) class=0xa len=0x38 -> zeroed SUCCESS
+[sys-trace] nr=0x8c stage=5
+[syscall] unhandled nr=0x8c args=0x0,0x20000,0x7001e9d8,0x0,0x7001e9d8,0x7001e998 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x501d5000 size=0x1000
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d6000 size=0x1000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d7000 size=0x2000
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50000000 size=0x7000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50000000 size=0x1000
+[sys-trace] nr=0x7 stage=5
+[NtDeviceIoControlFile] handle=0x21c code=0x200390400 in=0x7001f5a8/48 out=0x501d55e0/384 iosb=0x7001f468
+  in bytes: 4d 3c 2b 1a 00 00 02 00 ff ff ff ff ff ff ff ff 06 00 00 00 00 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 01 00 00 00 00 00 00 00
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=14 err=0x5 rip=0x19005d76a rsp=0x7001fd88 cs=0x23 rflags=0x246
+  cr2=0x0
+  rax=0x0 rbx=0x31 rcx=0x0 rdx=0x0
+  rsi=0xfffffffe rdi=0x0 rbp=0x1de51060 r8=0x1 r9=0x0
+  stack: 31 190282404 0 0 0 0 1de51035 1de50f48 190000000 19005c732 7001fe48 1de51060 1901a6800 501d4300 238000000001 20060f05b 501d42e0 19005c156 501d42e0 1de50f48 501d4300 1de50f48 1 1904a37a8 1 1904a37a8 1904a37c8 0 0 19005c0ed 1 6 1800021e0 1800015d9 1 0 0 501d42e0 200 180001230 200 1de51060 1901a6800 432380 200 1901a6880 6 190000000 22c 1901a6880 22c 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+!!! NT10 KERNEL BUGCHECK: unexpected exception !!!
+  vector=14 err=0x0 rip=0x1de453c9 cs=0x8 rflags=0x93
+  cr2=0x70020000
+  rax=0x70020000 rbx=0x278 rcx=0x3fd rdx=0x0

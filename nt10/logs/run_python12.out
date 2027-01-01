@@ -1,0 +1,41 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[imports]   VCRUNTIME140.dll [loaded -> VCRUNTIME140.dll] : 11/11 resolved
+[imports]   api-ms-win-crt-stdio-l1-1-0.dll [loaded -> ucrtbase.dll] : 40/40 resolved
+[imports]   api-ms-win-crt-environment-l1-1-0.dll [loaded -> ucrtbase.dll] : 6/6 resolved
+[imports]   api-ms-win-crt-heap-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 25/25 resolved
+[imports]   api-ms-win-crt-locale-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports]   api-ms-win-crt-string-l1-1-0.dll [loaded -> ucrtbase.dll] : 21/21 resolved
+[imports]   api-ms-win-crt-convert-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 39/39 resolved
+[imports]   api-ms-win-crt-time-l1-1-0.dll [loaded -> ucrtbase.dll] : 9/9 resolved
+[imports]   api-ms-win-crt-process-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-conio-l1-1-0.dll [loaded -> ucrtbase.dll] : 8/8 resolved
+[imports]   api-ms-win-crt-filesystem-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports] python312.dll SUMMARY: dlls=19 present=17 missing=2 | funcs=361 resolved=355 missing=6
+[imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+
+[result] kernel selftest failures=0 total_ticks=36
+
+[python] boot flag set: attempting original python.exe entry
+[python] init ucrtbase.dll: DllMain @ 0x200616110 (base 0x200600000)
+[python] init VCRUNTIME140.dll: DllMain @ 0x200f0f690 (base 0x200f00000)
+[python] init VCRUNTIME140_1.dll: DllMain @ 0x2010040a0 (base 0x201000000)
+[python] init python312.dll: DllMain @ 0x1901a6880 (base 0x190000000)
+[ps] ntdll LdrpHashTable@0x20016c140 initialized (15 entries inserted)
+[ps] PEB.Ldr=0x7ffd0000 (15 modules, LDR_DATA_TABLE_ENTRY)
+[ps] PEB.ApiSetMap=0x7ffb0000 (entries=153, hashFactor=65599, v6)
+[ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x1800012a0
+[syscall] unhandled nr=0xd args=0xfffffffffffffffe,0xa,0x7001fe40,0x4,0x752070398bd0,0x20066d80a -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0xd args=0xfffffffffffffffe,0xa,0x7001fe40,0x4,0x2006b52c0,0x2006498b8 -> STATUS_NOT_IMPLEMENTED
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=14 err=0x5 rip=0x200063526 rsp=0x7001fc08 cs=0x23 rflags=0x213
+  cr2=0x24
+  rax=0x0 rbx=0x2006f0e90 rcx=0x2006f0e90 rdx=0xfffffffa
+  rsi=0x0 rdi=0x20016c000 rbp=0x180001200 r8=0x0 r9=0x2006f0e00
+  stack: ffffffffffffffff 2006f0e90 0 20002fa69 2b995dde58fa 2000169e0 0 0 7001fd00 2fffffffa 7ffde000 7001fd58 b 0 0 7001fdb8 800 0 2b995dde5e3a 9 1de51600 1 1 1 0 2006f0e90 180001200 20002fcb4 0 200050800 fffffffa 0 1de516da 1de51600 1de515a8 180000000 7001fdc8 2006f0e40 1800012a0 20002fae2
+NT10_USER_EXCEPTION vector=14 rip=0x200063526

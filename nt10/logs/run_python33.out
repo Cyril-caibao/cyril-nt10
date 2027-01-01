@@ -1,0 +1,41 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[syscall] NtInitializeNlsFiles (#0x100) -> base=0x6f000000 locale=0x409 size=0xc2276
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d4000 size=0x1000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[syscall] NtQueryVirtualMemory (#0x23): base=0x180001000 state=0x1000 protect=0x40 region=0x19000
+[syscall] unhandled nr=0xc0 args=0x7001f990,0x1f0003,0x0,0x0,0x2000186a0,0xed0000ed -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[syscall] unhandled nr=0x21 args=0xfffffffffffffffc,0xa,0x7001edd0,0x38,0x7001edc8,0x0 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0x12 args=0x7001e920,0x2000000,0x7001e880,0x1de80e61,0x0,0x0 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0x12 args=0x7001e8e0,0x2000000,0x7001e840,0x1de80e5e,0x0,0x0 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[syscall] unhandled nr=0x12 args=0x7001e3e0,0x20019,0x7001e418,0x7ffffdfe,0x0,0x0 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0x12 args=0x7001e3e0,0x20019,0x7001e418,0x7ffffdfe,0x0,0x0 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0x12 args=0x7001e1f0,0x2000000,0x7001e150,0x2,0x0,0x0 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0x12 args=0x7001df68,0x20019,0x7001df98,0x7ffffdfe,0x0,0x0 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0x12 args=0x7001e230,0x2000000,0x7001e190,0x40,0x2005850b0,0x0 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0x12 args=0x7001e230,0x2000000,0x7001e190,0x40,0x2005850b0,0x0 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d5000 size=0x1000
+[syscall] unhandled nr=0x12 args=0x7001e318,0x20019,0x7001e348,0x7ffffdfe,0x0,0x0 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d6000 size=0x2000
+[syscall] unhandled nr=0x12 args=0x7001ebf8,0x9,0x7001ec08,0x0,0x1,0x501d0000 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50000000 size=0x7000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50000000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d8000 size=0x1000
+[syscall] NtQueryInformationProcess class=0x56 len=0xb0 unhandled
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=14 err=0x5 rip=0x200063526 rsp=0x7001f148 cs=0x23 rflags=0x213
+  cr2=0x24
+  rax=0x0 rbx=0x2008219b0 rcx=0x2008219b0 rdx=0xfffffffa
+  rsi=0x0 rdi=0x20016c000 rbp=0x100 r8=0x0 r9=0x200821900
+  stack: ffffffffffffffff 2008219b0 1 200612437 38 a 70000000 190 7001f200 2fffffffa 7ffde000 501d52f2 9 e30000e3 7001f2d8 206000006 70000000 7001f301 2b995dde537a 2e30000e3 0 1 1 1 0 2008219b0 100 20002fcb4 0 0 fffffffa 180 78 501d50d0 20081c178 0 501d50d0 7001f5a8 180 20002fae2
+  dllmain ret: kb=c0000000 ucrt=1 vcrt=1 vcrt1=1 py=1
+  kb nls_init ret=0 ansi=fde9 oem=fde9
+  kb dbg: gAnsiCP=fde9 checkpoint=64 apiSetHashN=501d3ec0
+  dbg f0960=3d0900 f0968=989680 kuser300=989680
+  ucrt[ef440]=0 cookie=826070038774 lockcnt=1 cs_lockcnt=ffffffff cs_spin=0 icsx_enc=ffff7d9f8ffc788b
+  ucrt[ef460]=1 [ef464]=2 [f0178]=fffffffe
+  xi ret: 2006ef001 f800826070238101 826070038701 1 1 501d0001 0 1 1 1 1 0 0 0 1 1
+NT10_USER_EXCEPTION vector=14 rip=0x200063526

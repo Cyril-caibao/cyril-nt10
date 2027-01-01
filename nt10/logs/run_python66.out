@@ -1,0 +1,41 @@
+QEMU exit=1 (isa-debug-exit status=0)
+[sys-trace] nr=0x23 stage=5
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200051161 cls=0x6 buf=0x7001f070 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x200051161 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=5
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x20032cf19 cls=0x6 buf=0x7001e960 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x20032cf19 -> image=0x200300000 size=0x2f6000
+[sys-trace] nr=0x23 stage=5
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x20032cfea cls=0x6 buf=0x7001e960 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x20032cfea -> image=0x200300000 size=0x2f6000
+[sys-trace] nr=0x23 stage=5
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200030786 cls=0x6 buf=0x7001e170 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x200030786 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=5
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x20008c8b9 cls=0x6 buf=0x7001e170 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x20008c8b9 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=5
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2003b5f42 cls=0x6 buf=0x7001e170 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2003b5f42 -> image=0x200300000 size=0x2f6000
+[sys-trace] nr=0x23 stage=5
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2000a23df cls=0x6 buf=0x7001e170 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2000a23df -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=5
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2000514a4 cls=0x6 buf=0x7001e170 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2000514a4 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=5
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2000511f5 cls=0x6 buf=0x7001e170 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2000511f5 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x142 stage=5
+[NtQueryDebugFilterState] comp=0x65 level=3 -> 0
+[sys-trace] nr=0x25 stage=5
+[sys-trace] nr=0x3d stage=5
+[NtQueryAttributesFile] path="\??\C:\Python312??k?\api-ms-win-appmodel-runtime-l1-1-2.DLL" info=0x7001f488 caller=0x20005f3ab len=118
+  raw: 005c 003f 003f 005c 0043 003a 005c 0050 0079 0074 0068 006f 006e 0033 0031 0032 0000 cfa0 006b 0002 005c 0061 0070 0069 002d 006d 0073 002d 0077 0069 006e 002d 0061 0070 0070 006d 006f 0064 0065 006c 002d 0072 0075 006e 0074 0069 006d 0065 002d 006c 0031 002d 0031 002d 0032 002e 0044 004c 004c
+[sys-trace] nr=0x4c stage=5
+[syscall] unhandled nr=0x4c args=0x6,0x7001f6d0,0x0,0x501d56a0,0x0,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0xe stage=5
+[sys-trace] nr=0x2c stage=5
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=1, ticks_while_CPL3=8
+  dllmain ret: kb=c0000000 ucrt=1 bcrypt=0 vcrt=1 vcrt1=1 py=1
+PYTHON_ATTEMPT_EXIT status=1

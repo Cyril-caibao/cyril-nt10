@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity version="10.0.19045.0" processorArchitecture="amd64" name="NT10.Kernel" type="win32"/>
+  <description>NT10 self-developed kernel (PE10 aligned, no Wine)</description>
+</assembly>

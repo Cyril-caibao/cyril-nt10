@@ -1,0 +1,16 @@
+{
+  "nt": {
+    "total22": 473,
+    "total03": 296,
+    "added": 181,
+    "removed": 4,
+    "max22": "0x1d8"
+  },
+  "win32k": {
+    "total22": 1316,
+    "total03": 667,
+    "added": 740,
+    "removed": 91,
+    "max22": "0x1523"
+  }
+}

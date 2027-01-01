@@ -1,0 +1,2 @@
+[setup] apt mirror -> Tencent (backup kept at /etc/apt/sources.list.orig.bak)
+env/setup_env.sh: line 18: DEBIAN_FRONTEND=noninteractive: command not found

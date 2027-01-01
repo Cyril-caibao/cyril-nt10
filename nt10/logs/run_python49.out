@@ -1,0 +1,41 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[syscall] unhandled nr=0xca args=0x501d3970,0x1,0x0,0x0,0x7001fc30,0x93000093 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d4000 size=0xb000 type=0x4000
+[syscall] unhandled nr=0xca args=0x501d3970,0x1,0x0,0x0,0x110,0x204 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d4000 size=0xb000 type=0x4000
+[syscall] NtQueryInformationProcess class=0x56 -> STATUS_INVALID_INFO_CLASS
+[syscall] unhandled nr=0xca args=0x501d3970,0x1,0x0,0x0,0x2000451b0,0x1c0000 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d4000 size=0xb000 type=0x4000
+[syscall] unhandled nr=0x33 args=0x200821760,0x100003,0x7001fc50,0x7001fc40,0x7,0x20 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d4000 size=0xb000 type=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x501d4000 size=0x1000
+[syscall] NtInitializeNlsFiles (#0x100) -> base=0x6f000000 locale=0x409 size=0xc2276
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[syscall] NtQueryVirtualMemory (#0x23): base=0x180001000 state=0x1000 protect=0x40 region=0x19000
+[syscall] NtQueryInformationToken (#0x21) class=0xa len=0x38 -> zeroed SUCCESS
+[syscall] unhandled nr=0x8c args=0x0,0x20000,0x7001e9d8,0x0,0x7001e9d8,0x7001e998 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d5000 size=0x1000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d6000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50000000 size=0x7000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50000000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x20002000001000 prot=0x4 -> commit base=0x501d8000 size=0x1000
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=14 err=0x5 rip=0x200063526 rsp=0x7001f148 cs=0x23 rflags=0x213
+  cr2=0x24
+  rax=0x0 rbx=0x2008219b0 rcx=0x2008219b0 rdx=0xfffffffa
+  rsi=0x0 rdi=0x20016c000 rbp=0x100 r8=0x0 r9=0x200821900
+  stack: ffffffffffffffff 2008219b0 1 200612437 38 a 70000000 190 7001f200 2fffffffa 7ffde000 501d5772 9 88000088 7001f2d8 209000009 70000000 7001f301 2b995dde537a 288000088 0 1 1 1 0 2008219b0 100 20002fcb4 0 0 fffffffa 180 78 501d5450 20081c178 0 501d5450 7001f5a8 180 20002fae2 501d03f8 7001f29c 7001f3d0 fa 50 200806273 501d0860 0 501d2210 190288601 25 7001f2c0 501d0880 19028b4a4 7001f878 700000050 0 50 501d0000 19028b450 27083e228 501d4720 0 0 7001f5d8 501d5450 7001f5a8 7001f478 180 20080585f 0 180 501d0150 200160000 7001f3d0 80 501d47b0 3 7800000000 0 0 180 20081c178 3 0 3 20081c5f8 501d0150 400000002 30000001c 1c 0 0 0 0 20002b86b
+  dllmain ret: kb=c0000000 ucrt=1 bcrypt=0 vcrt=1 vcrt1=1 py=1
+  py stage=5
+  stack-codeptrs: 7001e2a0:200050800 7001e2f0:200350181 7001e490:20002df6f 7001e580:20002b44d 7001e5d0:200009b1a 7001e690:20035098d 7001e6c0:20034e87f 7001e6f0:20032087c 7001e730:20032087c 7001e780:200000000 7001e790:20034ff27 7001e7f0:20031a616 7001e820:20031a5a6 7001e830:20031d9a6 7001e870:20001e2a9 7001e890:20000007f 7001e8b0:20031d9a6 7001e9b0:20002df6f 7001e9c0:2005b6ed0 7001ea50:20031d2f7 7001ea60:2000265f6 7001eac0:20031d9a6 7001eae8:2000001fe 7001eb40:20034dc5c 7001eb68:2000001fe 7001ebd0:200608200 7001ec20:200607ff7 7001ec70:20000a07e 7001edf0:20031f972 7001ee70:200025d6f 7001eec0:200607c00 7001f010:20002df4c 7001f020:200025ba1 7001f040:200050800 7001f090:200000008 7001f0c0:200050800 7001f0e0:200050800 7001f130:200617539 7001f138:20016c000 7001f140:2000635ea
+  stack-status-scan:
+  kb nls_init ret=2005b8b01 ansi=fde9 oem=fde9
+
+!!! NT10 KERNEL BUGCHECK: unexpected exception !!!
+  vector=14 err=0x0 rip=0x1de47572 cs=0x8 rflags=0x6
+  cr2=0x200801b830
+  rax=0x200801b830 rbx=0x2005b9240 rcx=0x3fd rdx=0x3f8

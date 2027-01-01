@@ -1,0 +1,41 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[python] boot flag set: attempting original python.exe entry
+[python] calling ntdll RtlCreateHeap @ 0x20000a8b0
+[python] RtlCreateHeap stub bytes=64
+[python] seeded KernelBase gAnsiCodePage/gOemCodePage = 65001
+[python] init KernelBase.dll: DllMain @ 0x2003167b0 (base 0x200300000)
+[python] init ucrtbase.dll: DllMain @ 0x200616110 (base 0x200600000)
+[python] init bcrypt.dll: DllMain @ 0x200808690 (base 0x200800000)
+[python] init VCRUNTIME140.dll: DllMain @ 0x200f0f690 (base 0x200f00000)
+[python] init VCRUNTIME140_1.dll: DllMain @ 0x2010040a0 (base 0x201000000)
+[python] init python312.dll: DllMain @ 0x1901a6880 (base 0x190000000)
+[ps] ntdll LdrpHashTable@0x20016c140 initialized (15 entries inserted)
+[ps] PEB.Ldr=0x7ffd0000 (15 modules, LDR_DATA_TABLE_ENTRY)
+[ps] PEB.ApiSetMap=0x7ffb0000 (entries=153, hashFactor=65599, v6)
+[ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
+[ps] heap manager globals: lock=0x20016ace0 processHeaps=0x20016ad40
+[ps] ProcessParameters=0x7ff90000 (image=42 cmd=46 curdir=26)
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x1800012a0
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50000000 size=0x1e0000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50000000 size=0x1d0000 type=0x8000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d0000 size=0x2000
+[syscall] NtOpenSection (#0x37) handle_ptr=0x7001fa20 access=0x4 -> fake handle 0x100
+[syscall] unhandled nr=0x4a args=0x7001fa40,0xf001f,0x0,0x7001fa30,0x4,0x8000000 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0xf args=0x100,0x3f8,0x0,0x1de80e5b,0x4,0x8000000 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x501d2000 size=0x2000
+[syscall] unhandled nr=0x48 args=0x7001fc48,0x1f0003,0x0,0x1,0x0,0x0 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0x48 args=0x7001fca8,0x1f0003,0x0,0x1,0x501d0300,0x7001fca4 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtQueryInformationProcess class=0x56 len=0xb0 unhandled
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=14 err=0x15 rip=0x201f2 rsp=0x7001fe38 cs=0x23 rflags=0x202
+  cr2=0x201f2
+  rax=0x20081c84f rbx=0x0 rcx=0x7001fe60 rdx=0x200802ae0
+  rsi=0x1901a6880 rdi=0x200800000 rbp=0x1de51cc0 r8=0x200821058 r9=0x200821078
+  stack: 2008046ba 2b995dde5fc2 200042f02 200800000 2008068be 42576118f3a71a4b d459a03ba339cb8c 27083eed0 7001fe98 0 2008044f7 0 200821688 20081ca50 501d36c8 0 200808717 0 200616216 0 0 3b8260 1 70030830 700300b4 15b 15b 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+!!! NT10 KERNEL BUGCHECK: unexpected exception !!!
+  vector=14 err=0x0 rip=0x1de473d1 cs=0x8 rflags=0x93
+  cr2=0x70020000
+  rax=0x70020000 rbx=0x1c8 rcx=0x3fd rdx=0x0

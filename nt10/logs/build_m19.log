@@ -1,0 +1,60 @@
+[1/6] build ring3 native test PE32+ image + blob
+[2/6] compile kernel C modules
+  - src/nt10krnl.c
+  - src/arch.c
+  - src/mm.c
+  - src/lib.c
+  - src/syscall.c
+src/syscall.c: In function ‘fs_has_suffix’:
+src/syscall.c:514:5: warning: this ‘while’ clause does not guard... [-Wmisleading-indentation]
+  514 |     while (s[a]) a++; while (suf[b]) b++;
+      |     ^~~~~
+src/syscall.c:514:23: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘while’
+  514 |     while (s[a]) a++; while (suf[b]) b++;
+      |                       ^~~~~
+  - src/pe.c
+  - src/ps.c
+[3/6] link raw PE32+ (entry nt10_stack_entry, Native 10.0, relocs)
+[4/6] pe10ify: align PE headers with Win10 22H2 ntoskrnl PE10
+[pe10ify] build/m1/nt10krnl_raw.exe -> build/pe10/nt10krnl.exe
+  e_lfanew: 0x80 -> 0x110
+  SizeOfHeaders: 0x400 -> 0x800
+  Subsystem: 1 -> 1 (NATIVE)
+  Versions OS/Image/Subsystem: 10.0 / 10.0 / 10.0 -> 10.0
+  Characteristics: 0x226 -> 0x22
+  DllCharacteristics: 0x160 -> 0x160
+  SizeOfImage: 0x69000 -> 0x69000
+  CheckSum: 0x188bb
+  SizeOfCode=0xbc00 SizeOfInitializedData=0x9e00 SizeOfUninitializedData=0x4c560
+[5/6] build UEFI loader (EFI Application, subsystem 10)
+src/uefi_loader.c:326:38: warning: "/*" within comment [-Wcomment]
+  326 |  * Returns EFI_SUCCESS with *out_addr/*out_size (zero if missing or failed). */
+      |                                       
+[6/6] build FAT16 ESP image (64 MiB) with compat probe payloads
+  compat payloads: python.exe, python312.dll, java.exe, jvm.dll, modules.pak (12215592 bytes)
+wrote analysis/pe10_compare.json
+  OK   ImageBase
+  OK   SectionAlignment
+  OK   FileAlignment
+  OK   MajorOperatingSystemVersion
+  OK   MajorImageVersion
+  OK   MajorSubsystemVersion
+  OK   Subsystem
+  OK   Magic
+  OK   Machine
+  OK   Characteristics
+  OK   SizeOfHeaders
+  OK   NumberOfRvaAndSizes
+  info MajorLinkerVersion: orig=14 ours=14
+  info MinorLinkerVersion: orig=20 ours=20
+  info DllCharacteristics: orig=0x4160 ours=0x160
+  info AddressOfEntryPoint: orig=0x992010 ours=0x27b0
+  sections: orig=33 ours=9
+  exports: orig=3091 ours=4
+  imports: orig=179 ours=0
+3d8d21cb4aa709c1208e20fa26d1cfbe7c4cebefe265754497029ce64a02b3c2  dist/nt10krnl.exe
+4ac8075763d91916d7797783153bc8a31ecb3f8d1f026860c17bf808a1f47d31  dist/BOOTX64.EFI
+2075eb7c4d7a1dc2cb0613dd6dc324f67fc0ab8c3cc1e2617650c6cea4b5fd53  dist/nt10krnl-esp.img
+-rwxr-xr-x 1 user user 15589 Dec 31 22:47 build/BOOTX64.EFI
+-rw-r--r-- 1 user user 90624 Dec 31 22:47 build/pe10/nt10krnl.exe
+build OK: M1 kernel -> dist/nt10krnl.exe

@@ -1,0 +1,50 @@
+[2J[01;01H[=3h[2J[01;01HBdsDxe: failed to load Boot0001 "UEFI QEMU DVD-ROM QM00005 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0): Not Found
+BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
+BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
+
+=== NT10 UEFI loader : PE10 kernel image test ===
+loader: nt10krnl.exe bytes = 7680
+loader: PE Machine          = 0x0000000000008664
+loader: NumberOfSections   = 9
+loader: Characteristics    = 0x0000000000000022
+loader: Magic              = 0x000000000000020b
+loader: AddressOfEntryPoint= 0x0000000000001230
+loader: ImageBase          = 0x0000000140000000
+loader: SectionAlignment   = 0x0000000000001000
+loader: FileAlignment      = 0x0000000000000200
+loader: SizeOfImage        = 0x000000000000a000
+loader: SizeOfHeaders      = 0x0000000000000800
+loader: Subsystem          = 0x0000000000000001
+loader: DllCharacteristics = 0x0000000000000160
+loader: OS version         = 10
+loader: Image version      = 10
+loader: Subsystem version  = 10
+loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
+loader: .reloc RVA/size    = 0x0000000c00009000
+loader: allocated image    = 0x000000001e19d000
+loader: reloc delta        = 0xfffffffede19d000
+loader: relocations applied= 1
+loader: jumping to entry 0x000000001e19e230
+
+============================================================
+ NT10 KERNEL (PE10 image) : KiSystemStartup reached
+============================================================
+ boot_info.magic   : 0x4e54313050453130
+ load_base         : 0x000000001e19d000
+ pe.ImageBase      : 0x0000000140000000
+ reloc_delta       : 0xfffffffede19d000
+ SizeOfImage       : 0x000000000000a000
+ status checks:
+   CR3             : 0x000000001fc01000
+   CR4             : 0x0000000000000668
+   TSC             : 0x00000002927a36ce
+   g_entry_count   : 0x0000000000000001
+   &KiSystemStartup: 0x000000001e19e230
+   entry ptr (reloc): 0x000000001e19e230
+   relocation self-test: PASS
+   CPU vendor      : AuthenticAMD
+   ABI major/build : 10 / 19045
+NT10-KRNL: alive in PE10 kernel context; returning to loader
+
+loader: kernel returned 0x000000004e543130
+loader: RESULT = PASS (PE10 kernel executed & returned NT10)

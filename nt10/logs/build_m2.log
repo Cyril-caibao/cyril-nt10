@@ -1,0 +1,71 @@
+[1/6] build ring3 native test flat image + blob
+[2/6] compile kernel C modules
+  - src/nt10krnl.c
+  - src/arch.c
+  - src/mm.c
+  - src/lib.c
+  - src/syscall.c
+src/syscall.c: In function ‘user_ptr_ok’:
+src/syscall.c:67:14: warning: implicit declaration of function ‘vmm_user_is_mapped’ [-Wimplicit-function-declaration]
+   67 |         if (!vmm_user_is_mapped(va)) return 0;
+      |              ^~~~~~~~~~~~~~~~~~
+src/syscall.c: In function ‘sys_allocate_virtual_memory’:
+src/syscall.c:135:10: warning: implicit declaration of function ‘vmm_user_alloc_pages’; did you mean ‘pmm_alloc_pages’? [-Wimplicit-function-declaration]
+  135 |     va = vmm_user_alloc_pages(base & ~0xFFFULL, aligned_size >> 12, flags);
+      |          ^~~~~~~~~~~~~~~~~~~~
+      |          pmm_alloc_pages
+src/syscall.c: In function ‘sys_free_virtual_memory’:
+src/syscall.c:169:9: warning: implicit declaration of function ‘vmm_user_unmap_page’ [-Wimplicit-function-declaration]
+  169 |         vmm_user_unmap_page(va);
+      |         ^~~~~~~~~~~~~~~~~~~
+src/syscall.c: In function ‘sys_protect_virtual_memory’:
+src/syscall.c:198:19: warning: implicit declaration of function ‘vmm_user_get_pte’ [-Wimplicit-function-declaration]
+  198 |         u64 pte = vmm_user_get_pte(va);
+      |                   ^~~~~~~~~~~~~~~~
+src/syscall.c:206:9: warning: implicit declaration of function ‘vmm_user_set_flags’ [-Wimplicit-function-declaration]
+  206 |         vmm_user_set_flags(va, flags);
+      |         ^~~~~~~~~~~~~~~~~~
+[3/6] link raw PE32+ (entry nt10_stack_entry, Native 10.0, relocs)
+[4/6] pe10ify: align PE headers with Win10 22H2 ntoskrnl PE10
+[pe10ify] build/m1/nt10krnl_raw.exe -> build/pe10/nt10krnl.exe
+  e_lfanew: 0x80 -> 0x110
+  SizeOfHeaders: 0x400 -> 0x800
+  Subsystem: 1 -> 1 (NATIVE)
+  Versions OS/Image/Subsystem: 10.0 / 10.0 / 10.0 -> 10.0
+  Characteristics: 0x226 -> 0x22
+  DllCharacteristics: 0x160 -> 0x160
+  SizeOfImage: 0x59000 -> 0x59000
+  CheckSum: 0x79bc
+  SizeOfCode=0x3e00 SizeOfInitializedData=0x2800 SizeOfUninitializedData=0x4b030
+[5/6] build UEFI loader (EFI Application, subsystem 10)
+src/uefi_loader.c:317:38: warning: "/*" within comment [-Wcomment]
+  317 |  * Returns EFI_SUCCESS with *out_addr/*out_size (zero if missing or failed). */
+      |                                       
+[6/6] build FAT16 ESP image (64 MiB) with compat probe payloads
+  compat payloads: python.exe, python312.dll, java.exe, jvm.dll
+wrote analysis/pe10_compare.json
+  OK   ImageBase
+  OK   SectionAlignment
+  OK   FileAlignment
+  OK   MajorOperatingSystemVersion
+  OK   MajorImageVersion
+  OK   MajorSubsystemVersion
+  OK   Subsystem
+  OK   Magic
+  OK   Machine
+  OK   Characteristics
+  OK   SizeOfHeaders
+  OK   NumberOfRvaAndSizes
+  info MajorLinkerVersion: orig=14 ours=14
+  info MinorLinkerVersion: orig=20 ours=20
+  info DllCharacteristics: orig=0x4160 ours=0x160
+  info AddressOfEntryPoint: orig=0x992010 ours=0x2280
+  sections: orig=33 ours=9
+  exports: orig=3091 ours=4
+  imports: orig=179 ours=0
+7c5d1605510d95e10478aa50f63d3d2f5dbaa376d74904c4470e91a458f675c0  dist/nt10krnl.exe
+d749baf414b6466b7458605c7e9183059f0491a1355aab0829b4469733c5d92f  dist/BOOTX64.EFI
+ca070ec332ae7bcc0b17dbcf7ec7c128b3c526d864275c8818ff27b766b8ffe4  dist/nt10krnl-esp.img
+-rwxr-xr-x 1 user user 14053 Dec 30 22:23 build/BOOTX64.EFI
+-rw-r--r-- 1 user user 28160 Dec 30 22:23 build/pe10/nt10krnl.exe
+build OK: M1 kernel -> dist/nt10krnl.exe

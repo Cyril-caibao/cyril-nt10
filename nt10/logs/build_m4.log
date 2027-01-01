@@ -1,0 +1,53 @@
+[1/6] build ring3 native test PE32+ image + blob
+[2/6] compile kernel C modules
+  - src/nt10krnl.c
+  - src/arch.c
+  - src/mm.c
+  - src/lib.c
+  - src/syscall.c
+  - src/pe.c
+  - src/ps.c
+[3/6] link raw PE32+ (entry nt10_stack_entry, Native 10.0, relocs)
+[4/6] pe10ify: align PE headers with Win10 22H2 ntoskrnl PE10
+[pe10ify] build/m1/nt10krnl_raw.exe -> build/pe10/nt10krnl.exe
+  e_lfanew: 0x80 -> 0x110
+  SizeOfHeaders: 0x400 -> 0x800
+  Subsystem: 1 -> 1 (NATIVE)
+  Versions OS/Image/Subsystem: 10.0 / 10.0 / 10.0 -> 10.0
+  Characteristics: 0x226 -> 0x22
+  DllCharacteristics: 0x160 -> 0x160
+  SizeOfImage: 0x5b000 -> 0x5b000
+  CheckSum: 0x996c
+  SizeOfCode=0x4800 SizeOfInitializedData=0x3e00 SizeOfUninitializedData=0x4b040
+[5/6] build UEFI loader (EFI Application, subsystem 10)
+src/uefi_loader.c:317:38: warning: "/*" within comment [-Wcomment]
+  317 |  * Returns EFI_SUCCESS with *out_addr/*out_size (zero if missing or failed). */
+      |                                       
+[6/6] build FAT16 ESP image (64 MiB) with compat probe payloads
+  compat payloads: python.exe, python312.dll, java.exe, jvm.dll
+wrote analysis/pe10_compare.json
+  OK   ImageBase
+  OK   SectionAlignment
+  OK   FileAlignment
+  OK   MajorOperatingSystemVersion
+  OK   MajorImageVersion
+  OK   MajorSubsystemVersion
+  OK   Subsystem
+  OK   Magic
+  OK   Machine
+  OK   Characteristics
+  OK   SizeOfHeaders
+  OK   NumberOfRvaAndSizes
+  info MajorLinkerVersion: orig=14 ours=14
+  info MinorLinkerVersion: orig=20 ours=20
+  info DllCharacteristics: orig=0x4160 ours=0x160
+  info AddressOfEntryPoint: orig=0x992010 ours=0x22d0
+  sections: orig=33 ours=9
+  exports: orig=3091 ours=4
+  imports: orig=179 ours=0
+cd287986b25488dfa50c7666295fe4c269b90f245b0e2c19ca21aba3f7591c78  dist/nt10krnl.exe
+ab5733c8e0ad0ad31ee07b1b833f33945ef1e695a1e3a87d0ad0e0dc7cda9a35  dist/BOOTX64.EFI
+24d2ebadc8f3b475a73ce50a02a6bad5bec73bc423094a0cd4206e7f7b5760f5  dist/nt10krnl-esp.img
+-rwxr-xr-x 1 user user 14053 Dec 30 22:34 build/BOOTX64.EFI
+-rw-r--r-- 1 user user 36352 Dec 30 22:34 build/pe10/nt10krnl.exe
+build OK: M1 kernel -> dist/nt10krnl.exe

@@ -1,0 +1,84 @@
+qemu exit=1 (isa-debug-exit success code 0 -> qemu rc=1)
+--------------- serial log (tail) ---------------
+[pack] mapped VCRUNTIME140_1.dll @0x201000000 image=0xc000 relocs=147
+[pack] mapped python3.dll @0x201100000 image=0xf000 relocs=0
+[compat] --- kernel PE export lookup + import binding probe ---
+[imports] ntdll.dll : no import directory
+[imports] KERNEL32.dll SUMMARY: dlls=96 present=92 missing=4 | funcs=1262 resolved=1226 missing=36
+[imports] KERNEL32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] KernelBase.dll SUMMARY: dlls=4 present=3 missing=1 | funcs=717 resolved=710 missing=7
+[imports] KernelBase.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] ucrtbase.dll SUMMARY: dlls=25 present=25 missing=0 | funcs=135 resolved=129 missing=6
+[imports] ucrtbase.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] ADVAPI32.dll SUMMARY: dlls=34 present=16 missing=18 | funcs=633 resolved=455 missing=178
+[imports] ADVAPI32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] bcrypt.dll SUMMARY: dlls=15 present=13 missing=2 | funcs=79 resolved=74 missing=5
+[imports] bcrypt.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] USER32.dll SUMMARY: dlls=41 present=37 missing=4 | funcs=984 resolved=264 missing=720
+[imports] USER32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] rpcrt4.dll SUMMARY: dlls=29 present=28 missing=1 | funcs=331 resolved=305 missing=26
+[imports] rpcrt4.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] sechost.dll SUMMARY: dlls=30 present=28 missing=2 | funcs=328 resolved=264 missing=64
+[imports] sechost.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] msvcrt.dll SUMMARY: dlls=23 present=23 missing=0 | funcs=154 resolved=154 missing=0
+[imports] msvcrt.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] VCRUNTIME140.dll SUMMARY: dlls=6 present=6 missing=0 | funcs=45 resolved=45 missing=0
+[imports] VCRUNTIME140.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] VCRUNTIME140_1.dll SUMMARY: dlls=5 present=5 missing=0 | funcs=39 resolved=39 missing=0
+[imports] VCRUNTIME140_1.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] python3.dll : no import directory
+[imports] BIND_ALL: attempted 13 additional modules (quiet mode)
+[imports]   python312.dll [loaded -> python312.dll] : 1/1 resolved
+[imports]   VCRUNTIME140.dll [loaded -> VCRUNTIME140.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 18/18 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports]   api-ms-win-crt-stdio-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports]   api-ms-win-crt-locale-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports]   api-ms-win-crt-heap-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 15/15 resolved
+[imports] python.exe SUMMARY: dlls=8 present=8 missing=0 | funcs=44 resolved=44 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports]   VERSION.dll MISSING_MODULE (alias=VERSION.dll, funcs=3)
+[imports]   WS2_32.dll MISSING_MODULE (alias=WS2_32.dll, funcs=3)
+[imports]   api-ms-win-core-path-l1-1-0.dll [loaded -> KernelBase.dll] : 2/2 resolved
+[imports]   bcrypt.dll [loaded -> bcrypt.dll] : 1/1 resolved
+[imports]   ADVAPI32.dll [loaded -> ADVAPI32.dll] : 21/21 resolved
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 153/153 resolved
+[imports]   VCRUNTIME140.dll [loaded -> VCRUNTIME140.dll] : 11/11 resolved
+[imports]   api-ms-win-crt-stdio-l1-1-0.dll [loaded -> ucrtbase.dll] : 40/40 resolved
+[imports]   api-ms-win-crt-environment-l1-1-0.dll [loaded -> ucrtbase.dll] : 6/6 resolved
+[imports]   api-ms-win-crt-heap-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 25/25 resolved
+[imports]   api-ms-win-crt-locale-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports]   api-ms-win-crt-string-l1-1-0.dll [loaded -> ucrtbase.dll] : 21/21 resolved
+[imports]   api-ms-win-crt-convert-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 39/39 resolved
+[imports]   api-ms-win-crt-time-l1-1-0.dll [loaded -> ucrtbase.dll] : 9/9 resolved
+[imports]   api-ms-win-crt-process-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-conio-l1-1-0.dll [loaded -> ucrtbase.dll] : 8/8 resolved
+[imports]   api-ms-win-crt-filesystem-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports] python312.dll SUMMARY: dlls=19 present=17 missing=2 | funcs=361 resolved=355 missing=6
+[imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+
+[result] kernel selftest failures=0 total_ticks=36
+
+[r3] launching native ring3 syscall test (Windows 19045 syscall numbers)...
+[r3] PE64 test mapped @0x60000000 entry=0x60001000 image=0x5000 sections=4 relocs=4 (preferred=0x140000000)
+[r3] user stack 0x40002000..0x40007000 (U=1), RSP=0x40006000
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x60000000 stack=0x40002000..0x40007000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[r3] entering CPL3: CS=0x23 SS=0x1B RSP=0x40006000, IF=1; timer IRQ may preempt ring3
+[r3] NT10-R3: hello from ring3 via Windows syscall ABI (NtDisplayString=0xDC)!
+[syscall] NtDisplayString (#0xDC) handled: ustr=0x60002008 len=148
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x50000000 size=0x4000
+[syscall] NtQueryVirtualMemory (#0x23): base=0x50000000 state=0x1000 protect=0x4 region=0x4000
+[syscall] NtProtectVirtualMemory (#0x50): base=0x50000000 size=0x4000 new=0x4 old=0x4
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50000000 size=0x4000 type=0x8000
+[r3] NT10-R3: NtAllocate/Query/Protect/FreeVirtualMemory PASS
+[syscall] NtDisplayString (#0xDC) handled: ustr=0x600020ac len=114
+[syscall] NtTerminateProcess (#0x2C): handle=0x0 exit_status=0, r3 DisplayString calls=2, PIT ticks while CPL3=387
+[syscall] ring3 memory syscalls: alloc=1 protect=1 query=1 free=1
+NT10_R3_SYSCALL_PASS
+NT10_SELFTEST_PASS
+-------------------------------------------------
+QEMU_M1_PASS

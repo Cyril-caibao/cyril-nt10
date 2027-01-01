@@ -1,0 +1,208 @@
+[1/7] build ring3 native test PE32+ image + blob
+[2/7] compile kernel C modules (clang -cfguard, unwind tables on)
+  - src/nt10krnl.c
+  - src/arch.c
+src/arch.c:17:18: warning: unused function 'inb' [-Wunused-function]
+static inline u8 inb(u16 port) {
+                 ^
+1 warning generated.
+  - src/mm.c
+  - src/lib.c
+  - src/syscall.c
+  - src/pe.c
+src/pe.c:84:9: warning: variable 'copied' is uninitialized when used here [-Wuninitialized]
+        copied += n;
+        ^~~~~~
+src/pe.c:35:49: note: initialize the variable 'copied' to silence this warning
+    u64 preferred, base, delta, pages, i, copied;
+                                                ^
+                                                 = 0
+1 warning generated.
+  - src/ps.c
+  - src/security.c
+  - src/sched.c
+  - src/ntapi.c
+  - src/ntdata.c
+  - src/compat_rtl.c
+src/compat_rtl.c:393:20: warning: unused variable 'u' [-Wunused-variable]
+    UNICODE_STRING u; WCHAR buf[40]; u32 i, n;
+                   ^
+src/compat_rtl.c:509:60: warning: unused parameter 'hint' [-Wunused-parameter]
+EXPORT u32 RtlFindSetBits(TN10_BITMAP *bm, u32 number, u32 hint)
+                                                           ^
+src/compat_rtl.c:1084:12: warning: unused function 't_image_base' [-Wunused-function]
+static u8 *t_image_base(u64 base, u32 *out_size)
+           ^
+3 warnings generated.
+  - src/compat_ke.c
+src/compat_ke.c:11:12: warning: unused variable 'g_ke_rand' [-Wunused-variable]
+static u32 g_ke_rand = 0x6b657931u;
+           ^
+1 warning generated.
+  - src/compat_ex.c
+  - src/compat_mm.c
+  - src/compat_io.c
+src/compat_io.c:160:60: warning: unused parameter 'queue' [-Wunused-parameter]
+EXPORT void IoQueueWorkItem(io_work_t *w, u64 routine, u32 queue, void *context)
+                                                           ^
+1 warning generated.
+  - src/compat_ps.c
+src/compat_ps.c:43:12: warning: unused variable 'g_ps_thread_notify' [-Wunused-variable]
+static u64 g_ps_thread_notify[8];
+           ^
+src/compat_ps.c:44:12: warning: unused variable 'g_ps_image_notify' [-Wunused-variable]
+static u64 g_ps_image_notify[8];
+           ^
+2 warnings generated.
+  - src/compat_se.c
+src/compat_se.c:32:11: warning: variable 'g_se_subject_context' is not needed and will not be emitted [-Wunneeded-internal-declaration]
+static u8 g_se_subject_context[64];
+          ^
+1 warning generated.
+  - src/compat_fsrtl.c
+src/compat_fsrtl.c:155:67: warning: unused parameter 'l' [-Wunused-parameter]
+EXPORT fsrtl_file_lock_t *FsRtlGetNextFileLock(fsrtl_file_lock_t *l, u8 restart)
+                                                                  ^
+1 warning generated.
+  - src/compat_ob.c
+src/compat_ob.c:95:59: warning: unused parameter 'a3' [-Wunused-parameter]
+EXPORT u64 ObGetObjectSecurity(void *obj, void **sd, u64 *a3) { (void)obj; if (sd) *sd = 0; return STATUS_NOT_IMPLEMENTED; }
+                                                          ^
+1 warning generated.
+  - src/compat_misc.c
+  - src/compat_pool.c
+src/compat_pool.c:20:56: warning: unused parameter 'tag' [-Wunused-parameter]
+EXPORT void *ExAllocatePool2(u64 flags, u64 bytes, u32 tag)
+                                                       ^
+src/compat_pool.c:38:66: warning: unused parameter 'tag' [-Wunused-parameter]
+EXPORT void *ExAllocatePoolWithTag(u64 pool_type, u64 bytes, u32 tag)
+                                                                 ^
+src/compat_pool.c:43:74: warning: unused parameter 'tag' [-Wunused-parameter]
+EXPORT void *ExAllocatePoolWithTagPriority(u64 pool_type, u64 bytes, u32 tag, u64 priority)
+                                                                         ^
+src/compat_pool.c:54:71: warning: unused parameter 'tag' [-Wunused-parameter]
+EXPORT void *ExAllocatePoolWithQuotaTag(u64 pool_type, u64 bytes, u32 tag)
+                                                                      ^
+4 warnings generated.
+  - src/compat_dbg.c
+  - src/compat_vf.c
+  - src/compat_bgfx.c
+  - src/compat_trace.c
+  - src/compat_kva.c
+  - src/compat_sections.c
+  - src/compat_init.c
+  - src/compat_dispatch.c
+src/compat_dispatch.c:9187:5: warning: excess elements in array initializer [-Wexcess-initializers]
+    (u64)&SeValidSecurityDescriptor,
+    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 warning generated.
+  - src/compat_data.c
+src/compat_data.c:7:23: warning: unused variable 'g_nt10_objtype_stub' [-Wunused-variable]
+static nt10_objtype_t g_nt10_objtype_stub = { { 0x4e543130u, 19045u, 0x4f42544au, 0, 0, 0, 0, 0,
+                      ^
+1 warning generated.
+  - src/compat_more_rtl.c
+src/compat_more_rtl.c:67:54: warning: unused parameter 'hint' [-Wunused-parameter]
+EXPORT u64 RtlFindClearBitsEx(BX *b, u64 number, u64 hint)
+                                                     ^
+src/compat_more_rtl.c:580:58: warning: unused variable 'zh' [-Wunused-variable]
+    static const WCHAR en[] = { 'e','n','-','U','S',0 }, zh[] = { 'z','h','-','C','N',0 };
+                                                         ^
+src/compat_more_rtl.c:219:14: warning: unused function 't_append_str' [-Wunused-function]
+static char *t_append_str(char *o, char *end, const char *s) { while (*s && o < end) *o++ = *s++; return o; }
+             ^
+3 warnings generated.
+  - src/compat_more_ke.c
+src/compat_more_ke.c:170:68: warning: unused parameter 'out' [-Wunused-parameter]
+EXPORT long KeUserModeCallback(u32 idx, void *inp, u32 insz, void *out, u32 *outsz)
+                                                                   ^
+1 warning generated.
+  - src/compat_more_io.c
+src/compat_more_io.c:53:60: warning: unused parameter 'dev' [-Wunused-parameter]
+EXPORT void *IoBuildDeviceIoControlRequest(u32 code, void *dev, void *inbuf, u32 inlen, void *outbuf, u32 outlen, u8 internal, void *ev, void *iosb)
+                                                           ^
+1 warning generated.
+  - src/compat_more_sys.c
+src/compat_more_sys.c:210:74: warning: unused parameter 'c' [-Wunused-parameter]
+EXPORT u8 SeAccessCheckEx(const void *sd, void *token, u32 a, u32 b, u32 c, void *d, u8 e, u32 *f, u8 *g)
+                                                                         ^
+src/compat_more_sys.c:210:89: warning: unused parameter 'e' [-Wunused-parameter]
+EXPORT u8 SeAccessCheckEx(const void *sd, void *token, u32 a, u32 b, u32 c, void *d, u8 e, u32 *f, u8 *g)
+                                                                                        ^
+src/compat_more_sys.c:212:46: warning: unused parameter 'sd' [-Wunused-parameter]
+EXPORT u8 SeAccessCheckFromState(const void *sd, void *a, void *b, u32 c, u32 d, void *e, void *f, u32 *g, u8 *h)
+                                             ^
+src/compat_more_sys.c:325:76: warning: unused parameter 'tgt_handle' [-Wunused-parameter]
+EXPORT u32 ObDuplicateObject(void *src, void *src_handle, void *tgt, void *tgt_handle, u32 access, u32 attrs, u32 opts, void *out)
+                                                                           ^
+src/compat_more_sys.c:325:92: warning: unused parameter 'access' [-Wunused-parameter]
+EXPORT u32 ObDuplicateObject(void *src, void *src_handle, void *tgt, void *tgt_handle, u32 access, u32 attrs, u32 opts, void *out)
+                                                                                           ^
+src/compat_more_sys.c:12:11: warning: unused variable 'g_ex_current_silo_marker' [-Wunused-variable]
+static u8 g_ex_current_silo_marker;
+          ^
+src/compat_more_sys.c:108:21: warning: unused variable 'g_ps_quota_charge' [-Wunused-variable]
+static volatile u64 g_ps_quota_charge;
+                    ^
+src/compat_more_sys.c:207:12: warning: unused variable 'g_se_signing_policy' [-Wunused-variable]
+static u64 g_se_signing_policy;
+           ^
+8 warnings generated.
+  - src/loadcfg.c
+  - src/retpol.S
+  - src/imageinfo.S
+  - src/nt10_msg.mc (windmc -> MSG00409.bin RT_MESSAGETABLE payload)
+  - combined resource rc (VERSION + MANIFEST + MESSAGETABLE -> build/m1/nt10.res)
+[3/7] link via lld-link /guard:cf /debug (real LoadConfig + GFIDS + CodeView/PDB)
+lld-link: warning: /align specified without /driver; image may not run
+[4/7] pe10_post: PE10 headers, 5-byte GFIDS section, relocs, CodeView+REPRO, checksum
+  .edata: 70486 bytes @ 0x134000, funcs=2114 names=2113
+[pe10_post] build/pe10/nt10krnl_lld.exe -> build/pe10/nt10krnl_unsigned.exe
+  e_lfanew: 0x78 -> 0x110; SizeOfHeaders -> 0x800
+  Sections: 26 -> 33: .text@0x1000 .rdata@0x1d000 .data@0x3a000 .pdata@0x107000 ALMOSTRO@0x10a000 CACHEALI@0x10b000 CFGRO@0x10c000 INIT@0x10d000 INITDATA@0x10e000 INITKDBG@0x10f000 KVASCODE@0x110000 MINIEX@0x111000 PAGE@0x112000 PAGEBGFX@0x122000 PAGEDATA@0x123000 PAGEHDLS@0x124000 PAGEKD@0x125000 PAGELK@0x126000 PAGEVRFD@0x127000 PAGEVRFY@0x128000 POOLCODE@0x129000 PROTDATA@0x12a000 RETPOL@0x12b000 TRACESUP@0x12c000 .rsrc@0x12d000 .reloc@0x12e000 .edata@0x134000 GFIDS@0x146000 .debug@0x149000 Pad1@0x14a000 Pad2@0x1f3000 Pad3@0x34a000 Pad4@0x3d6000
+  Rich header @0x80 (48 bytes, DanS+Rich, NT10 toolchain IDs)
+  GFIDS: 2274 entries (5-byte stride) @ RVA 0x146000, GuardFlags=0x10000500
+  LoadConfig @ 0x248f6: GuardTable -> 0x140146000, Count=2274
+  Relocations: 10039 entries in 63 blocks
+  Debug: CodeView(PDB) @ RVA 0x24a2c data 37B; REPRO @ RVA 0x149038; PDB=nt10krnl.pdb
+  SizeOfImage: 0x5d4000; CheckSum: 0xad886; REPRO sha256=34ee827a9f43bc64...
+[5/7] Authenticode sign (real PKCS#7, self-signed cert)
+[sign] signed build/pe10/nt10krnl.exe (661648 bytes) with build/codesign/nt10-codesign.cert.pem
+[6/7] build UEFI loader (EFI Application, subsystem 10)
+src/uefi_loader.c:326:38: warning: "/*" within comment [-Wcomment]
+  326 |  * Returns EFI_SUCCESS with *out_addr/*out_size (zero if missing or failed). */
+      |                                       
+[7/7] build FAT16 ESP image (64 MiB) with compat probe payloads
+  compat payloads: python.exe, python312.dll, java.exe, jvm.dll, modules.pak (12215592 bytes)
+wrote analysis/pe10_compare.json
+  OK   ImageBase
+  OK   SectionAlignment
+  OK   FileAlignment
+  OK   MajorOperatingSystemVersion
+  OK   MajorImageVersion
+  OK   MajorSubsystemVersion
+  OK   Subsystem
+  OK   Magic
+  OK   Machine
+  OK   Characteristics
+  OK   SizeOfHeaders
+  OK   NumberOfRvaAndSizes
+  info MajorLinkerVersion: orig=14 ours=14
+  info MinorLinkerVersion: orig=20 ours=20
+  info DllCharacteristics: orig=0x4160 ours=0x4160
+  info AddressOfEntryPoint: orig=0x992010 ours=0x247a
+  sections: orig=33 ours=33
+  exports: orig=3091 ours=2113 (name ntoskrnl.exe vs nt10krnl.exe)
+  imports: orig=179 ours=0
+  load_config: orig=True ours=True
+  resources: orig=4 ours=3; debug: orig=3 ours=2
+  exception_functions: orig=35361 ours=769
+  reloc: orig=10078 ours=10078 blocks=63/63
+d8fcddaea844b41c0f6df485b49966b0cbc59d6e1f40158931878824ca72612f  dist/nt10krnl.exe
+ec9aa2c4bc2a0a6d3ae2a61bcb147cb011cab9432b0ceb3cc8292a9bd799c675  dist/nt10krnl.pdb
+dcfacb0016376abb2c568441e41ac5de6e6fda8af077e5bc7e0a39a6ab1d4869  dist/BOOTX64.EFI
+3c155a4973c16a3dd676b34b11a59f78386b8eb74fdce37dd3ec48da7b5dc829  dist/nt10krnl-esp.img
+-rwxr-xr-x 1 user user  15589 Jan  1 08:18 build/BOOTX64.EFI
+-rw-r--r-- 1 user user 661648 Jan  1 08:18 build/pe10/nt10krnl.exe
+-rw-r--r-- 1 user user 323584 Jan  1 08:18 build/pe10/nt10krnl.pdb
+build OK: NT10 kernel (CFG instrumented, CodeView/PDB+AUTH, PE10 PE32+) -> dist/nt10krnl.exe

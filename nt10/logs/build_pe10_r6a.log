@@ -1,0 +1,82 @@
+[1/7] build ring3 native test PE32+ image + blob
+[2/7] compile kernel C modules (clang -cfguard, unwind tables on)
+  - src/nt10krnl.c
+  - src/arch.c
+src/arch.c:17:18: warning: unused function 'inb' [-Wunused-function]
+static inline u8 inb(u16 port) {
+                 ^
+1 warning generated.
+  - src/mm.c
+  - src/lib.c
+  - src/syscall.c
+  - src/pe.c
+src/pe.c:84:9: warning: variable 'copied' is uninitialized when used here [-Wuninitialized]
+        copied += n;
+        ^~~~~~
+src/pe.c:35:49: note: initialize the variable 'copied' to silence this warning
+    u64 preferred, base, delta, pages, i, copied;
+                                                ^
+                                                 = 0
+1 warning generated.
+  - src/ps.c
+  - src/security.c
+  - src/sched.c
+  - src/ntapi.c
+  - src/ntdata.c
+  - src/loadcfg.c
+  - src/nt10_msg.mc (windmc -> MSG00409.bin RT_MESSAGETABLE payload)
+  - combined resource rc (VERSION + MANIFEST + MESSAGETABLE -> build/m1/nt10.res)
+[3/7] link via lld-link /guard:cf /debug (real LoadConfig + GFIDS + CodeView/PDB)
+lld-link: warning: /align specified without /driver; image may not run
+[4/7] pe10_post: PE10 headers, 5-byte GFIDS section, relocs, CodeView+REPRO, checksum
+  split .bss: off=0xf0 va=0x230f0 vs=0x94dcc
+  .edata: 12152 bytes @ 0xbf000, funcs=398 names=397
+[pe10_post] build/pe10/nt10krnl_lld.exe -> build/pe10/nt10krnl_unsigned.exe
+  e_lfanew: 0x78 -> 0x110; SizeOfHeaders -> 0x800
+  Sections: 8 -> 11: .text@0x1000 .rdata@0x17000 .data@0x23000 .bss@0x230f0 .pdata@0xb8000 PAGE@0xba000 PAGEDATA@0xbc000 .rsrc@0xbd000 .reloc@0xbe000 .edata@0xbf000 GFIDS@0xc2000
+  Rich header @0x80 (48 bytes, DanS+Rich, NT10 toolchain IDs)
+  GFIDS: 588 entries (5-byte stride) @ RVA 0xc2000, GuardFlags=0x10000500
+  LoadConfig @ 0x1e5f7: GuardTable -> 0x1400c2000, Count=588
+  Relocations: 341 entries in 4 blocks
+  Debug: CodeView(PDB) @ RVA 0x1e72c data 37B; REPRO @ RVA 0x22f94; PDB=nt10krnl.pdb
+  SizeOfImage: 0xc3000; CheckSum: 0x395b8; REPRO sha256=3f21c086d8df8178...
+[5/7] Authenticode sign (real PKCS#7, self-signed cert)
+[sign] signed build/pe10/nt10krnl.exe (175248 bytes) with build/codesign/nt10-codesign.cert.pem
+[6/7] build UEFI loader (EFI Application, subsystem 10)
+src/uefi_loader.c:326:38: warning: "/*" within comment [-Wcomment]
+  326 |  * Returns EFI_SUCCESS with *out_addr/*out_size (zero if missing or failed). */
+      |                                       
+[7/7] build FAT16 ESP image (64 MiB) with compat probe payloads
+  compat payloads: python.exe, python312.dll, java.exe, jvm.dll, modules.pak (12215592 bytes)
+wrote analysis/pe10_compare.json
+  OK   ImageBase
+  OK   SectionAlignment
+  OK   FileAlignment
+  OK   MajorOperatingSystemVersion
+  OK   MajorImageVersion
+  OK   MajorSubsystemVersion
+  OK   Subsystem
+  OK   Magic
+  OK   Machine
+  OK   Characteristics
+  OK   SizeOfHeaders
+  OK   NumberOfRvaAndSizes
+  info MajorLinkerVersion: orig=14 ours=14
+  info MinorLinkerVersion: orig=20 ours=20
+  info DllCharacteristics: orig=0x4160 ours=0x4160
+  info AddressOfEntryPoint: orig=0x992010 ours=0x34ea
+  sections: orig=33 ours=11
+  exports: orig=3091 ours=397 (name ntoskrnl.exe vs nt10krnl.exe)
+  imports: orig=179 ours=0
+  load_config: orig=True ours=True
+  resources: orig=4 ours=3; debug: orig=3 ours=2
+  exception_functions: orig=35361 ours=479
+  reloc: orig=10078 ours=342 blocks=63/4
+67587ad4274f99884baaa7795d3ea4cf82000e00c775c89ab4b941af0c5539d4  dist/nt10krnl.exe
+0c2b519182659487f27d6c3561dc2ff7d429e89e939e15890912b1b84af13807  dist/nt10krnl.pdb
+82c7f5c9f373430780dc7bcbf67bd205a8b20228e1d10ef3523512a26cbf1bcc  dist/BOOTX64.EFI
+68ab825fe29b9df5129b93a34358dfced89175b7114c3a9b3feeeb66910c3880  dist/nt10krnl-esp.img
+-rwxr-xr-x 1 user user  15589 Jan  1 07:43 build/BOOTX64.EFI
+-rw-r--r-- 1 user user 175248 Jan  1 07:43 build/pe10/nt10krnl.exe
+-rw-r--r-- 1 user user 163840 Jan  1 07:43 build/pe10/nt10krnl.pdb
+build OK: NT10 kernel (CFG instrumented, CodeView/PDB+AUTH, PE10 PE32+) -> dist/nt10krnl.exe

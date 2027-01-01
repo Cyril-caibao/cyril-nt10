@@ -1,0 +1,41 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+[sys-trace] nr=0x23 stage=5
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=14 err=0x4 rip=0x2001025c9 rsp=0x6ffffdb8 cs=0x23 rflags=0x206
+  cr2=0x6ffffde0
+  rax=0x0 rbx=0x0 rcx=0x0 rdx=0x700008a0
+  rsi=0x700009f8 rdi=0x70000398 rbp=0x70000898 r8=0x0 r9=0x1de80e0c
+  stack: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  dllmain ret: kb=c0000000 ucrt=1 bcrypt=0 vcrt=1 vcrt1=1 py=1
+  py stage=5
+  stack-codeptrs: 7001e0f0:200051dec 7001e130:20005113d 7001e270:2000a195f 7001e298:200051161 7001e2b0:2001025f6 7001e2e8:2001025f6 7001e2f0:200000000 7001e460:200051161 7001e470:2001025f6 7001e490:200001f80 7001e690:20035098d 7001e6c0:20034e87f 7001e6f0:20032087c 7001e700:200033579 7001e760:200033045 7001e768:200051161 7001e780:200000000 7001e790:20034ff27 7001e7c0:20007c550 7001e7e0:200051161 7001e800:200032f1a 7001e808:200051161 7001e850:20005124a 7001e870:200051161 7001e890:20000007f 7001e8b0:20031d9a6 7001e990:200051161 7001e9b0:200001f80 7001e9c0:2005b6ed0 7001ea50:20031d2f7 7001ea60:2000265f6 7001eb40:20034dc5c 7001eb68:2000001fe 7001ebd0:200608200 7001ec20:200607ff7 7001ec70:20000a07e 7001ed10:200051dec 7001ed50:20005113d 7001edf0:20031f972 7001ee70:200025d6f
+  stack-status-scan:
+  kb nls_init ret=2005b8b01 ansi=fde9 oem=fde9
+  bcryptdbg: f68f4=1 i68a8=1 i6860=1 flags=e f21740=1 iat816=200061570
+  bcryptcs: c1=ffffffffffffffff ffffffff 0 0 c2=ffffffffffffffff ffffffff 0 0
+  heapdbg: seeded=501d0000 csrport=501d0000 csrflags=0 pebheap=501d0000 csrflagb=ffffffff00000000
+  kb dbg: gAnsiCP=fde9 checkpoint=64 apiSetHashN=501d4100
+  dbg f0960=3e8fa0 f0968=989680 kuser300=989680
+  ucrt[ef440]=0 cookie=900700775b4 lockcnt=1 cs_lockcnt=ffffffff cs_spin=ffffffff00000000 icsx_enc=fffff6ff8ff88a4b
+  ucrt[ef460]=1 [ef464]=2 [f0178]=fffffffe
+  xi ret: 2006ef001 f800090070277301 90070077501 1 1 501d0001 0 1 1 1 1 0 0 0 1 1
+NT10_USER_EXCEPTION vector=14 rip=0x2001025c9

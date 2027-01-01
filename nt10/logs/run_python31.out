@@ -1,0 +1,41 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[python] seeded KernelBase gAnsiCodePage/gOemCodePage = 65001
+[python] init KernelBase.dll: DllMain @ 0x2003167b0 (base 0x200300000)
+[python] init ucrtbase.dll: DllMain @ 0x200616110 (base 0x200600000)
+[python] init VCRUNTIME140.dll: DllMain @ 0x200f0f690 (base 0x200f00000)
+[python] init VCRUNTIME140_1.dll: DllMain @ 0x2010040a0 (base 0x201000000)
+[python] init python312.dll: DllMain @ 0x1901a6880 (base 0x190000000)
+[ps] ntdll LdrpHashTable@0x20016c140 initialized (15 entries inserted)
+[ps] PEB.Ldr=0x7ffd0000 (15 modules, LDR_DATA_TABLE_ENTRY)
+[ps] PEB.ApiSetMap=0x7ffb0000 (entries=153, hashFactor=65599, v6)
+[ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
+[ps] heap manager globals: lock=0x20016ace0 processHeaps=0x20016ad40
+[ps] ProcessParameters=0x7ff90000 (image=42 cmd=46 curdir=26)
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x1800012a0
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50000000 size=0x1e0000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50000000 size=0x1d0000 type=0x8000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d0000 size=0x2000
+[syscall] NtOpenSection (#0x37) handle_ptr=0x7001fa20 access=0x4 -> fake handle 0x100
+[syscall] unhandled nr=0x4a args=0x7001fa40,0xf001f,0x0,0x7001fa30,0x4,0x8000000 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0xf args=0x100,0x3f8,0x0,0x1de80e5b,0x4,0x8000000 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x501d2000 size=0x2000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d4000 size=0xb000 type=0x4000
+[syscall] NtQueryVirtualMemory (#0x23): base=0x180001000 state=0x1000 protect=0x40 region=0x19000
+[syscall] unhandled nr=0xc0 args=0x7001f990,0x1f0003,0x0,0x0,0x2000186a0,0x7c00007c -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d4000 size=0xb000 type=0x4000
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=14 err=0x5 rip=0x20001c88a rsp=0x7001f078 cs=0x23 rflags=0x246
+  cr2=0x0
+  rax=0x0 rbx=0x2 rcx=0x0 rdx=0x0
+  rsi=0x7001f500 rdi=0x0 rbp=0x7001f0d9 r8=0x2 r9=0x7001f188
+  stack: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 7001f348 0 0 7001f3d8 7001f238 20001c368 7001f2f8 7001f500 0 7001f188 7001f1b8 0 0 0 0 0 1a0018 7001f438 0 0 0 0
+  dllmain ret: kb=c0000000 ucrt=1 vcrt=1 vcrt1=1 py=1
+  kb dbg: gAnsiCP=fde9 checkpoint=64 apiSetHashN=0
+  dbg f0960=3b8260 f0968=989680 kuser300=989680
+  ucrt[ef440]=0 cookie=fbc070007034 lockcnt=1 cs_lockcnt=ffffffff cs_spin=0 icsx_enc=ffff043f8fff8fcb
+  ucrt[ef460]=1 [ef464]=2 [f0178]=fffffffe
+  xi ret: 2006ef001 f800fbc070207601 fbc070007001 1 1 501d0001 0 1 1 1 1 0 0 0 1 1
+NT10_USER_EXCEPTION vector=14 rip=0x20001c88a

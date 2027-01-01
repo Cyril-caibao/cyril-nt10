@@ -1,0 +1,23 @@
+[1/7] build ring3 native test PE32+ image + blob
+[2/7] compile kernel C modules (clang -cfguard, unwind tables on)
+  - src/nt10krnl.c
+  - src/arch.c
+src/arch.c:17:18: warning: unused function 'inb' [-Wunused-function]
+static inline u8 inb(u16 port) {
+                 ^
+1 warning generated.
+  - src/mm.c
+  - src/lib.c
+src/lib.c:51:12: warning: attribute declaration must precede definition [-Wignored-attributes]
+__declspec(dllexport) int memcmp(const void *a, const void *b, u64 n) {
+           ^
+src/lib.c:46:5: note: previous definition is here
+int memcmp(const void *a, const void *b, u64 n) {
+    ^
+src/lib.c:51:27: error: redefinition of 'memcmp'
+__declspec(dllexport) int memcmp(const void *a, const void *b, u64 n) {
+                          ^
+src/lib.c:46:5: note: previous definition is here
+int memcmp(const void *a, const void *b, u64 n) {
+    ^
+1 warning and 1 error generated.

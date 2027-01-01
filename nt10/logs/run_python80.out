@@ -1,0 +1,41 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500a6000 size=0x7000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50012000 size=0x1000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50091000 size=0x1c000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50015000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501db000 size=0x3000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50011000 size=0x2000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5006d000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50069000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50300000 size=0x104000 type=0x8000
+[sys-trace] nr=0xf stage=5
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=14 err=0x4 rip=0x19005f4fb rsp=0x7001fdb0 cs=0x23 rflags=0x287
+  cr2=0x50304000
+  rax=0x151 rbx=0x1906304a0 rcx=0x0 rdx=0x50304000
+  rsi=0x19061e000 rdi=0x501d07c0 rbp=0x1de4eac0 r8=0x501de850 r9=0x501de858
+  stack: 1906304a0 19061e000 0 8 8 19005fc0e 1906304a0 100000000 501d07c0 7e000000 1de4d1c9 19005ee82 0 0 19068dd50 1de4e938 501d4330 19005e33e 501d42e0 1901a6800 1901a6800 501d4330 501d42e0 19005c0ed 0 6 1800021e0 1800015d9 1 0 0 501d42e0 200 180001230 200 1de4eac0 1901a6800 401640 200 6 6 7003022c 239 1901a6880 0 239 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  dllmain ret: kb=c0000000 ucrt=1 bcrypt=0 vcrt=1 vcrt1=1 py=1
+  py stage=5
+  stack-codeptrs: 7001e100:2005b70f0 7001e110:200434188 7001e118:2005b70f0 7001e128:19003298f 7001e138:20003e4ad 7001e1c8:190013989 7001e1f8:19007e779 7001e220:19068dd50 7001e228:19068dd50 7001e230:1906304a0 7001e238:19007e719 7001e258:19068dd50 7001e260:1906304a0 7001e268:19007e48f 7001e298:19007e40b 7001e2a8:19051ede8 7001e2c8:19003ef5a 7001e2d8:190551fe8 7001e2e8:190069995 7001e2f8:19051ede8 7001e308:190551fe6 7001e318:1900a6b9d 7001e328:190020f1a 7001e360:200434188 7001e368:2005b70f0 7001e388:20003e4ad 7001e3a8:19055b1e0 7001e4e8:200434188 7001e4f0:2005b70f0 7001e508:19068dd50 7001e518:20003e2af 7001e548:1900195b7 7001e5a8:190551ec0 7001e5b0:19068dd50 7001e5b8:200025ba1 7001e5c0:19068dd50 7001e660:19068dd50 7001e678:2000247b1 7001e690:19002fcc0 7001e6b8:20060f05b
+  stack-status-scan:
+  kb nls_init ret=2005b8b01 ansi=fde9 oem=fde9
+  bcryptdbg: f68f4=1 i68a8=1 i6860=1 flags=e f21740=1 iat816=200061570
+  bcryptcs: c1=ffffffffffffffff ffffffff 0 0 c2=ffffffffffffffff ffffffff 0 0
+  heapdbg: seeded=501d0000 csrport=501d0000 csrflags=0 pebheap=501d0000 csrflagb=ffffffff00000000
+  kb dbg: gAnsiCP=fde9 checkpoint=64 apiSetHashN=501d4100
+  dbg f0960=3e8fa0 f0968=989680 kuser300=989680
+  ucrt[ef440]=0 cookie=900700775b4 lockcnt=1 cs_lockcnt=ffffffff cs_spin=ffffffff00000000 icsx_enc=fffff6ff8ff88a4b
+  ucrt[ef460]=1 [ef464]=2 [f0178]=fffffffe
+  xi ret: 2006ef001 f800090070277301 90070077501 1 1 501d0001 0 1 1 1 1 0 0 0 1 1
+NT10_USER_EXCEPTION vector=14 rip=0x19005f4fb

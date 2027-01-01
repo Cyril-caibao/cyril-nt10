@@ -1,0 +1,41 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x1800012a0
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50000000 size=0x1e0000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50000000 size=0x1d0000 type=0x8000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d0000 size=0x2000
+[syscall] NtOpenSection (#0x37) handle_ptr=0x7001fa20 access=0x4 -> fake handle 0x100
+[syscall] unhandled nr=0xa0 args=0x20016cc48,0x20016cc20,0x7001fb60,0x7001fa58,0x7001fa88,0x7001fa50 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x501d2000 size=0x2000
+[syscall] unhandled nr=0xca args=0x501d3970,0x1,0x0,0x0,0x7001fc30,0x93000093 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d4000 size=0xb000 type=0x4000
+[syscall] unhandled nr=0xca args=0x501d3970,0x1,0x0,0x0,0x110,0x204 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d4000 size=0xb000 type=0x4000
+[syscall] NtQueryInformationProcess class=0x56 len=0xb0 -> zeroed SUCCESS
+[syscall] unhandled nr=0xca args=0x501d3970,0x1,0x0,0x0,0x2000451b0,0x1c0000 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d4000 size=0xb000 type=0x4000
+[syscall] unhandled nr=0x33 args=0x200821760,0x100003,0x7001fc50,0x7001fc40,0x7,0x20 -> STATUS_NOT_IMPLEMENTED
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d4000 size=0xb000 type=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x501d4000 size=0x1000
+[syscall] NtInitializeNlsFiles (#0x100) -> base=0x6f000000 locale=0x409 size=0xc2276
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[syscall] NtQueryVirtualMemory (#0x23): base=0x180001000 state=0x1000 protect=0x40 region=0x19000
+[syscall] NtQueryInformationToken (#0x21) class=0xa len=0x38 -> zeroed SUCCESS
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=14 err=0x5 rip=0x20002a9c0 rsp=0x7001e948 cs=0x23 rflags=0x212
+  cr2=0x10
+  rax=0x0 rbx=0x0 rcx=0x13 rdx=0x0
+  rsi=0x0 rdi=0x6a8 rbp=0x0 r8=0x0 r9=0x0
+  stack: 0 0 0 0 0 0 2005b8ba0 200008dd0 1 6a8 0 0 2005b8ba0 20037ccf8 0 2005b8bb8 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  dllmain ret: kb=c0000000 ucrt=1 bcrypt=0 vcrt=1 vcrt1=1 py=1
+  py stage=5
+  stack-codeptrs: 7001e940:2000b2b54 7001e978:2005b8ba0 7001e980:200008dd0 7001e9a8:2005b8ba0 7001e9b0:20037ccf8 7001e9c0:2005b8bb8 7001ed90:2003793fe 7001eda8:2005b8ba0 7001edb0:20031ace1 7001edf0:200326426 7001ee20:200322c7f 7001ee50:200613036 7001ee80:20066fc16 7001eeb0:20064c5a4 7001ef10:20065202e 7001f190:2006f0e40 7001f1a0:20061dd6c 7001f2a0:20001aced 7001f388:2006ca8c8 7001f398:2001284e8 7001f450:20002df6f 7001f4d0:2000213d5 7001f4f0:190000000 7001f500:2006f0e40 7001f510:20060d8f3 7001f520:200021260 7001f570:20001fcf4 7001f620:20002df4c 7001f630:20001742b 7001f6a0:20002b44d 7001f6e0:20002df4c 7001f740:190000000 7001f750:2006f0e40 7001f760:20060d06a 7001f790:190000000 7001f7a0:190280ff3 7001f7b0:20060cf3f 7001f7e0:20060cef0 7001f7f0:190280ff3 7001f840:20060ce55
+  stack-status-scan:
+  kb nls_init ret=2005b8b01 ansi=fde9 oem=fde9
+  kb dbg: gAnsiCP=fde9 checkpoint=64 apiSetHashN=501d3800
+  dbg f0960=401640 f0968=989680 kuser300=989680
+  ucrt[ef440]=0 cookie=1640707ce194 lockcnt=1 cs_lockcnt=ffffffff cs_spin=0 icsx_enc=ffffe9bf8f831e6b
+  ucrt[ef460]=1 [ef464]=2 [f0178]=fffffffe
+  xi ret: 2006ef001 201063887ce101 1640707ce101 1 1 501d0001 0 1 1 1 1 0 0 0 1 1
+NT10_USER_EXCEPTION vector=14 rip=0x20002a9c0

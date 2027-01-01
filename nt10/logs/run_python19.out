@@ -1,0 +1,41 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[imports]   api-ms-win-crt-convert-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 39/39 resolved
+[imports]   api-ms-win-crt-time-l1-1-0.dll [loaded -> ucrtbase.dll] : 9/9 resolved
+[imports]   api-ms-win-crt-process-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-conio-l1-1-0.dll [loaded -> ucrtbase.dll] : 8/8 resolved
+[imports]   api-ms-win-crt-filesystem-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports] python312.dll SUMMARY: dlls=19 present=17 missing=2 | funcs=361 resolved=355 missing=6
+[imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+
+[result] kernel selftest failures=0 total_ticks=37
+
+[python] boot flag set: attempting original python.exe entry
+[python] calling ntdll RtlCreateHeap @ 0x20000a8b0
+[python] RtlCreateHeap stub bytes=64
+[python] init ucrtbase.dll: DllMain @ 0x200616110 (base 0x200600000)
+[python] init VCRUNTIME140.dll: DllMain @ 0x200f0f690 (base 0x200f00000)
+[python] init VCRUNTIME140_1.dll: DllMain @ 0x2010040a0 (base 0x201000000)
+[python] init python312.dll: DllMain @ 0x1901a6880 (base 0x190000000)
+[ps] ntdll LdrpHashTable@0x20016c140 initialized (15 entries inserted)
+[ps] PEB.Ldr=0x7ffd0000 (15 modules, LDR_DATA_TABLE_ENTRY)
+[ps] PEB.ApiSetMap=0x7ffb0000 (entries=153, hashFactor=65599, v6)
+[ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x1800012a0
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> base=0x50000000 size=0x1e0000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50000000 size=0x1d0000 type=0x8000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> base=0x501e0000 size=0x2000
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=14 err=0x7 rip=0x20000ad5b rsp=0x7001fc60 cs=0x23 rflags=0x202
+  cr2=0x8
+  rax=0x0 rbx=0x2c0 rcx=0x2f rdx=0x3f8
+  rsi=0x0 rdi=0x2 rbp=0x190000000 r8=0x0 r9=0x1de80e4f
+  stack: 50000000 190000000 0 0 1000 4 0 0 0 0 0 2f0 1e0000 2 2000 501e0000 1000 0 0 1e0000 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  dllmain ret: ucrt=0 vcrt=0 vcrt1=0 py=0
+  ucrt[ef440]=ffffffff cookie=2b992ddfa232 lockcnt=0 cs_lockcnt=0 cs_spin=0 icsx_enc=0
+  ucrt[ef460]=1 [ef464]=2 [f0178]=0
+  xi ret: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+NT10_USER_EXCEPTION vector=14 rip=0x20000ad5b
