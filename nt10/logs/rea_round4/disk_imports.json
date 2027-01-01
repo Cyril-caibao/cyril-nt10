@@ -1,0 +1,192 @@
+evidence_id: ev_c0603ad2ab9585a97341f5302e28b1ab86e82c7db528401cf76d65ebedb608e3
+evidence_format: 2
+subject:
+  identity:
+    kind: file
+    sha256: 1ab271b9e716d7a831af7abee1e83d7ab6135f07321f862b5b2d6982485ecaa1
+    selection: null
+    format: pe
+    architecture: x86_64
+  name: disk.sys
+  local_path: /home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/disk.sys
+provider:
+  id: rea-pe-imports
+  name: REA PE import parser
+  version: "1"
+analysis_profile: null
+predicate_type: rea.analysis
+operation: inspect_pe_imports
+parameters:
+  path: /home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/disk.sys
+  max_file_bytes: 67108864
+  max_dlls: 256
+  max_functions: 8192
+  max_text_bytes: 16777216
+raw_result: null
+normalized_result:
+  artifact:
+    path: /home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/disk.sys
+    sha256: 1ab271b9e716d7a831af7abee1e83d7ab6135f07321f862b5b2d6982485ecaa1
+    bytes: 106336
+  format: pe32-plus
+  machine: 34404
+  bits: 64
+  architecture: amd64
+  image_base: 0x1c0000000
+  import_directory:
+    rva: 45896
+    size: 60
+    locations[1]{offset,bytes}:
+      37192,60
+  delay_import_directory: null
+  imports[2]:
+    - index: 0
+      name: ntoskrnl.exe
+      name_rva: 48388
+      original_first_thunk_rva: 46232
+      first_thunk_rva: 45328
+      time_date_stamp: 0
+      forwarder_chain: 0
+      location:
+        offset: 37192
+        bytes: 20
+      functions[68]{hint,name,ordinal,ilt_rva,iat_rva,iat_va,thunk_hex}:
+        202,ExFreePoolWithTag,null,46232,45328,0x1c000b110,b9fa
+        1026,IoWMIRegistrationControl,null,46240,45336,0x1c000b118,ba0e
+        1157,KeInitializeEvent,null,46248,45344,0x1c000b120,ba2a
+        959,IoSetHardErrorOrVerifyDevice,null,46256,45352,0x1c000b128,ba3e
+        894,IoQueueWorkItem,null,46264,45360,0x1c000b130,ba5e
+        722,IoBuildSynchronousFsdRequest,null,46272,45368,0x1c000b138,ba70
+        1120,KeExpandKernelStackAndCalloutEx,null,46280,45376,0x1c000b140,ba90
+        1330,KeWaitForSingleObject,null,46288,45384,0x1c000b148,bab2
+        705,IoAllocateErrorLogEntry,null,46296,45392,0x1c000b150,baca
+        2700,ZwClose,null,46304,45400,0x1c000b158,bae4
+        808,IoGetAttachedDeviceReference,null,46312,45408,0x1c000b160,baee
+        861,IoInvalidateDeviceRelations,null,46320,45416,0x1c000b168,bb0e
+        2273,RtlNotifyFeatureUsage,null,46328,45424,0x1c000b170,bb2c
+        796,IoFreeIrp,null,46336,45432,0x1c000b178,bb44
+        1384,MmBuildMdlForNonPagedPool,null,46344,45440,0x1c000b180,bb50
+        708,IoAllocateMdl,null,46352,45448,0x1c000b188,bb6c
+        1039,IofCallDriver,null,46360,45456,0x1c000b190,b9ea
+        229,ExInterlockedPopEntryList,null,46368,45464,0x1c000b198,bb94
+        1130,KeFlushIoBuffers,null,46376,45472,0x1c000b1a0,bbb0
+        799,IoFreeMdl,null,46384,45480,0x1c000b1a8,bbc4
+        230,ExInterlockedPushEntryList,null,46392,45488,0x1c000b1b0,bbd0
+        1161,KeInitializeMutex,null,46400,45496,0x1c000b1b8,bbee
+        2118,RtlFreeUnicodeString,null,46408,45504,0x1c000b1c0,bc02
+        2959,_vsnprintf,null,46416,45512,0x1c000b1c8,bc1a
+        879,IoOpenDeviceRegistryKey,null,46424,45520,0x1c000b1d0,bc28
+        812,IoGetConfigurationInformation,null,46432,45528,0x1c000b1d8,bc42
+        2314,RtlQueryRegistryValues,null,46440,45536,0x1c000b1e0,bc62
+        776,IoDeleteSymbolicLink,null,46448,45544,0x1c000b1e8,bc7c
+        2370,RtlStringFromGUID,null,46456,45552,0x1c000b1f0,bc94
+        331,ExUuidCreate,null,46464,45560,0x1c000b1f8,bca8
+        693,InitSafeBootMode,null,46472,45568,0x1c000b200,bcb8
+        762,IoCreateSymbolicLink,null,46480,45576,0x1c000b208,bccc
+        2780,ZwOpenKey,null,46488,45584,0x1c000b210,bce4
+        1993,RtlCompareMemory,null,46496,45592,0x1c000b218,bcf0
+        116,EtwRegister,null,46504,45600,0x1c000b220,b9dc
+        163,ExAllocatePoolWithTag,null,46512,45608,0x1c000b228,b9c4
+        2709,ZwCreateDirectoryObject,null,46520,45616,0x1c000b230,b9aa
+        802,IoFreeWorkItem,null,46528,45624,0x1c000b238,b998
+        943,IoReuseIrp,null,46536,45632,0x1c000b240,b98a
+        706,IoAllocateIrp,null,46544,45640,0x1c000b248,b97a
+        1415,MmGetSystemRoutineAddress,null,46552,45648,0x1c000b250,b95e
+        121,EtwUnregister,null,46560,45656,0x1c000b258,b94e
+        2410,RtlUnregisterFeatureConfigurationChangeNotification,null,46568,45664,0x1c000b260,b918
+        3019,strncmp,null,46576,45672,0x1c000b268,b90e
+        1287,KeSetEvent,null,46584,45680,0x1c000b270,b900
+        1256,KeReleaseSpinLock,null,46592,45688,0x1c000b278,b8ec
+        127,EtwWriteTransfer,null,46600,45696,0x1c000b280,b8d8
+        716,IoAttachDeviceToDeviceStack,null,46608,45704,0x1c000b288,b8ba
+        2306,RtlQueryFeatureConfigurationChangeStamp,null,46616,45712,0x1c000b290,b890
+        1253,KeReleaseMutex,null,46624,45720,0x1c000b298,b87e
+        803,IoGetActivityIdIrp,null,46632,45728,0x1c000b2a0,b868
+        720,IoBuildDeviceIoControlRequest,null,46640,45736,0x1c000b2a8,b848
+        836,IoGetIoPriorityHint,null,46648,45744,0x1c000b2b0,b832
+        774,IoDeleteDevice,null,46656,45752,0x1c000b2b8,b820
+        944,IoSetActivityIdIrp,null,46664,45760,0x1c000b2c0,b80a
+        2178,RtlInitUnicodeString,null,46672,45768,0x1c000b2c8,b7f2
+        1653,ObfDereferenceObject,null,46680,45776,0x1c000b2d0,b7da
+        2766,ZwMakeTemporaryObject,null,46688,45784,0x1c000b2d8,b7c2
+        2845,ZwQueryWnfStateData,null,46696,45792,0x1c000b2e0,b7ac
+        935,IoReportTargetDeviceChangeAsynchronous,null,46704,45800,0x1c000b2e8,b782
+        1033,IoWriteErrorLogEntry,null,46712,45808,0x1c000b2f0,b76a
+        2305,RtlQueryFeatureConfiguration,null,46720,45816,0x1c000b2f8,b74a
+        2329,RtlRegisterFeatureConfigurationChangeNotification,null,46728,45824,0x1c000b300,b716
+        850,IoGetStackLimits,null,46736,45832,0x1c000b308,b702
+        1073,KeAcquireSpinLockRaiseToDpc,null,46744,45840,0x1c000b310,b6e4
+        2961,_vsnwprintf,null,46752,45848,0x1c000b318,b6d6
+        1165,KeInitializeSpinLock,null,46760,45856,0x1c000b320,bb7c
+        711,IoAllocateWorkItem,null,46768,45864,0x1c000b328,b6c0
+    - index: 1
+      name: CLASSPNP.SYS
+      name_rva: 49262
+      original_first_thunk_rva: 45960
+      first_thunk_rva: 45056
+      time_date_stamp: 0
+      forwarder_chain: 0
+      location:
+        offset: 37212
+        bytes: 20
+      functions[33]{hint,name,ordinal,ilt_rva,iat_rva,iat_va,thunk_hex}:
+        10,ClassDeleteSrbLookasideList,null,45960,45056,0x1c000b000,c03a
+        24,ClassInitializeSrbLookasideList,null,45968,45064,0x1c000b008,c018
+        38,ClassQueryTimeOutRegistryValue,null,45976,45072,0x1c000b010,bff6
+        59,ClassUpdateInformationInRegistry,null,45984,45080,0x1c000b018,bfd2
+        17,ClassGetDeviceParameter,null,45992,45088,0x1c000b020,bfb8
+        23,ClassInitializeMediaChangeDetection,null,46000,45096,0x1c000b028,bf92
+        41,ClassReleaseQueue,null,46008,45104,0x1c000b030,bf7e
+        60,ClassWmiCompleteRequest,null,46016,45112,0x1c000b038,bf64
+        27,ClassInterpretSenseInfo,null,46024,45120,0x1c000b040,bf4a
+        37,ClassNotifyFailurePredicted,null,46032,45128,0x1c000b048,bf2c
+        35,ClassModeSenseEx,null,46040,45136,0x1c000b050,bf18
+        36,ClassModeSenseTranslate,null,46048,45144,0x1c000b058,befe
+        33,ClassModeSelect,null,46056,45152,0x1c000b060,beec
+        53,ClassSetFailurePredictionPoll,null,46064,45160,0x1c000b068,becc
+        2,ClassAsynchronousCompletion,null,46072,45168,0x1c000b070,beae
+        11,ClassDeviceControl,null,46080,45176,0x1c000b078,be98
+        42,ClassReleaseRemoveLock,null,46088,45184,0x1c000b080,be7e
+        49,ClassSendSrbAsynchronous,null,46096,45192,0x1c000b088,be62
+        46,ClassSendDeviceIoControlSynchronous,null,46104,45200,0x1c000b090,be3c
+        7,ClassCompleteRequest,null,46112,45208,0x1c000b098,be24
+        1,ClassAcquireRemoveLockEx,null,46120,45216,0x1c000b0a0,be08
+        21,ClassInitialize,null,46128,45224,0x1c000b0a8,bdf6
+        29,ClassIoComplete,null,46136,45232,0x1c000b0b0,bde4
+        8,ClassCreateDeviceObject,null,46144,45240,0x1c000b0b8,bdca
+        5,ClassClaimDevice,null,46152,45248,0x1c000b0c0,bdb6
+        14,ClassFindModePage,null,46160,45256,0x1c000b0c8,bda2
+        50,ClassSendSrbSynchronous,null,46168,45264,0x1c000b0d0,bd88
+        22,ClassInitializeEx,null,46176,45272,0x1c000b0d8,bd74
+        39,ClassReadDriveCapacity,null,46184,45280,0x1c000b0e0,bd5a
+        34,ClassModeSense,null,46192,45288,0x1c000b0e8,bd48
+        52,ClassSetDeviceParameter,null,46200,45296,0x1c000b0f0,bd2e
+        56,ClassSpinDownPowerHandler,null,46208,45304,0x1c000b0f8,bd12
+        45,ClassScanForSpecial,null,46216,45312,0x1c000b100,c058
+  delay_imports: []
+  imphash:
+    algorithm: pefile
+    md5: a7266b06af6ac80fea510c64d37eb609
+    reason: null
+  coverage:
+    status: complete
+    reason: null
+    examined_dlls: 2
+    imports: 101
+    delay_imports: 0
+  issues: []
+  header_anomalies: []
+  limitations[2]: "Rows reproduce the PE import and delay-load directories; they do not establish that an import is bound, forwarded or reachable at runtime.","Bound import snapshots, the import address table as loaded, and export-forward resolution in another DLL remain unobserved."
+confidence: observed
+authority: shipped-artifact
+environment: null
+limitations[2]: "Rows reproduce the PE import and delay-load directories; they do not establish that an import is bound, forwarded or reachable at runtime.","Bound import snapshots, the import address table as loaded, and export-forward resolution in another DLL remain unobserved."
+relationship_coverage: null
+locations[2]:
+  - kind: artifact-path
+    path: /home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/disk.sys
+  - kind: file-offset-range
+    start: 37192
+    end: 37252
+evidence_links: []
+caller_input_path: extract/win10_19045/System32/drivers/disk.sys

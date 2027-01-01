@@ -177,3 +177,53 @@ QEMU 自测 / 回归证据：
 - 注册表为内存键树 + 系统调用桥，**尚无 hive 文件加载/持久化**（`SYSTEM`/`SOFTWARE`/`NTUSER.DAT` 解析未做）、无完整 `Cm*` 内核 API 与安全描述符/审计。
 - 无运行时 DLL 加载器（`LdrLoadDll`/`LdrGetProcedureAddress`/`NtCreateSection` 段映射）→ CPython `.pyd`、普通 Win32 DLL 无法按需加载；ucrt `time.strftime` 的 EINVAL 未修复（已定位到 ucrtbase 时间/locale 路径，IAT 绑定 `GetTimeZoneInformation` 的单点尝试未解决，未保留该补丁）。
 - 无 WoW64/32-bit 用户态、无 Winsock/AFD/TCP/IP、无服务/COM/WMI/窗口/GDI。
+
+## 8. 第四轮（2027-01-01，分支 `nt10-exc-seh-port` 独立副本）：ReactOS I/O 管理器定向移植 + RAMFS 文件系统驱动 + REA 磁盘/文件系统驱动取证
+
+> 本副本继续只写 `38462980360862466/nt10-mainline`，先在 NT10 私有内核上替换掉“只导出 stub”的旧 I/O，再以 ReactOS 的 I/O 管理器语义（IRP 栈、完成例程、设备/驱动对象、设备栈、符号链接、共享访问、MDL/队列/定时器）实现真实的分发路径，并新增一个 RAMFS 文件系统驱动作为 I/O 验证载体。未引入 Wine/兼容层，未整搬 ReactOS，未改另一 agent 主线目录。
+
+### 8.1 新增文件与职责
+
+| 文件 | 规模/职责 |
+|---|---|
+| `src/reactos_io.h` | 扩充 ~700 行：x64 I/O 结构 ABI（`IRP`/`IO_STACK_LOCATION`/`DRIVER_OBJECT`/`DEVICE_OBJECT`/`FILE_OBJECT`/`NT10_DEVOBJ_EXTENSION`）、`IRP_MJ_*`/`SL_*`/`IRP_*`/`FILE_*`/`FILE_ATTRIBUTE_*` 常量、状态码与 `NT10_IO_API` 导出标记（新增 29 个导出原型） |
+| `src/reactos_iomgr.c` | ~1,000 行：IRP 分配/初始化/复用/释放；`IoGetCurrentIrpStackLocation`/`IoGetNextIrpStackLocation`/`IoSkipCurrentIrpStackLocation`/`IoCopyCurrentIrpStackLocationToNext`/`IoSetCompletionRoutine`；`IoCallDriver`/`IofCallDriver` 真实调用 `DriverObject->MajorFunction[major]`（CurrentLocation--、下移栈、填 DeviceObject）；`IoCompleteRequest`/`IofCompleteRequest` 完成例程循环（PendingReturned/SL_ERROR_RETURNED/SL_INVOKE_*、`STATUS_MORE_PROCESSING_REQUIRED` 早退、UserIosb/UserEvent 回填、BUFFERED_IO 回拷、SystemBuffer 释放、associated master 计数、IoFreeIrp）；驱动/设备/符号链接表（32 驱动、96 设备、32 符号链接）；`IoCreateDriver`/`IoCreateDevice`/`IoDeleteDevice`/`IoDeleteDriver`；`IoCreateSymbolicLink`/`IoDeleteSymbolicLink` 与路径到设备解析（`c:\`→`\??\c:\`→`\device\ramfs` 最多 4 层符号链接展开）；`IoAttachDevice`/`ToDeviceStack(Safe)`/`IoDetachDevice`/`IoGetAttachedDevice(Reference)`/`IoGetDeviceAttachmentBaseRef`/`IoGetLowerDeviceObject`/`IoGetRelatedDeviceObject`/`IoGetBaseFileSystemDeviceObject`/`IoGetDiskDeviceObject`/`IoGetDeviceObjectPointer`/`IoEnumerateDeviceObjectList`/`IoRegisterFileSystem`；`IoBuildSynchronousFsdRequest`/`IoBuildAsynchronousFsdRequest`/`IoBuildDeviceIoControlRequest`/`IoMakeAssociatedIrp`/`IoForwardIrpSynchronously`/`IoSynchronousCallDriver`；`IoStartPacket`/`IoStartNextPacket(ByKey)`（KDEVICE_QUEUE 按 SortKey 排序）；`IoInitializeTimer`/`IoStartTimer`/`IoStopTimer` 与 `nt10_io_timer_tick()`（由 `compat_ke.c` 的 `reactos_ke_tick()` 每 tick 驱动） |
+| `src/reactos_io_file.c` | ~780 行：64 项 I/O 句柄表（基址 `0x50000`）、`IoCreateFile`/`IoCreateFileEx`/`IoCreateFileSpecifyDeviceObjectHint`、`IoCreateStreamFileObject(Ex/Ex2/Lite)`；同步/异步 FSD 发送辅助 `iof_send_sync`（KEVENT completion 返回 `MORE_PROCESSING_REQUIRED`，采 `Irp->IoStatus`，BUFFERED_IO 回拷，自动 `IoFreeIrp`）；共享访问 `IoCheckShareAccess(Ex)`/`IoUpdateShareAccess`/`IoRemoveShareAccess`/`IoSetShareAccess(Ex)`；内核辅助 `nt10_io_open_kernel_path`/`nt10_io_close_handle`；系统调用桥 `nt10_io_sys_create`/`nt10_io_sys_open`/`nt10_io_read`/`nt10_io_write`/`nt10_io_query_info`/`nt10_io_set_info`/`nt10_io_query_volume`/`nt10_io_device_ioctl`/`nt10_io_query_directory(_ex)`/`nt10_io_query_full_attributes`/`nt10_io_query_attributes` |
+| `src/reactos_ramfs.c` | ~980 行：RAMFS 文件系统驱动（96 节点，根/`python312`/`temp` 种子，`python312.zip`/`_pth`/`python.exe`/`python312.dll` 等 payload 节点由 UEFI 传入的 ESP payload 动态更新）；`IoCreateDriver(\driver\ramfs)`、`IoCreateDevice(\device\ramfs)`、`IoCreateSymbolicLink(\??\c:)`、`IoRegisterFileSystem`；CREATE/CLOSE/CLEANUP/READ/WRITE/QUERY_INFORMATION/SET_INFORMATION/QUERY_VOLUME_INFORMATION/DIRECTORY_CONTROL/FLUSH/DEVICE_CONTROL 分发；文件/目录增删、截断、动态扩容（上限 64MB）、共享访问拒绝、delete-on-close、查询信息类 4/5/6/7/8/9/14/16/17/18/34/59、卷信息类 1/3/4/5、目录信息类 1/2/3/12（通配符、单条/全部、游标）、`IOCTL_RAMFS_QUERY_STATS`（48B）/`IOCTL_RAMFS_TRIM` |
+| `src/reactos_io_selftest.c` | ~650 行：三组自测（I/O core；RAMFS + IoCreateFile/读写/查询/卷/IOCTL/共享；I/O 队列 + 设备栈 + IRP builders），共 3 项 PASS 汇总 |
+| `src/compat_io.c`、`src/compat_more_io.c`、`src/compat_more_hal.c` | 去重：移除旧 `IoAllocateIrp`/`IoCallDriver`/`IoCompleteRequest`/`IoCreateDevice`/`IoCreateFile` 等 stub；保留 MDL、work item、remove lock、error log、`IoCheckLinkShareAccess`、`IoGetDeviceProperty` 等未重叠导出 |
+
+### 8.2 系统调用接线（`src/syscall.c`）
+
+- `NtCreateFile`（0x55）：优先走 `nt10_io_sys_create`（从用户栈读 ShareAccess/CreateDisposition/CreateOptions，路径经 `\??\c:` 符号链接解析到 `\device\ramfs`），成功返回 I/O 句柄（`0x50000` 起）；路径不存在时回退旧的 `fs_lookup` 后缀匹配 FS。
+- `NtOpenFile`（0x33）：KsecDD 特例后走 `nt10_io_sys_open`，成功返回 I/O 句柄。
+- `NtReadFile`（0x06）/`NtWriteFile`（0x08）：I/O 句柄走 `nt10_io_read`/`nt10_io_write`（经 `IoGetRelatedDeviceObject` 构造 IRP_MJ_READ/WRITE，ByteOffset 或 CurrentByteOffset，更新文件游标）。
+- `NtQueryInformationFile`（0x11）/`NtSetInformationFile`（0x27）/`NtQueryVolumeInformationFile`（0x49）：走 `nt10_io_query_info`/`nt10_io_set_info`/`nt10_io_query_volume`，回写 `IO_STATUS_BLOCK`（含 `BUFFER_TOO_SMALL` 的 Info）。
+- `NtDeviceIoControlFile`（0x07）：I/O 句柄走 `nt10_io_device_ioctl`（METHOD_BUFFERED 的 SystemBuffer/UserBuffer 与 `IRP_BUFFERED_IO|INPUT_OPERATION|DEALLOCATE_BUFFER`；METHOD_NEITHER 走 Type3InputBuffer）。
+- **新增 `NtQueryDirectoryFileEx`（0x143）与 `NtQueryDirectoryFile`（0x35）**：解析用户栈上的 Length/FileInformationClass/QueryFlags(或 ReturnSingleEntry)/FileName/RestartScan，调用 `nt10_io_query_directory_ex`（支持 Restart、单条、通配符模式）；修正 Python 3.12 `importlib` 在 `C:\Python312` 扫描时出现 `OSError WinError 1` 的问题。
+- `NtQueryFullAttributesFile`（0x147）/`NtQueryAttributesFile`（0x3d）：优先走 `nt10_io_query_full_attributes`/`nt10_io_query_attributes`；`NtClose`（0x0f）走 `nt10_io_close_handle`（发 IRP_MJ_CLEANUP+IRP_MJ_CLOSE 并释放 FILE_OBJECT）。
+- `nt10_set_py_files` 同时调用 `nt10_io_init()` 与 `nt10_ramfs_set_payload(zip,zipsz,pth,pthsz)`，把 ESP 内的 Python zip/pth 映射进 RAMFS 节点。
+
+### 8.3 REA 取证（`logs/rea_round4/`）
+
+- `rea inspect-pe-imports` 逐个分析当前环境 Windows 10 19045 System32 的 5 个 I/O/文件系统/网络驱动（`logs/rea_round4/*_imports.json`，汇总 `io_imports_summary.txt`）：
+  - `fltMgr.sys`：内核导入集 174 个符号，其中 `Io*` 81 个（句柄/IRP/MDL/设备栈/共享访问/完成例程全链）；`ntfs.sys`：196 个符号，`Io*` 85 个；`disk.sys`：44 个（`IoAllocateIrp`、`IoBuildDeviceIoControlRequest`、`IoCallDriver`、`IoCompleteRequest`、`IoAttachDeviceToDeviceStack`、`IoCreateSymbolicLink`、`IoAllocateWorkItem` 等）；`mountmgr.sys`：43 个；`afd.sys`：137 个（含 `IoCreateFile(Ex)`、`IoInitializeIrp`、`IoReuseIrp`、`IoSetIoCompletion(Ex)` 等）。
+  - `rea analyze` 对 `disk.sys`（55.8s，13 段、275 procedures、304 strings，PDB `disk.pdb`）与 `ntfs.sys`（2m15s，13 段、**4,818 procedures**、**2,766 strings**，PDB `ntfs.pdb` GUID `c5212928-0059-8931-a060-eeae62101d0b`）完成全量 Ghidra 概览（`disk_analyze.txt`、`ntfs_analyze.txt` 及 `.time`）。
+  - 取证结论：Windows I/O 生态的真实驱动依赖面集中在 `IoAllocateIrp/IoCallDriver/IoCompleteRequest` 栈分发、`IoCreateDevice`/`IoAttachDeviceToDeviceStack`、`IoCreateSymbolicLink`、`IoBuildDeviceIoControlRequest`/`IoBuildSynchronousFsdRequest`、`IoCheckShareAccess/SetShareAccess`、`IoStartPacket/IoStartNextPacket`、`IoInitializeTimer`、MDL/work item/队列等；本轮据此在这些 API 与 IRP 生命周期语义上重点实现并自测。
+
+### 8.4 构建与回归（2027-01-01 最终构建）
+
+- 构建：`bash env/build_nt10.sh` rc=0（`logs/build_round4_io.log`）；`env/build_nt10.sh` 已编入 4 个新源文件，PE 导出 **3,160**（+29 vs 上轮 3,131；原版 3,091）、异常函数 **1,113**（+79）、重定位 10,084/63 块、33 节、导入 0。
+- `dist/nt10krnl.exe` 906,384 B，SHA-256 `66d8d1f8842ee59852772cf7958193f14fc8d6a9a6a7eee8f82ff707a1e75f85`；`nt10krnl.pdb` `0a3ac0bfa6a400dd195a9edef36654193649b77068467f91a85667b3d063e676`；`BOOTX64.EFI` `c729b47470b965b86ff0677e9b40a0f8cc44f84768b6cc654d359750609baf99`；`nt10krnl-esp.img` `fc6e4f3c0c0e6baf4c3f1a0805f266d98dfd3277922ee06af9bfd9e47ff666fc`。
+- QEMU M1（`logs/qemu_round4_m1.log` / `logs/qemu_m1_serial.log`）：reactos-port 18 行 PASS（15 项旧 + `I/O core (IRP/device/symlink/timer)`、`RAMFS + IoCreateFile/read/write/query/volume/ioctl/share`、`I/O queues + device stacks + IRP builders` 三组）、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`。
+- 原版 Python 回归（`logs/qemu_round4_python.log` / `logs/qemu_python_serial.log`）：启动/导入成功，`stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`，`PYTHON_ATTEMPT_EXIT status=0`；日志显示 `NtCreateFile`/`NtQueryAttributesFile`/`NtQueryInformationFile`/`NtReadFile`/`NtQueryDirectoryFileEx`/`NtClose` 全部经 `[fs/io]` 新 I/O 栈+RAMFS 完成，而不是旧 `fs_lookup` 特例。
+
+### 8.5 sqlmap / nmap 实测（本轮重跑）
+
+- sqlmap（`logs/qemu_round4_sqlmap.out` / `logs/qemu_sqlmap_serial.log`）：CPython 启动/zipimport 读取 `sqlmap.py` 成功，经新 I/O 栈打开 `C:\Python312\python312.zip` 并进入 `lib/utils/versioncheck.py`；核心扩展 `bz2/pyexpat/ssl/sqlite3/zlib` 的 `.pyd` 仍因缺少运行时 DLL 加载器而 `ModuleNotFoundError`，versioncheck 在 `time.strftime('%X')` 仍报 `OSError: [Errno 22] Invalid argument`，随后 `PYTHON_ATTEMPT_EXIT status=1`。判定：**仍不能跑起来**（阻塞点从旧 FS 特例转为明确的 `.pyd`/DLL 加载器与 ucrt 时间支持缺口）。
+- nmap（`logs/qemu_round4_nmap.out` / `logs/qemu_nmap_serial.log`）：`nt10_tool_probe` 仍报 `PE machine=0x14c (I386)` / `RESULT=UNSUPPORTED_MACHINE`（NT10 ring3 无 WoW64/32 位子系统），且缺 25 个 DLL（含 WS2_32/MSVCP140）。判定：**不能跑起来**。
+
+### 8.6 本轮后仍存边界（如实）
+
+- I/O 栈已有真实 IRP 分发/完成、设备栈、符号链接、共享访问、队列、定时器与 RAMFS 文件系统驱动，但**不是完整 Windows I/O 管理器**：无 PnP/Power IRP、无 IoCsq、无 cancel-safe 队列、无 IoReplaceFileObjectName/ECP 全量、无 VPB/卷挂载管理器，无 NTFS/FAT/Cc 缓存；`IoCallDriver` 只向已注册的 NT10 轻量驱动（RAMFS 与自测驱动）分发，尚未接入真实 Windows 内核驱动 PE（无 PE 内核驱动加载器/导入解析/重定位）。
+- 仍无 Win32k/GDI/USER/explorer 实装（`reactos_desktop.c` 仅 adapt-not-install 门控）、无 hive 文件加载持久化、无运行时 DLL 加载器（`LdrLoadDll`/节映射）、无 WoW64/Winsock/AFD/TCP-IP、无 SCM/COM/WMI；`time.strftime` EINVAL 未修复；sqlmap/nmap 不能运行的原因均属这些未实装子系统。

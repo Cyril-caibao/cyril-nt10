@@ -49,3 +49,10 @@
 - `nt10/src/compat_ke.c` 动态定时器轮、`nt10/src/compat_fsrtl.c`/`compat_more_fs2.c` FsRtl 扩展：按 ReactOS `ntoskrnl/ke/timerobj.c`、`ntoskrnl/fsrtl/` 语义适配（GPL-2.0）。
 - 桌面适配层 `nt10/src/reactos_desktop.c/.h`：NT10 自写的 Win32k/explorer “adapt-not-install” 适配与 `NtUser/NtGdi` 门控，不含 ReactOS win32k 实现代码。
 - 工具测试新增（NT10 自写）：`uefi_loader.c`/`nt10.h` 可选 `tool.exe`/`cmdline.txt` 装载、`ps.c` `ps_set_cmdline_override()` 与 ProcessParameters 缓冲区重叠修复、`nt10krnl.c` `nt10_tool_probe()`、`env/run_qemu_sqlmap.sh`、`env/run_qemu_nmap.sh`。
+
+## 第四轮增补（2027-01-01，分支 `nt10-exc-seh-port`）
+
+- I/O 管理器 `nt10/src/reactos_io.h`、`reactos_iomgr.c`、`reactos_io_file.c`：按 ReactOS `ntoskrnl/io/iomgr/`（`irp.c`、`device.c`、`driver.c`、`iomgr.c`、`iocomp.c`、`iofunc.c`、`file.c`，GPL-2.0，见仓库根 `COPYING`）的 IRP 栈/完成例程/设备与驱动对象/符号链接/共享访问语义，以及 Windows x64 `ntddk.h` ABI 布局，在 NT10 私有内核上重写为 freestanding 实现；未直接搬入 ReactOS 源文件，未引入 Wine/兼容层。
+- RAMFS 文件系统驱动 `nt10/src/reactos_ramfs.c` 与 I/O 自测 `nt10/src/reactos_io_selftest.c`：NT10 自写（随 NT10 项目），用于验证 IRP_MJ_CREATE/READ/WRITE/QUERY_INFORMATION/SET_INFORMATION/QUERY_VOLUME_INFORMATION/DIRECTORY_CONTROL/DEVICE_CONTROL/CLOSE 真实分发链；启用 `kshim/rtl/ob/ps` 等 NT10 自身内核服务。
+- `nt10/src/syscall.c` 的 NtCreateFile/NtOpenFile/NtReadFile/NtWriteFile/NtQueryInformationFile/NtSetInformationFile/NtQueryVolumeInformationFile/NtDeviceIoControlFile/NtQueryAttributesFile/NtQueryFullAttributesFile/NtClose 桥接与新增 `NtQueryDirectoryFile(Ex)`（0x35/0x143）为 NT10 自写适配层。
+- `nt10/src/reactos_io_selftest.c`/`compat_ke.c`/`reactos_port_selftest.c` 的集成与测试代码为 NT10 自写。

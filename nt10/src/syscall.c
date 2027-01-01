@@ -12,6 +12,31 @@ extern u8 g_umtest_bin_start[];
 extern u8 g_umtest_bin_end[];
 extern void nt10_enter_ring3(u64 entry, u64 user_rsp, u64 teb_va);
 
+/* ReactOS-ported I/O manager + RAMFS (reactos_iomgr.c / reactos_io_file.c / reactos_ramfs.c) */
+extern void nt10_io_init(void);
+extern void nt10_ramfs_set_payload(u64 zip, u64 zipsz, u64 pth, u64 pthsz);
+extern int nt10_io_sys_create(const char *low_path, u64 access, u64 share, u64 disp, u64 opts, u64 attrs, u64 *out_handle, u64 *out_info);
+extern int nt10_io_sys_open(const char *low_path, u64 access, u64 share, u64 opts, u64 *out_handle, u64 *out_info);
+extern void *nt10_io_file_from_handle(u64 handle);
+extern int nt10_io_read(void *fo, i64 *offset_ptr, void *buf, u32 len, u32 *done);
+extern int nt10_io_write(void *fo, i64 *offset_ptr, void *buf, u32 len, u32 *done);
+extern int nt10_io_query_info(void *fo, u32 cls, void *buf, u32 len, u32 *done);
+extern int nt10_io_set_info(void *fo, u32 cls, void *buf, u32 len);
+extern int nt10_io_query_volume(void *fo, u32 cls, void *buf, u32 len, u32 *done);
+extern int nt10_io_device_ioctl(void *fo, u32 code, void *inbuf, u32 inlen, void *outbuf, u32 outlen, u32 *done);
+extern int nt10_io_query_directory(void *fo, u32 cls, void *buf, u32 len, void *name, u32 namelen, u32 *done, u8 restart);
+extern int nt10_io_query_directory_ex(void *fo, u32 cls, void *buf, u32 len, void *name, u32 namelen, u32 *done, u8 restart, u8 single);
+extern int nt10_io_query_full_attributes(const char *low_path, void *info, u32 len);
+extern int nt10_io_query_attributes(const char *low_path, void *info, u32 len);
+extern int nt10_io_close_handle(u64 handle);
+static void fs_iosb(u64 iosb, u64 status, u64 info);
+#define NT10_IO_HANDLE_BASE 0x50000ULL
+#define NT10_IO_HANDLE_LIMIT (NT10_IO_HANDLE_BASE + 64ULL * 4ULL)
+static int io_handle_is_new(u64 h)
+{
+    return h >= NT10_IO_HANDLE_BASE && h < NT10_IO_HANDLE_LIMIT && ((h - NT10_IO_HANDLE_BASE) % 4ULL) == 0;
+}
+
 static volatile u64 g_r3_display_count;
 static volatile u64 g_r3_entry_ticks;
 static volatile u64 g_r3_mem_alloc_count;
@@ -475,6 +500,18 @@ static u64 sys_device_io_control(u64 handle, u64 event, u64 apc, u64 ctx, u64 io
     u64 outbuf = *(volatile u64 *)(ursp + 0x48);
     u32 outlen = (u32)*(volatile u64 *)(ursp + 0x50);
     code = (u32)code;
+    if (io_handle_is_new(handle)) {
+        void *fo = nt10_io_file_from_handle(handle);
+        if (!fo) return NT_STATUS_INVALID_HANDLE;
+        if (inbuf && inlen && !user_ptr_ok(inbuf, inlen)) return NT_STATUS_ACCESS_VIOLATION;
+        if (outbuf && outlen && !user_ptr_ok(outbuf, outlen)) return NT_STATUS_ACCESS_VIOLATION;
+        if (inlen > 0x10000 || outlen > 0x10000) return NT_STATUS_INVALID_PARAMETER;
+        u32 done = 0;
+        int ist = nt10_io_device_ioctl(fo, code, (void *)inbuf, inlen, (void *)outbuf, outlen, &done);
+        fs_iosb(iosb, (u64)(u32)ist, (ist >= 0) ? (u64)done : 0);
+        kprintf("[fs/io] DeviceIoControl handle=0x%llx code=0x%llx -> status=0x%x info=%u\n", handle, code, (u32)ist, done);
+        return (u64)(u32)ist;
+    }
     kprintf("[NtDeviceIoControlFile] handle=0x%llx code=0x%llx in=0x%llx/%llu out=0x%llx/%llu iosb=0x%llx\n",
             handle, code, inbuf, (u64)inlen, outbuf, (u64)outlen, iosb);
     if (inbuf && inlen && user_ptr_ok(inbuf, inlen)) {
@@ -550,7 +587,9 @@ static u64 g_fs_pypth_size;
 void nt10_set_py_files(u64 zip, u64 zipsz, u64 pth, u64 pthsz) {
     g_fs_pyzip = (const u8 *)zip; g_fs_pyzip_size = zipsz;
     g_fs_pypth = (const u8 *)pth; g_fs_pypth_size = pthsz;
-    kprintf("[fs] python312.zip=0x%llx/%llu python312._pth=0x%llx/%llu\n", zip, zipsz, pth, pthsz);
+    nt10_io_init();
+    nt10_ramfs_set_payload(zip, zipsz, pth, pthsz);
+    kprintf("[fs] python312.zip=0x%llx/%llu python312._pth=0x%llx/%llu (io/ramfs payload updated)\n", zip, zipsz, pth, pthsz);
 }
 
 static void fs_oa_lower(u64 oa, char *out, unsigned cap) {
@@ -632,12 +671,80 @@ static void fs_iosb(u64 iosb, u64 status, u64 info) {
     }
 }
 
+
+static u64 sys_query_directory_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 info, int is_ex) {
+    (void)ev; (void)apc; (void)ctx;
+    u64 ursp = g_syscall_user_rsp;
+    if (!ursp) return NT_STATUS_INVALID_PARAMETER;
+    u32 len = (u32)*(volatile u64 *)(ursp + 0x38);
+    u32 cls = (u32)*(volatile u64 *)(ursp + 0x40);
+    u64 a9 = *(volatile u64 *)(ursp + 0x48);
+    u64 name_oa = *(volatile u64 *)(ursp + 0x50);
+    u8 restart = 0, single = 0;
+    if (is_ex) {
+        restart = (a9 & 1) ? 1 : 0;
+        single = (a9 & 2) ? 1 : 0;
+    } else {
+        single = (a9 & 0xFF) ? 1 : 0;
+        u64 a11 = *(volatile u64 *)(ursp + 0x58);
+        restart = (a11 & 0xFF) ? 1 : 0;
+    }
+    if (!io_handle_is_new(handle)) return NT_STATUS_NOT_IMPLEMENTED;
+    void *fo = nt10_io_file_from_handle(handle);
+    if (!fo) return NT_STATUS_INVALID_HANDLE;
+    if (!info || len == 0) return NT_STATUS_INVALID_PARAMETER;
+    if (len > 0x100000) len = 0x100000;
+    if (!user_ptr_ok(info, len)) return NT_STATUS_ACCESS_VIOLATION;
+    char pat[160]; u32 patlen = 0;
+    if (name_oa && user_ptr_ok(name_oa, 0x10)) {
+        u16 uslen = *(volatile u16 *)name_oa;
+        u64 usbuf = *(volatile u64 *)(name_oa + 8);
+        if (uslen && usbuf && user_ptr_ok(usbuf, uslen)) {
+            u32 n = uslen / 2; if (n > 159) n = 159;
+            for (u32 i = 0; i < n; i++) pat[i] = (char)(*(volatile u16 *)(usbuf + i * 2) & 0x7F);
+            pat[n] = 0; patlen = n;
+        }
+    }
+    u32 done = 0;
+    int st = (int)nt10_io_query_directory_ex(fo, cls, (void *)info, len, patlen ? pat : 0, patlen,
+                                             &done, restart, single);
+    fs_iosb(iosb, (u64)(u32)st, st >= 0 ? (u64)done : 0);
+    if ((u32)st != 0x80000006u)
+        kprintf("[fs/io] QueryDirectory handle=0x%llx class=%u len=%u restart=%u single=%u -> status=0x%x done=%u\n",
+                handle, cls, len, restart, single, (u32)st, done);
+    return (u64)(u32)st;
+}
+
 static u64 sys_create_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 alloc_size, u64 attrs) {
     char nm[160], low[200]; fs_lookup_t r;
-    (void)access; (void)alloc_size; (void)attrs;
+    (void)alloc_size;
     if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
     sys_get_oa_name(oa, nm, sizeof(nm));
     fs_oa_lower(oa, low, sizeof(low));
+    /* ReactOS-ported I/O manager (RAMFS volume) first; fall back to the legacy
+     * Python-suffix mini FS for paths the new stack does not own. */
+    if (low[0]) {
+        u64 share = 7, disp = 3, opts = 0x60;
+        u64 ursp = g_syscall_user_rsp;
+        if (ursp) {
+            share = *(volatile u64 *)(ursp + 0x38);
+            disp  = *(volatile u64 *)(ursp + 0x40);
+            opts  = *(volatile u64 *)(ursp + 0x48);
+        }
+        u64 ih = 0, cinfo = 0;
+        int ist = nt10_io_sys_create(low, access, share, disp, opts, attrs, &ih, &cinfo);
+        if (ist == 0 && ih) {
+            *(volatile u64 *)out_ptr = ih;
+            fs_iosb(iosb, NT_STATUS_SUCCESS, 1);
+            kprintf("[fs/io] CreateFile \"%s\" -> io handle=0x%llx (create_info=%llu)\n", nm, ih, cinfo);
+            return NT_STATUS_SUCCESS;
+        }
+        if (ist != (int)0xC0000034 && ist != (int)0xC000003Au) {
+            fs_iosb(iosb, (u64)(u32)ist, 0);
+            kprintf("[fs/io] CreateFile \"%s\" -> status=0x%x\n", nm, (u32)ist);
+            return (u64)(u32)ist;
+        }
+    }
     if (!fs_lookup(low, &r)) {
         kprintf("[fs] CreateFile \"%s\" -> NOT FOUND\n", nm);
         fs_iosb(iosb, NT_STATUS_OBJECT_NAME_NOT_FOUND, 0);
@@ -658,6 +765,18 @@ static u64 sys_query_information_file(u64 handle, u64 iosb, u64 info, u64 len, u
     fs_entry_t *e = fs_handle_get(handle);
     u64 n = 0;
     if (!info || !user_ptr_ok(info, len ? len : 1)) return NT_STATUS_ACCESS_VIOLATION;
+    if (io_handle_is_new(handle)) {
+        void *fo = nt10_io_file_from_handle(handle);
+        if (!fo) return NT_STATUS_INVALID_HANDLE;
+        u32 done = 0;
+        int ist = nt10_io_query_info(fo, cls, (void *)info, (u32)len, &done);
+        if (ist == (int)0xC00000BB) ist = (int)0xC0000002;
+        fs_iosb(iosb, (u64)(u32)ist, (u64)done);
+        if (ist != 0)
+            kprintf("[fs/io] QueryInformationFile handle=0x%llx class=%u len=%llu -> status=0x%x info=%u\n",
+                    handle, cls, len, (u32)ist, done);
+        return (u64)(u32)ist;
+    }
     if (!e) {
         /* Std handles (stdin/stdout/stderr) and other non-FS handles still get
          * queried by ucrt / CPython (e.g. FileAllInformation to check seekability). */
@@ -754,6 +873,17 @@ static u64 sys_query_information_file(u64 handle, u64 iosb, u64 info, u64 len, u
 static u64 sys_set_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64 cls64) {
     u32 cls = (u32)cls64;
     fs_entry_t *e = fs_handle_get(handle);
+    if (io_handle_is_new(handle)) {
+        void *fo = nt10_io_file_from_handle(handle);
+        if (!fo) return NT_STATUS_INVALID_HANDLE;
+        if (info && len && !user_ptr_ok(info, len > 0x10000 ? 0x10000 : len)) return NT_STATUS_ACCESS_VIOLATION;
+        int ist = nt10_io_set_info(fo, cls, (void *)info, (u32)(len > 0x10000 ? 0x10000 : len));
+        if (ist == (int)0xC00000BB) ist = (int)0xC0000002;
+        fs_iosb(iosb, (u64)(u32)ist, 0);
+        kprintf("[fs/io] SetInformationFile handle=0x%llx class=%u len=%llu -> status=0x%x\n",
+                handle, cls, len, (u32)ist);
+        return (u64)(u32)ist;
+    }
     if (cls == 14 && e && info && user_ptr_ok(info, 8) && len >= 8) {
         e->pos = *(volatile u64 *)info;
         fs_iosb(iosb, NT_STATUS_SUCCESS, 0);
@@ -768,6 +898,14 @@ static u64 sys_query_full_attributes_file(u64 oa, u64 info) {
     char nm[160], low[200]; fs_lookup_t r;
     sys_get_oa_name(oa, nm, sizeof(nm));
     fs_oa_lower(oa, low, sizeof(low));
+    if (low[0] && info && user_ptr_ok(info, 0x38)) {
+        int ist = nt10_io_query_full_attributes(low, (void *)info, 0x38);
+        if (ist == 0) {
+            kprintf("[fs/io] QueryFullAttributes \"%s\" -> io ok\n", nm);
+            return NT_STATUS_SUCCESS;
+        }
+        if (ist != (int)0xC0000034 && ist != (int)0xC000003Au) return (u64)(u32)ist;
+    }
     if (!fs_lookup(low, &r)) return NT_STATUS_OBJECT_NAME_NOT_FOUND;
     if (info && user_ptr_ok(info, 0x38)) {
         memset((void *)info, 0, 0x38);
@@ -800,11 +938,43 @@ static u64 sys_open_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 share, u
         kprintf("[NtOpenFile] \\Device\\KsecDD -> fake handle 0x%llx\n", *(volatile u64 *)out_ptr);
         return NT_STATUS_SUCCESS;
     }
+    {
+        char low[200];
+        fs_oa_lower(oa, low, sizeof(low));
+        if (low[0]) {
+            u64 ih = 0, cinfo = 0;
+            int ist = nt10_io_sys_open(low, access, share, opts, &ih, &cinfo);
+            if (ist == 0 && ih) {
+                *(volatile u64 *)out_ptr = ih;
+                if (iosb && user_ptr_ok(iosb, 0x10)) {
+                    *(volatile u64 *)iosb = NT_STATUS_SUCCESS;
+                    *(volatile u64 *)(iosb + 8) = 1;
+                }
+                kprintf("[fs/io] OpenFile \"%s\" -> io handle=0x%llx\n", low, ih);
+                return NT_STATUS_SUCCESS;
+            }
+            if (ist != (int)0xC0000034 && ist != (int)0xC000003Au) {
+                if (iosb && user_ptr_ok(iosb, 0x10)) { *(volatile u64 *)iosb = (u64)(u32)ist; *(volatile u64 *)(iosb + 8) = 0; }
+                kprintf("[fs/io] OpenFile \"%s\" -> status=0x%x\n", low, (u32)ist);
+                return (u64)(u32)ist;
+            }
+        }
+    }
     return NT_STATUS_OBJECT_NAME_NOT_FOUND;
 }
 
 static u64 sys_query_volume_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64 cls64) {
     u32 cls = (u32)cls64;
+    if (io_handle_is_new(handle)) {
+        void *fo = nt10_io_file_from_handle(handle);
+        if (!fo) return NT_STATUS_INVALID_HANDLE;
+        if (info && len && len <= 0x10000 && !user_ptr_ok(info, len)) return NT_STATUS_ACCESS_VIOLATION;
+        u32 done = 0;
+        int ist = nt10_io_query_volume(fo, cls, (void *)info, (u32)len, &done);
+        if (ist == (int)0xC00000BB) ist = (int)0xC0000002;
+        fs_iosb(iosb, (u64)(u32)ist, (u64)done);
+        return (u64)(u32)ist;
+    }
     if (cls == 4 && len >= 8) { /* FileFsDeviceInformation */
         /* Report DISK for std handles too: Python treats FILE_DEVICE_CONSOLE as a
          * Windows console and goes down the CONIN$/CONOUT$ + ConDrv IOCTL path,
@@ -843,6 +1013,14 @@ static u64 sys_query_attributes_file(u64 oa, u64 info) {
     char nm[160], low[200]; fs_lookup_t r;
     sys_get_oa_name(oa, nm, sizeof(nm));
     fs_oa_lower(oa, low, sizeof(low));
+    if (low[0] && info && user_ptr_ok(info, 0x28)) {
+        int ist = nt10_io_query_attributes(low, (void *)info, 0x28);
+        if (ist == 0) {
+            kprintf("[fs/io] QueryAttributes \"%s\" -> io ok\n", nm);
+            return NT_STATUS_SUCCESS;
+        }
+        if (ist != (int)0xC0000034 && ist != (int)0xC000003Au) return (u64)(u32)ist;
+    }
     if (!fs_lookup(low, &r)) {
         kprintf("[fs] QueryAttributes \"%s\" -> NOT FOUND\n", nm);
         return NT_STATUS_OBJECT_NAME_NOT_FOUND;
@@ -865,6 +1043,19 @@ static u64 sys_read_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 buf
     u64 boff_ptr = *(volatile u64 *)(ursp + 0x40);
     fs_entry_t *e = fs_handle_get(handle);
     (void)ev; (void)apc; (void)ctx;
+    if (io_handle_is_new(handle)) {
+        void *fo = nt10_io_file_from_handle(handle);
+        if (!fo) return NT_STATUS_INVALID_HANDLE;
+        if (len == 0) { fs_iosb(iosb, NT_STATUS_SUCCESS, 0); return NT_STATUS_SUCCESS; }
+        if (len > 0x10000000ULL || !buf || !user_ptr_ok(buf, len)) return NT_STATUS_ACCESS_VIOLATION;
+        i64 bo = 0; i64 *bop = 0;
+        if (boff_ptr && user_ptr_ok(boff_ptr, 8)) { bo = *(volatile i64 *)boff_ptr; bop = &bo; }
+        u32 done = 0;
+        int ist = nt10_io_read(fo, bop, (void *)buf, (u32)len, &done);
+        fs_iosb(iosb, (u64)(u32)ist, ist == 0 ? (u64)done : 0);
+        kprintf("[fs/io] ReadFile handle=0x%llx len=%llu -> status=0x%x done=%u\n", handle, len, (u32)ist, done);
+        return (u64)(u32)ist;
+    }
     if (!e) {
         if (iosb && user_ptr_ok(iosb, 0x10)) {
             *(volatile u64 *)iosb = NT_STATUS_SUCCESS;
@@ -899,6 +1090,19 @@ static u64 sys_write_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 bu
     if (!buf || !user_ptr_ok(buf, len)) {
         if (iosb && user_ptr_ok(iosb, 0x10)) { *(volatile u64 *)iosb = 0xC000000DULL; *(volatile u64 *)(iosb + 8) = 0; }
         return 0xC000000DULL;
+    }
+    if (io_handle_is_new(handle)) {
+        void *fo = nt10_io_file_from_handle(handle);
+        if (!fo) return NT_STATUS_INVALID_HANDLE;
+        u64 boff_ptr = ursp ? *(volatile u64 *)(ursp + 0x40) : 0;
+        i64 bo = 0; i64 *bop = 0;
+        if (boff_ptr && user_ptr_ok(boff_ptr, 8)) { bo = *(volatile i64 *)boff_ptr; bop = &bo; }
+        u64 wlen = len > 0x7FFFFFFFULL ? 0x7FFFFFFFULL : len;
+        u32 done = 0;
+        int ist = nt10_io_write(fo, bop, (void *)buf, (u32)wlen, &done);
+        fs_iosb(iosb, (u64)(u32)ist, ist == 0 ? (u64)done : 0);
+        kprintf("[fs/io] WriteFile handle=0x%llx len=%llu -> status=0x%x done=%u\n", handle, len, (u32)ist, done);
+        return (u64)(u32)ist;
     }
     if (handle == 0x104 || handle == 0x108) {
         kprintf("[console] write handle=0x%llx len=%llu\n", handle, len);
@@ -1413,6 +1617,11 @@ static void sys_terminate_process(u64 handle, u64 exit_status) {
 
 static u64 sys_close(u64 handle) {
     fs_entry_t *e = fs_handle_get(handle);
+    if (io_handle_is_new(handle)) {
+        int ist = nt10_io_close_handle(handle);
+        kprintf("[fs/io] Close handle=0x%llx -> status=0x%x\n", handle, (u32)ist);
+        return (u64)(u32)ist;
+    }
     if (e) {
         kprintf("[fs] Close handle=0x%llx (%s)%s\n", handle, e->name,
                 e->permanent ? " (permanent object kept)" : "");
@@ -1616,6 +1825,8 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
         return reactos_desktop_syscall(nr, a1, a2, a3, a4, a5, a6);
     switch (nr) {
     case 0x33: return sys_open_file(a1, a2, a3, a4, a5, a6);
+    case 0x143: return sys_query_directory_file(a1, a2, a3, a4, a5, a6, 1);
+    case 0x35: return sys_query_directory_file(a1, a2, a3, a4, a5, a6, 0);
     case 0x121: return NT_STATUS_NOT_IMPLEMENTED; /* disabled */
     case 0x154: /* NtQueryLicenseValue */ return NT_STATUS_OBJECT_NAME_NOT_FOUND;
     case 0x104: /* NtIsUILanguageComitted */ return 0;

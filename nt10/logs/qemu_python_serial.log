@@ -3,16 +3,16 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 798352
+loader: nt10krnl.exe bytes = 906384
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
 loader: Magic              = 0x000000000000020b
-loader: AddressOfEntryPoint= 0x000000000000248a
+loader: AddressOfEntryPoint= 0x00000000000024aa
 loader: ImageBase          = 0x0000000140000000
 loader: SectionAlignment   = 0x0000000000001000
 loader: FileAlignment      = 0x0000000000000200
-loader: SizeOfImage        = 0x00000000005f9000
+loader: SizeOfImage        = 0x0000000000620000
 loader: SizeOfHeaders      = 0x0000000000000800
 loader: Subsystem          = 0x0000000000000001
 loader: DllCharacteristics = 0x0000000000004160
@@ -20,10 +20,10 @@ loader: OS version         = 10
 loader: Image version      = 10
 loader: Subsystem version  = 10
 loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
-loader: .reloc RVA/size    = 0x000050b400149000
-loader: allocated image    = 0x000000001d8ae000
-loader: reloc delta        = 0xfffffffedd8ae000
-loader: relocations applied= 10039
+loader: .reloc RVA/size    = 0x000050c000170000
+loader: allocated image    = 0x000000001d887000
+loader: reloc delta        = 0xfffffffedd887000
+loader: relocations applied= 10045
 loader: compat python.exe bytes = 103704
 loader: compat python312.dll bytes = 6916376
 loader: compat java.exe bytes = 60120
@@ -34,17 +34,17 @@ loader: compat python312._pth bytes = 80
 loader: compat locale.nls bytes = 795254
 loader: compat python_mode.flag bytes = 1
 loader: ExitBootServices OK, map_size=0x0000000000001740 desc_size=0x0000000000000030 version=0x0000000000000001
-loader: jumping to entry 0x000000001d8b048a
+loader: jumping to entry 0x000000001d8894aa
 
 ============================================================
  NT10 KERNEL M1 selftest : KiSystemStartup reached
 ============================================================
-[boot] base=0x1d8ae000 pe_base=0x140000000 delta=0xfffffffedd8ae000 image=0x5f9000
+[boot] base=0x1d887000 pe_base=0x140000000 delta=0xfffffffedd887000 image=0x620000
 [boot] CPU=AuthenticAMD ABI=10.0 (build 19045)
 [boot] relocation self-test=PASS
 
 [arch] initializing GDT/TSS/IDT/PIC/PIT...
-[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d8b0533 FMASK=0x700
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d889553 FMASK=0x700
 
 [sched] initializing kernel threads (main/idle + per-thread stacks)...
 [cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
@@ -58,11 +58,11 @@ loader: jumping to entry 0x000000001d8b048a
 
 [mm] initializing PMM/VMM/heap...
 [mm] PMM: UEFI map entries=124, conventional ranges=7 (399 MiB)
-[mm] PMM: managed free=102145 pages (399 MiB), kernel [0x1d8ae000..0x1dea7000)
-[test] PMM alloc/free/contiguous-4 : PASS - free=102145 pages, alloc4=0x101000, count-restored=yes
+[mm] PMM: managed free=102106 pages (398 MiB), kernel [0x1d887000..0x1dea7000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=102106 pages, alloc4=0x101000, count-restored=yes
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
-[mm] VMM: direct-map alias check @0x1d8ae000: low=0x100785a4d high=0x100785a4d -> PASS
+[mm] VMM: direct-map alias check @0x1d887000: low=0x100785a4d high=0x100785a4d -> PASS
 
 [heap] initializing kernel heap...
 [mm] HEAP: arena 0x10a000 size=4096 KiB
@@ -74,18 +74,35 @@ loader: jumping to entry 0x000000001d8b048a
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5630233/6441213 main=11083264 stacks=1d98dde0/1d991de0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5869659/5913319 main=9170432 stacks=1d97f3f0/1d9833f0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
-[reactos-port] selective ReactOS ports: RTL trees, AMD64 unwind, Ke DPC/timer...
+[reactos-port] selective ReactOS ports: RTL trees, AMD64 unwind/SEH, dynamic tables, Ke DPC/timer...
 [reactos-port] RTL AVL generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] RTL RB tree (20 insert/remove, parent/color/black-height/min) : PASS
+[reactos-port] RTL AVL node Ex (insert/remove/get-element stage=0) : PASS
+[reactos-port] RTL AVL enumerate like a directory (restart/delete/next) : PASS
 [reactos-port] RTL splay generic table (insert/lookup/sorted-enum/delete) : PASS
 [reactos-port] AMD64 unwind (lookup+virt-unwind frames=5 walk=3) : PASS
 [reactos-port] Ke DPC/timer queue (flush/remove/50ms tick delivery) : PASS
+[reactos-port] Ke DPC/timer dynamic wheel (80 timers, periodic, 96 DPCs) : PASS
+[reactos-port] Ex lookaside list (depth/misses/cache/flush) : PASS
+[reactos-port] Ob object manager (type/ref/name/handle/duplicate) : PASS (stage=578)
+[reactos-port] registry core + desktop adapter (keys/values/handles/not-installed) : PASS (stage=654)
+[reactos-port] FsRtl ext (dynamic MCB/tunnel, contexts, byte locks) : PASS (stage=740)
+[reactos-port] dynamic function table (add/lookup/callback/delete) : PASS
+[reactos-port] AMD64 SEH dispatch (RtlRaiseException->EHANDLER->RtlUnwindEx->RtlRestoreContext) ret=0x5678 eh=1 uh=1 tgt=1 : PASS
+[reactos-port] vectored exception handler + RtlRestoreContext ret=0x2468 calls=1 : PASS
+
+[io] NT10 I/O manager selftest (ReactOS selective port)...
+[ramfs] ready device=\Device\RamFs symlink=\??\C: nodes_seeded
+[reactos-port] I/O core (IRP/device/symlink/timer) : PASS
+[reactos-port] RAMFS + IoCreateFile/read/write/query/volume/ioctl/share : PASS
+[reactos-port] I/O queues + device stacks + IRP builders : PASS
 
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3279 base=0x1d8ae000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3424 base=0x1d887000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 
@@ -219,10 +236,10 @@ loader: jumping to entry 0x000000001d8b048a
 [imports]   api-ms-win-crt-filesystem-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
 [imports] python312.dll SUMMARY: dlls=19 present=17 missing=2 | funcs=361 resolved=355 missing=6
 [imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
-[fs] python312.zip=0x1c4a9000/3825985 python312._pth=0x1e9e1000/80
+[fs] python312.zip=0x1c482000/3825985 python312._pth=0x1e9e1000/80 (io/ramfs payload updated)
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 
-[result] kernel selftest failures=0 total_ticks=60
+[result] kernel selftest failures=0 total_ticks=102
 
 [python] boot flag set: attempting original python.exe entry
 [python] calling ntdll RtlCreateHeap @ 0x20000a8b0
@@ -248,7 +265,7 @@ loader: jumping to entry 0x000000001d8b048a
 [ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
 [ps] heap manager globals: lock=0x20016ace0 processHeaps=0x20016ad40
 [ps] CommandLine len=440 text="C:\Python312\python.exe" -c "import re, collections, functools; print('stdlib-ok', re.sub('NT10','kernel','hello NT10'), collections.Counter('abracadabra').most_common(2), functools.reduce(lambda a,b:a+b, range(1,11)))"
-[ps] KernelBase GetCommandLineW=0x7ff90c00 A=0x7ff90b00
+[ps] KernelBase GetCommandLineW=0x7ff90c00 A=0x7ff91000
 [ps] ProcessParameters=0x7ff90000 (image=46 cmd=50 curdir=24)
 [ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
 [ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
@@ -442,27 +459,27 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0x55 stage=5
 [fs] CreateFile "\??\C:\Python312\pyvenv.cfg" -> NOT FOUND
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python._pth" -> handle=0x40000 size=80 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python._pth" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x10 stage=5
 [sys-trace] nr=0x5c stage=5
-[syscall] unhandled nr=0x5c args=0x40000,0x4,0x7001f4a0,0x2,0x0,0x190281240 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0x5c args=0x50000,0x4,0x7001f4a0,0x2,0x0,0x190281240 -> STATUS_NOT_IMPLEMENTED
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python._pth)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python._pth" -> handle=0x40000 size=80 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python._pth" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x10 stage=5
 [sys-trace] nr=0x5c stage=5
-[syscall] unhandled nr=0x5c args=0x40000,0x4,0x7001f4a0,0x2,0x0,0x190281240 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0x5c args=0x50000,0x4,0x7001f4a0,0x2,0x0,0x190281240 -> STATUS_NOT_IMPLEMENTED
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python._pth)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x55 stage=5
 [fs] CreateFile "\??\C:\Python312\pybuilddir.txt" -> NOT FOUND
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Modules\Setup.local" -> NOT FOUND
 [sys-trace] nr=0x3d stage=5
-[fs] QueryAttributes "\??\C:\Python312\python312.zip" -> attrs=0x80 size=3825985
+[fs/io] QueryAttributes "\??\C:\Python312\python312.zip" -> io ok
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Python312\Lib" -> NOT FOUND
 [sys-trace] nr=0x3d stage=5
@@ -493,17 +510,31 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0x12 stage=5
 [sys-trace] nr=0x12 stage=5
 [sys-trace] nr=0x12 stage=5
-[sys-trace] nr=0x12 stage=5
-[sys-trace] nr=0x12 stage=5
-[sys-trace] nr=0x12 stage=5
-[sys-trace] nr=0x12 stage=5
-[sys-trace] nr=0x12 stage=5
-[sys-trace] nr=0x12 stage=5
-[sys-trace] nr=0x23 stage=5
-[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200300000 cls=0x2 buf=0x500c17b0 len=0x2be
 [sys-trace] nr=0x23 stage=5
 [qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200300000 cls=0x2 buf=0x500c17b0 len=0x2be
 [sys-trace] nr=0x121 stage=5
+[sys-trace] nr=0xf7 stage=5
+[syscall] unhandled nr=0xf7 args=0x0,0x7001ee30,0x0,0x7001ef80,0x0,0x4 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x151 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
 [sys-trace] nr=0x164 stage=5
 [syscall] unhandled nr=0x164 args=0x7001eef0,0x0,0x0,0x7001ef88,0x7001efe0,0x7001eee0 -> STATUS_NOT_IMPLEMENTED
 [sys-trace] nr=0x164 stage=5
@@ -515,14 +546,14 @@ loader: jumping to entry 0x000000001d8b048a
 [fs] QueryAttributes "\??\C:\Python312netmsg.dll" -> NOT FOUND
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50001000 size=0x1000
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500c3000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x44e000001000 prot=0x4 -> commit base=0x500c3000 size=0x3000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x9ac000001000 prot=0x4 -> commit base=0x500c4000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500c6000 size=0x1000
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500c7000 size=0x1000
 [sys-trace] nr=0x18 stage=5
@@ -538,15 +569,13 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x500c9000 size=0x1000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500ca000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500ca000 size=0x5000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x500d0000 size=0xc0000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100002000 prot=0x100000004 -> reserve base=0x500d0000 size=0xc0000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500d0000 size=0x2000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500d2000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x500d0000 size=0x6000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xc0 stage=5
@@ -562,16 +591,16 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -579,41 +608,49 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500d7000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500d6000 size=0x3000
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3825963 len=8192 -> 22
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=22
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3786645 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3794837 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500d9000 size=0x2000
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3803029 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x100000004 -> base=0x50304000 size=0x100000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500da000 size=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500db000 size=0x4000
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3811221 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3819413 len=8192 -> 6572
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=6572
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3825985 len=8192 -> 0
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -623,20 +660,22 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=2419254 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x500de000 size=0x7000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x500df000 size=0x7000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -646,11 +685,13 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=2419254 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
@@ -659,28 +700,50 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e5000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e6000 size=0x5000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x55 stage=5
 [fs] CreateFile "\??\C:\Python312\python312.zip\encodings" -> NOT FOUND
+[sys-trace] nr=0xf7 stage=5
+[syscall] unhandled nr=0xf7 args=0x0,0x7001d3d0,0x0,0x7001d520,0x104,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x151 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Python312\netmsg.dll" -> NOT FOUND
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Python312netmsg.dll" -> NOT FOUND
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -690,20 +753,68 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=2170963 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x500ea000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x500eb000 size=0x5000
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x500ec000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500f0000 size=0x3000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500f1000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500f3000 size=0x2000
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x500f5000 size=0x5000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -713,51 +824,13 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=2170963 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=2412054 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=2412054 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
@@ -794,8 +867,6 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500f4000 size=0x3000
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
@@ -807,7 +878,7 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500f7000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500fa000 size=0x3000
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
@@ -827,7 +898,7 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500fa000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500fd000 size=0x5000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xc0 stage=5
@@ -839,9 +910,9 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500ff000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50102000 size=0x1000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50100000 size=0xd000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50103000 size=0xd000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
@@ -851,7 +922,7 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5010d000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50110000 size=0x5000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x55 stage=5
@@ -861,71 +932,123 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0x55 stage=5
 [fs] CreateFile "\??\C:\Python312~\Python\Python312\site-packages" -> NOT FOUND
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312" -> handle=0x40000 size=0 attrs=0x10
+[fs/io] CreateFile "\??\C:\Python312" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x33 stage=5
-[NtOpenFile] path="\??\C:\Python312\" access=100001 share=7 opts=4021 matchKsecDD=3616728523294638080
-[sys-trace] nr=0x3d stage=5
-[fs] QueryAttributes "\??\C:\Python312\netmsg.dll" -> NOT FOUND
-[sys-trace] nr=0x3d stage=5
-[fs] QueryAttributes "\??\C:\Python312netmsg.dll" -> NOT FOUND
+[NtOpenFile] path="\??\C:\Python312\" access=100001 share=7 opts=4021 matchKsecDD=0
+[fs/io] OpenFile "\??\c:\python312\" -> io handle=0x50000
+[sys-trace] nr=0x143 stage=5
+[fs/io] QueryDirectory handle=0x50000 class=8589934595 len=616 restart=0 single=1 -> status=0x0 done=120
+[sys-trace] nr=0x143 stage=5
+[fs/io] QueryDirectory handle=0x50000 class=4294967299 len=4096 restart=0 single=0 -> status=0x0 done=866
+[sys-trace] nr=0x143 stage=5
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x55 stage=5
 [fs] CreateFile "\??\C:\Python312\Lib\site-packages" -> NOT FOUND
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312" -> handle=0x40000 size=0 attrs=0x10
+[fs/io] CreateFile "\??\C:\Python312" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312" -> handle=0x40000 size=0 attrs=0x10
+[fs/io] CreateFile "\??\C:\Python312" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312" -> handle=0x40000 size=0 attrs=0x10
+[fs/io] CreateFile "\??\C:\Python312" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x33 stage=5
-[NtOpenFile] path="\??\C:\Python312\" access=100001 share=7 opts=4021 matchKsecDD=3616728523294638080
-[sys-trace] nr=0x3d stage=5
-[fs] QueryAttributes "\??\C:\Python312\netmsg.dll" -> NOT FOUND
-[sys-trace] nr=0x3d stage=5
-[fs] QueryAttributes "\??\C:\Python312netmsg.dll" -> NOT FOUND
+[NtOpenFile] path="\??\C:\Python312\" access=100001 share=7 opts=4021 matchKsecDD=0
+[fs/io] OpenFile "\??\c:\python312\" -> io handle=0x50000
+[sys-trace] nr=0x143 stage=5
+[fs/io] QueryDirectory handle=0x50000 class=3 len=616 restart=0 single=1 -> status=0x0 done=120
+[sys-trace] nr=0x143 stage=5
+[fs/io] QueryDirectory handle=0x50000 class=4294967299 len=4096 restart=0 single=0 -> status=0x0 done=866
+[sys-trace] nr=0x143 stage=5
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x55 stage=5
 [fs] CreateFile "\??\C:\Python312\Lib" -> NOT FOUND
+[sys-trace] nr=0xf7 stage=5
+[syscall] unhandled nr=0xf7 args=0x0,0x7001db90,0x0,0x7001dce0,0x104,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x151 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Python312\netmsg.dll" -> NOT FOUND
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Python312netmsg.dll" -> NOT FOUND
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312" -> handle=0x40000 size=0 attrs=0x10
+[fs/io] CreateFile "\??\C:\Python312" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x55 stage=5
 [fs] CreateFile "\??\C:\Python312\Lib" -> NOT FOUND
+[sys-trace] nr=0xf7 stage=5
+[syscall] unhandled nr=0xf7 args=0x0,0x7001df90,0x0,0x7001e0e0,0x104,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x151 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Python312\netmsg.dll" -> NOT FOUND
 [sys-trace] nr=0x3d stage=5
@@ -935,45 +1058,91 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312" -> handle=0x40000 size=0 attrs=0x10
+[fs/io] CreateFile "\??\C:\Python312" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50112000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50115000 size=0x5000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011a000 size=0x3000
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x55 stage=5
 [fs] CreateFile "\??\C:\Python31" -> NOT FOUND
+[sys-trace] nr=0xf7 stage=5
+[syscall] unhandled nr=0xf7 args=0x0,0x7001e700,0x0,0x7001e850,0x104,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x151 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Python312\netmsg.dll" -> NOT FOUND
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Python312netmsg.dll" -> NOT FOUND
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312" -> handle=0x40000 size=0 attrs=0x10
+[fs/io] CreateFile "\??\C:\Python312" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x55 stage=5
 [fs] CreateFile "\??\C:\Python31" -> NOT FOUND
+[sys-trace] nr=0xf7 stage=5
+[syscall] unhandled nr=0xf7 args=0x0,0x7001eb00,0x0,0x7001ec50,0x104,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x151 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Python312\netmsg.dll" -> NOT FOUND
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Python312netmsg.dll" -> NOT FOUND
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -983,18 +1152,18 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3125136 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x50117000 size=0x5000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011c000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x5011d000 size=0x5000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1004,174 +1173,18 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3125136 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=325788 len=8192 -> 8192
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011f000 size=0x9000
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=333980 len=24576 -> 24576
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=358556 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x50128000 size=0x5000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5012d000 size=0x9000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50136000 size=0x11000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50147000 size=0x12000
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011f000 size=0x25000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011a000 size=0x2000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50157000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50117000 size=0x2000 type=0x4000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x5011f000 size=0x25000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50117000 size=0x2000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50157000 size=0x1000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x5011a000 size=0x2000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011f000 size=0x11000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50139000 size=0xb000 type=0x4000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50139000 size=0xb000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50139000 size=0x1d000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50134000 size=0x3000 type=0x4000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50139000 size=0x1d000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50134000 size=0x3000
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=325788 len=8192 -> 8192
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x9ac000000004 -> commit base=0x5011f000 size=0x11000
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=333980 len=24576 -> 24576
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=358556 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x50159000 size=0x12000
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50133000 size=0x17000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011f000 size=0x11000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015c000 size=0xe000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011a000 size=0x2000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50117000 size=0x2000 type=0x4000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x5011f000 size=0x11000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50117000 size=0x2000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011a000 size=0x2000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5015c000 size=0xe000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011f000 size=0x11000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50165000 size=0x5000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50163000 size=0x1000 type=0x4000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50133000 size=0x17000
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50165000 size=0x5000
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=1424981 len=8192 -> 8192
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50163000 size=0x1000
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x4 -> commit base=0x5011f000 size=0x11000
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=1424981 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1181,14 +1194,136 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=703507 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50122000 size=0x9000
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=24576 -> status=0x0 done=24576
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5012b000 size=0x9000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50134000 size=0x11000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50145000 size=0x12000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50122000 size=0x1f000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011b000 size=0x5000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50153000 size=0x3000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50114000 size=0x4000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50122000 size=0x1f000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50114000 size=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50153000 size=0x3000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x4 -> commit base=0x5011b000 size=0x5000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50122000 size=0x11000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50138000 size=0x9000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50138000 size=0x9000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50138000 size=0x1e000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011e000 size=0x2000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50117000 size=0x1000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50117000 size=0x1000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x5011e000 size=0x2000
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x44e000000004 -> commit base=0x50122000 size=0x11000
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=24576 -> status=0x0 done=24576
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50138000 size=0x1e000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x50157000 size=0x12000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50122000 size=0x11000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50138000 size=0xf000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015a000 size=0xe000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50114000 size=0x4000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011e000 size=0x2000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50122000 size=0x11000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011e000 size=0x2000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50114000 size=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5015a000 size=0xe000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50122000 size=0x11000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015c000 size=0xc000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50138000 size=0xf000
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5015c000 size=0xc000
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1198,22 +1333,20 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=703507 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1223,220 +1356,16 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=399670 len=8192 -> 8192
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=407862 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50133000 size=0x17000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50153000 size=0x8000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5012b000 size=0x5000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011f000 size=0x3000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50163000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50167000 size=0x1000 type=0x4000
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5012b000 size=0x5000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50153000 size=0x8000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x200000004 -> commit base=0x50167000 size=0x1000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50133000 size=0x17000
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011f000 size=0x3000
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=399670 len=8192 -> 8192
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=407862 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50163000 size=0x1000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50133000 size=0x1b000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50157000 size=0x4000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011f000 size=0x3000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5012f000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50163000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50167000 size=0x1000 type=0x4000
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5012f000 size=0x1000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50133000 size=0x1b000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50157000 size=0x4000
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011f000 size=0x3000
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=1963110 len=8192 -> 8192
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=1971302 len=8192 -> 8192
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=1979494 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50163000 size=0x1000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x5016b000 size=0x10000
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50133000 size=0x23000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011f000 size=0x3000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50163000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5012f000 size=0x1000 type=0x4000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50133000 size=0x23000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50167000 size=0x1000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5016b000 size=0xf000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50133000 size=0xe000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5014a000 size=0xc000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50167000 size=0x1000 type=0x4000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5016b000 size=0xf000
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011f000 size=0x3000
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=1963110 len=8192 -> 8192
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x9ac000000004 -> commit base=0x5014a000 size=0xc000
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=1971302 len=8192 -> 8192
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=1979494 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50163000 size=0x1000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50133000 size=0xe000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x5017b000 size=0x14000
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5016b000 size=0xf000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50133000 size=0xe000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5014a000 size=0xc000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5018b000 size=0x3000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011f000 size=0x3000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50163000 size=0x1000 type=0x4000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50133000 size=0xe000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5014a000 size=0xc000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5016b000 size=0xf000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50167000 size=0x1000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5018b000 size=0x3000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50173000 size=0x1b000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50133000 size=0xe000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50152000 size=0x4000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50167000 size=0x1000 type=0x4000
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50152000 size=0x4000
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011f000 size=0x3000
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=565927 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x4 -> commit base=0x50133000 size=0xe000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50163000 size=0x1000
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1446,18 +1375,24 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=565927 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1467,14 +1402,242 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=1036368 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x4 -> commit base=0x50122000 size=0x11000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50138000 size=0x21000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5012e000 size=0x5000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50122000 size=0x3000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50164000 size=0x2000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015e000 size=0x1000 type=0x4000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5015e000 size=0x1000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50164000 size=0x2000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50122000 size=0x3000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5012e000 size=0x5000
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50138000 size=0x21000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50138000 size=0x21000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5012e000 size=0x5000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50122000 size=0x3000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50164000 size=0x2000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015e000 size=0x1000 type=0x4000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5015e000 size=0x1000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50164000 size=0x2000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50122000 size=0x3000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5012e000 size=0x5000
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50138000 size=0x21000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50122000 size=0x11000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50138000 size=0xf000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015e000 size=0x8000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50158000 size=0x1000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50138000 size=0xf000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50158000 size=0x1000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50138000 size=0xf000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50148000 size=0xf000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50138000 size=0xf000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50148000 size=0xf000
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5015e000 size=0x8000
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x4 -> commit base=0x50122000 size=0x11000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50122000 size=0x11000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50138000 size=0xf000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015e000 size=0x8000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50158000 size=0x1000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50138000 size=0xf000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50158000 size=0x1000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50138000 size=0x1f000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50158000 size=0x1000 type=0x4000
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x5015e000 size=0x8000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50122000 size=0x11000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50158000 size=0x1000
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1484,11 +1647,13 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=1036368 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
@@ -1503,11 +1668,7 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50173000 size=0x1b000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50167000 size=0x1000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5012f000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50138000 size=0x1f000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
@@ -1516,21 +1677,43 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x55 stage=5
 [fs] CreateFile "\??\C:\Python312\python312.zip\re" -> NOT FOUND
+[sys-trace] nr=0xf7 stage=5
+[syscall] unhandled nr=0xf7 args=0x0,0x7001d630,0x0,0x7001d780,0x104,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x154 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x151 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x104 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
+[sys-trace] nr=0x12 stage=5
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Python312\netmsg.dll" -> NOT FOUND
 [sys-trace] nr=0x3d stage=5
 [fs] QueryAttributes "\??\C:\Python312netmsg.dll" -> NOT FOUND
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1540,119 +1723,189 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3091664 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3099856 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50169000 size=0x11000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50169000 size=0x10000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5014c000 size=0xb000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50141000 size=0x3000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013c000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50132000 size=0x1000 type=0x4000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5013c000 size=0x1000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50141000 size=0x3000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50132000 size=0x1000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x5014c000 size=0xb000
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50169000 size=0x10000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50169000 size=0x10000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013c000 size=0x6000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50154000 size=0x3000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5014a000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50132000 size=0x1000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x5013c000 size=0x6000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50132000 size=0x1000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5014a000 size=0x1000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50169000 size=0x10000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50154000 size=0x3000
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5017a000 size=0x9000
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50410000 size=0x180000
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50410000 size=0x12000
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3091664 len=8192 -> 8192
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3099856 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3106755 len=8192 -> 8192
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3114947 len=8192 -> 8192
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3123139 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50422000 size=0x11000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0xffffffff00001000 prot=0x4 -> commit base=0x50183000 size=0xc000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50419000 size=0x19000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50411000 size=0x10000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50183000 size=0xb000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50184000 size=0xa000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013f000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013c000 size=0x6000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011f000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50143000 size=0x6000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50121000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50175000 size=0x4000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50155000 size=0x2000 type=0x4000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50419000 size=0x19000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50184000 size=0xa000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011f000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50155000 size=0x2000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50121000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50411000 size=0x10000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50175000 size=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50143000 size=0x6000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5017a000 size=0x13000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50419000 size=0x8000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50143000 size=0x6000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5017a000 size=0x13000
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x5013f000 size=0x2000
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3106755 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x9ac000000004 -> commit base=0x50183000 size=0xb000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x44e000000004 -> commit base=0x50143000 size=0x6000
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3114947 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3123139 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x50433000 size=0xb000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x4 -> commit base=0x5013c000 size=0x6000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50419000 size=0x8000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50419000 size=0x24000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50175000 size=0xc000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50183000 size=0xa000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50185000 size=0x9000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013f000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50419000 size=0x8000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013c000 size=0x6000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50143000 size=0x6000 type=0x4000
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1660,20 +1913,22 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50183000 size=0xa000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50143000 size=0x6000
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3103997 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5013f000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x4 -> commit base=0x5013c000 size=0x6000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1683,62 +1938,26 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3103997 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50419000 size=0x24000
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3090747 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x49 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0xc0 stage=5
-[sys-trace] nr=0x11 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x27 stage=5
-[sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=3090747 len=8192 -> 8192
-[sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50419000 size=0x8000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x4 -> commit base=0x50185000 size=0x9000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1748,14 +1967,16 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=221185 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1765,11 +1986,13 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=221185 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
@@ -1778,7 +2001,7 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1788,14 +2011,16 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=458195 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x55 stage=5
-[fs] CreateFile "\??\C:\Python312\python312.zip" -> handle=0x40000 size=3825985 attrs=0x80
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
 [sys-trace] nr=0x49 stage=5
@@ -1805,11 +2030,57 @@ loader: jumping to entry 0x000000001d8b048a
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0x11 stage=5
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
 [sys-trace] nr=0x6 stage=5
-[fs] ReadFile handle=0x40000 off=458195 len=8192 -> 8192
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0xf stage=5
-[fs] Close handle=0x40000 (python312.zip)
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x55 stage=5
+[fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x49 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0xc0 stage=5
+[sys-trace] nr=0x11 stage=5
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x27 stage=5
+[fs/io] SetInformationFile handle=0x50000 class=14 len=8 -> status=0x0
+[sys-trace] nr=0x6 stage=5
+[fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
+[sys-trace] nr=0xf stage=5
+[fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xc0 stage=5
 [sys-trace] nr=0xc0 stage=5
@@ -1822,185 +2093,215 @@ loader: jumping to entry 0x000000001d8b048a
 stdlib-ok hello kernel [('a', 5), ('b', 2)] 55
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5041f000 size=0x1e000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50185000 size=0x9000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500ea000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013f000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500e2000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500ec000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5041b000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500e1000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50115000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50146000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500fe000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50119000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50101000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013c000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50115000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x4 -> commit base=0x50101000 size=0x1000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x5041b000 size=0x1000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500f8000 size=0x4000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50152000 size=0x4000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50419000 size=0x3000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50115000 size=0x4000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500f0000 size=0x3000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011a000 size=0x2000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015b000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011f000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5018d000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5012f000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5018b000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50163000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50167000 size=0x1000 type=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50119000 size=0x1000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x500e2000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500ec000 size=0x3000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5015b000 size=0x1000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50115000 size=0x4000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011a000 size=0x2000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50167000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5013f000 size=0x3000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50115000 size=0x7000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500fc000 size=0x6000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50133000 size=0x7000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013f000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500de000 size=0x6000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500ec000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5010d000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015e000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5017f000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500f4000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50173000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50158000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015b000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50119000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015e000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011e000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50167000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50116000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5015e000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5013f000 size=0x3000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5018d000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50175000 size=0xc000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50419000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50185000 size=0x9000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x5041f000 size=0x1e000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50116000 size=0x1000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50115000 size=0x7000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50119000 size=0x2000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011f000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50158000 size=0x2000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5018b000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50146000 size=0x2000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500f8000 size=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e1000 size=0x2000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50175000 size=0xe000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50185000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013f000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500dd000 size=0x7000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50114000 size=0x7000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50158000 size=0x3000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50122000 size=0x3000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5010f000 size=0x3000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50154000 size=0x2000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50122000 size=0x3000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50154000 size=0x2000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50185000 size=0x9000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x5013c000 size=0x1000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x5013f000 size=0x9000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50158000 size=0x3000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500ec000 size=0x3000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500fc000 size=0x6000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013c000 size=0xf000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50185000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500fa000 size=0x8000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50121000 size=0x8000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50154000 size=0x7000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5012e000 size=0x5000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500eb000 size=0x4000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50169000 size=0x3000 type=0x4000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500eb000 size=0x4000
+[sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500f4000 size=0x3000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500fa000 size=0x8000
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500f0000 size=0x3000
-[sys-trace] nr=0xf stage=5
-[sys-trace] nr=0xf stage=5
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50419000 size=0x24000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500f4000 size=0xe000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500f0000 size=0xc000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50115000 size=0x7000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015e000 size=0x4000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500e9000 size=0x6000 type=0x4000
 [sys-trace] nr=0x1e stage=5
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x500ac000 size=0x4000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5018b000 size=0x3000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011f000 size=0x3000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013f000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500bc000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=5
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x500a8000 size=0x2000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500ba000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500bd000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=5
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x500c9000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=5
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x500b2000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500ba000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500f4000 size=0xe000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500ea000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e9000 size=0x6000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500f0000 size=0xc000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5013c000 size=0xf000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500de000 size=0x6000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500bd000 size=0x1000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50173000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500dd000 size=0x7000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500da000 size=0x22000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500da000 size=0x15000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50173000 size=0x7000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50138000 size=0x13000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500b9000 size=0x5000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500f2000 size=0x10000 type=0x4000
 [sys-trace] nr=0x1e stage=5
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x500d1000 size=0x3000 type=0x4000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500da000 size=0x22000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500b9000 size=0x2000 type=0x4000
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500d1000 size=0x3000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500b9000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500b9000 size=0x2000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500bc000 size=0x2000
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500c9000 size=0x1000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500b2000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500b2000 size=0x1000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500d1000 size=0x2b000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500b2000 size=0x9000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500b2000 size=0xd000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500d1000 size=0x7000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500c8000 size=0x6000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500c7000 size=0x7000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500bc000 size=0x2000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500c5000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500c0000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500b2000 size=0xd000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500bc000 size=0x2000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500c8000 size=0x6000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500c0000 size=0x1000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500c5000 size=0x1000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500c7000 size=0x7000
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500ac000 size=0x4000
 [sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500b2000 size=0x9000
+[sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500a8000 size=0x2000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5015e000 size=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50175000 size=0xe000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50163000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50185000 size=0x9000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50167000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50154000 size=0x7000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500fe000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5015e000 size=0x3000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x5010d000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500f2000 size=0x10000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x5010f000 size=0x3000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500a8000 size=0x19000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500f2000 size=0x20000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500fe000 size=0x12000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50175000 size=0x19000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015e000 size=0xa000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500a8000 size=0x13000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500c6000 size=0x8000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50154000 size=0xd000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500c5000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x500bc000 size=0x5000 type=0x4000
 [sys-trace] nr=0x1e stage=5
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x50063000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=5
@@ -2008,31 +2309,29 @@ stdlib-ok hello kernel [('a', 5), ('b', 2)] 55
 [sys-trace] nr=0x18 stage=5
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50017000 size=0x1000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50017000 size=0x4000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50015000 size=0x4000 type=0x4000
 [sys-trace] nr=0x1e stage=5
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x50069000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500a4000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50011000 size=0x2000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5001c000 size=0x2000 type=0x4000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50069000 size=0x3000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50011000 size=0x2000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50015000 size=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50091000 size=0x12000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50011000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=5
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50069000 size=0x5000 type=0x4000
 [sys-trace] nr=0x1e stage=5
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x501dc000 size=0x2000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50091000 size=0x2000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50012000 size=0x2000 type=0x4000
 [sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50012000 size=0x2000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50091000 size=0x2000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500a4000 size=0x2000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50091000 size=0x15000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50011000 size=0x5000 type=0x4000
-[sys-trace] nr=0x1e stage=5
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5001d000 size=0x1000 type=0x4000
-[sys-trace] nr=0x18 stage=5
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50063000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500bc000 size=0x5000
 [sys-trace] nr=0x1e stage=5
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x50300000 size=0x4000 type=0x8000
 [sys-trace] nr=0xf stage=5
@@ -2049,8 +2348,12 @@ stdlib-ok hello kernel [('a', 5), ('b', 2)] 55
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
 [sys-trace] nr=0xf stage=5
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50063000 size=0x3000
+[sys-trace] nr=0x18 stage=5
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50091000 size=0x12000
 [sys-trace] nr=0x2c stage=5
-[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=0, ticks_while_CPL3=72
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=0, ticks_while_CPL3=117
   dllmain ret: kb=c0000000 ucrt=1 bcrypt=0 vcrt=1 vcrt1=1 py=1
   user stack trace (from rsp=0x7001fe08):
     [rsp+0x0] ntdll.dll+0x5da24 (0x20005da24)

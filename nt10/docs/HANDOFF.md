@@ -340,3 +340,14 @@ sudo bash env/setup_env.sh          # 安装 qemu-system-x86/ovmf/mingw/mtools/d
 - 回归：`logs/qemu_round3_m1.log`（15 项 PASS、failures=0、NT10_R3_SYSCALL_PASS/NT10_SELFTEST_PASS）、`logs/qemu_round3_python.log`（15 项 PASS、stdlib-ok、PYTHON_ATTEMPT_EXIT status=0）。构建 `logs/build_round3_final.log` rc=0。
 - 仍存缺口：无 Win32k/explorer 实装（仅 adapt-not-install）、无真实 FS/hive 加载/Cc/驱动栈、无运行时 DLL 加载器、无 WoW64/Winsock/AFD/TCP-IP、ucrt time.strftime EINVAL 未修复。
 - GitHub：推送到 `Cyril-caibao/cyril-nt10` 分支 `nt10-exc-seh-port`（新 commit）；`cyril-nt10` 分支未动。
+
+
+### 9.14 2027-01-01 第十三轮（分支 `nt10-exc-seh-port` 独立副本）：ReactOS I/O 管理器定向移植 + RAMFS + REA 驱动取证
+
+- 新增 `src/reactos_io.h`/`reactos_iomgr.c`/`reactos_io_file.c`/`reactos_ramfs.c`/`reactos_io_selftest.c`：IRP 分配/栈/完成例程循环、驱动/设备/符号链接表、设备栈 attach/detach、共享访问、KDEVICE_QUEUE + SortKey 排序、设备定时器 `nt10_io_timer_tick()`、同步/异步 FSD 与 DeviceIoControl IRP builder、`IoCreateFile(Ex/SpecifyDeviceObjectHint)`、64 项 I/O 句柄表、RAMFS 文件系统驱动（CREATE/READ/WRITE/QUERY/SET/QUERY_VOLUME/DIRECTORY_CONTROL/IOCTL/CLOSE、通配符目录枚举、delete-on-close、共享冲突、动态扩容、统计 IOCTL）。
+- 去重旧 I/O stub（`compat_io.c`/`compat_more_io.c`/`compat_more_hal.c`），`env/build_nt10.sh` 编入新文件；`syscall.c` 将 CreateFile/OpenFile/Read/Write/Query/SetInformation/QueryVolume/DeviceIoControl/QueryAttributes/QueryFullAttributes/Close 接到新 I/O 栈，并新增 `NtQueryDirectoryFileEx`(0x143) 与 `NtQueryDirectoryFile`(0x35)（修 Python 3.12 importlib 扫描目录的 WinError 1）。
+- REA：`logs/rea_round4/` 对 `disk.sys`/`fltMgr.sys`/`ntfs.sys`/`mountmgr.sys`/`afd.sys` 的 `inspect-pe-imports` 取证（Io*/Ke*/Ob*/Ex* 导入汇总）；`rea analyze disk.sys`（13 段/275 procedures/304 strings）与 `rea analyze ntfs.sys`（2m15s、13 段/4,818 procedures/2,766 strings）全量概览。
+- 构建：`logs/build_round4_io.log` rc=0；`dist/nt10krnl.exe` 906,384 B SHA-256 `66d8d1f8842ee59852772cf7958193f14fc8d6a9a6a7eee8f82ff707a1e75f85`；pdb `0a3ac0bf…e676`；`BOOTX64.EFI` `c729b474…af99`；`nt10krnl-esp.img` `fc6e4f3c…66fc`。PE：33 节、导出 3,160（+29）、异常函数 1,113（+79）、重定位 10,084/63 块、导入 0。
+- 回归：`logs/qemu_round4_m1.log`（reactos-port 18 项 PASS、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`）；`logs/qemu_round4_python.log`（原版 Python 经新 I/O/RAMFS 路径运行，`stdlib-ok hello kernel [('a', 5), ('b', 2)] 55`、`PYTHON_ATTEMPT_EXIT status=0`）。
+- sqlmap/nmap 重测：sqlmap 仍卡在 `.pyd` 扩展（无运行时 DLL 加载器）+ `time.strftime` OSError 22，exit 1 → 不能跑；nmap 仍为 PE32 i386 `RESULT=UNSUPPORTED_MACHINE` 且缺 25 DLL → 不能跑（`logs/qemu_round4_sqlmap.out`、`logs/qemu_round4_nmap.out`）。
+- 仍存缺口：无真实 Windows 内核驱动加载器（IoCallDriver 仅分发 NT10 轻量驱动）、无 NTFS/FAT/Cc/PnP/Power/卷挂载管理器、无 Win32k/GDI/USER/explorer 实装、无 hive 持久化、无运行时 DLL 加载器/WoW64/Winsock/AFD/TCP-IP/SCM/COM/WMI、ucrt time.strftime EINVAL 未修。

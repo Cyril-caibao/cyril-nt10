@@ -896,5 +896,9 @@ int reactos_port_selftest(void)
     fail += rp_test_dynamic_function_table();
     fail += rp_test_seh_dispatch_real();
     fail += rp_test_vectored_handler();
+    {
+        extern int nt10_io_selftest(void);
+        fail += nt10_io_selftest();
+    }
     return fail;
 }

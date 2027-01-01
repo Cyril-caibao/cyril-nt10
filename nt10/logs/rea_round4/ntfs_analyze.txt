@@ -1,0 +1,95 @@
+evidence_id: ev_4321f42104c8103e82b4b575c8bf8e8e75450d24d0bbd71ed9cf8b6bd69a62d6
+evidence_format: 2
+subject:
+  identity:
+    kind: file
+    sha256: 0f27357806e9e28f1436a855cac4133a899db579e9c70c01a7edf3e9a2448457
+    selection: null
+    format: pe
+    architecture: x86_64
+  name: ntfs.sys
+  local_path: /home/user/Doubao/chats/38462980360862466/nt10-mainline/extract/win10_19045/System32/drivers/ntfs.sys
+provider:
+  id: rea-workflow
+  name: REA composed investigation workflow
+  version: "1"
+analysis_profile:
+  provider:
+    id: rea-workflow
+    name: REA composed investigation workflow
+    version: "1"
+  parameters:
+    upstream_analysis_profile:
+      provider:
+        id: ghidra
+        name: Ghidra
+        version: "12.2"
+      parameters:
+        target_kind: executable
+        target_format: pe
+        executable_role: application
+        managed: false
+        native_aot_metadata:
+          source_bytes: 134217728
+          base_work_units: 67108864
+          work_units_per_source_byte: 8
+          working_memory_bytes: 67108864
+          report_bytes: 4194304
+        architecture: x86_64
+        available_architectures[1]: x86_64
+        import_mode: ephemeral-source-immutable
+        producer:
+          rea_version: 7.2.0
+          sources_sha256: 41670b65f046fb48507b183808cd80fffc9415f75c14540a8873fb1ceec36aff
+        annotation_policy: atomic-function-entry-metadata
+        loader_relocation_semantics: volatile-unapplied-relocation-destinations
+        no_return_repair: returning-imports-decoded-return
+        process_launch: inspected-jvm-launch-support
+        decompiler_jump_loads: true
+        loader: auto-from-header
+        language_id: auto-from-header
+        compiler_spec_id: auto-default
+        analyzer_preset: ghidra-default
+        function_coordinate_context:
+          kind: native-function-coordinate-context-v1
+          selected_image: null
+          mapping_sha256: 55a7964dc0bcdf067484a281c658e6ca8457a49405e0ea9dbd080366ee4c3198
+      digest: 16d77170372edf9ff1fdb47efa55af9adb14424e302061b5b362593034838b81
+    source_limitations: provider-operation-caveats-v1
+    workflow_revision: 5
+  digest: 11d2dcd1908c52299d86a8577dc8472bdb8d4e822100caf7a081b3bab26f5006
+predicate_type: rea.analysis
+operation: binary_overview
+parameters:
+caller_input_path: extract/win10_19045/System32/drivers/ntfs.sys
+raw_result: null
+normalized_result:
+  document: target-0f27357806e9.sys
+  image_base: 0x1c0000000
+  segments[13]{name,start,end,length,image_base,address_space}:
+    Headers,0x1c0000000,0x1c0000400,1024,0x1c0000000,ram
+    .text,0x1c0001000,0x1c0067000,417792,0x1c0000000,ram
+    .rdata,0x1c0067000,0x1c0094000,184320,0x1c0000000,ram
+    .data,0x1c0094000,0x1c00b1000,118784,0x1c0000000,ram
+    .pdata,0x1c00b1000,0x1c00c0000,61440,0x1c0000000,ram
+    .idata,0x1c00c0000,0x1c00c8000,32768,0x1c0000000,ram
+    NONPAGE,0x1c00c8000,0x1c00c9000,4096,0x1c0000000,ram
+    PAGE,0x1c00c9000,0x1c0291000,1867776,0x1c0000000,ram
+    INIT,0x1c0291000,0x1c0295000,16384,0x1c0000000,ram
+    GFIDS,0x1c0295000,0x1c0296000,4096,0x1c0000000,ram
+    .rsrc,0x1c0296000,0x1c02c9000,208896,0x1c0000000,ram
+    .reloc,0x1c02c9000,0x1c02d6000,53248,0x1c0000000,ram
+    tdb,0xff00000000,0xff00001850,6224,0x1c0000000,ram
+  segment_count: 13
+  procedure_count: 4818
+  string_count: 2766
+  inventory_coverage:
+    scope: provider_inventory
+    discovery_coverage: unknown
+confidence: derived
+authority: shipped-artifact
+environment: null
+limitations[10]: Derived by an REA composed workflow.,"Ghidra (ghidra 12.2) read_binary_inventory_summary: Cancelling an active Ghidra read request stops only that request when Ghidra answers it within 2000 ms, as a decompilation does (REA_GHIDRA_CANCEL_GRACE_MS, default). Cancelling an active edit (annotate_native_function, define_native_data_types, set_address_name, set_addresses_names), or a read Ghidra does not answer in time, terminates the ephemeral database and discards session annotations; the selected target remains open and the next provider query imports the original artifact again.","Ghidra (ghidra 12.2) read_binary_inventory_summary: Counts use the complete defined-string inventory and the same local/external function inventory as list_strings and list_procedures. They do not establish discovery of undefined strings or unidentified functions.","Ghidra (ghidra 12.2) read_binary_inventory_summary: Default-space addresses use lowercase 0x-prefixed hexadecimal; other address spaces use <percent-encoded-space>:0x<hex>.","Ghidra (ghidra 12.2) read_binary_inventory_summary: Ghidra Program checkpoint mode is disabled: closing discards metadata edits; original executable bytes are unchanged. For stock ELF/PE/Mach-O on Linux/macOS, set REA_GHIDRA_CHECKPOINT_DIR to a private absolute directory before starting REA (restart MCP after changing its startup environment).","Ghidra (ghidra 12.2) read_binary_inventory_summary: Known provider defect ghidra-9996 (jump-table-flow-references-omitted): Ghidra 12.2 can omit jump-table flow references and emit incorrect decompiler output for clang -O0 x86-64 switches whose case labels start above zero. Upstream issue https://github.com/NationalSecurityAgency/ghidra/issues/9996 is closed by c93917a622211349998f641de54cfdbe0e0e5bee, milestone 12.2.1, which is not yet released. This limitation is recorded for parsed 12.2 releases whose patch is below 12.2.1, including a zero patch and a suffix, and clears on 12.2.1. REA's verified switch lane compiles with -O2 and does not cover this shape.","Ghidra (ghidra 12.2) read_binary_inventory_summary: Memory-block end addresses are exclusive; segment lengths use those observed address coordinates.","Ghidra (ghidra 12.2) read_binary_inventory_summary: Only Ghidra-defined string Data is observed; packed or undefined string bytes may be absent. Completeness applies to that inventory, and an empty search does not establish that text is absent from the artifact. If an address is known, use read_bytes and xrefs to inspect bytes and references.","Ghidra (ghidra 12.2) read_binary_inventory_summary: The Ghidra Program references PDB ntfs.pdb (GUID c5212928-0059-8931-a060-eeae62101d0b, age (hex) 1, signature unknown, version RSDS); Ghidra reports load state unknown. Original names and types may be missing; an empty name search does not prove a procedure is absent. Use list_procedures and address-based analysis to inspect recovered functions. REA does not admit a caller-selected PDB companion.","Ghidra (ghidra 12.2) read_binary_inventory_summary: The session serves operations only after Ghidra reports default auto-analysis complete; incomplete analysis does not expose partial results."
+relationship_coverage: null
+locations: []
+evidence_links[1]: ev_3d2c8d80c8293929d210afd726087e96b90d4e5c9c86c3d22ddb14b8e3dfe40f
