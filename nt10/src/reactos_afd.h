@@ -52,6 +52,16 @@ int afd_get_local(unsigned int h, unsigned int *ip_host, unsigned short *port);
 unsigned int afd_pending_bytes(unsigned int h);
 int afd_is_error(unsigned int h);
 int afd_socket_type(unsigned int h);
+int afd_peek_accept_addr(unsigned int h, unsigned int *ip_host, unsigned short *port);
+int afd_partial_disconnect(unsigned int h, unsigned int mode);
+
+#define AFD_DISCONNECT_SEND  0x1u
+#define AFD_DISCONNECT_RECV  0x2u
+#define AFD_DISCONNECT_ABORT 0x4u
+
+/* kernel_net_afd_native.c: native \Device\Afd + NtDeviceIoControlFile path */
+int afd_native_init(void);
+int afd_native_selftest(void);
 
 int reactos_afd_selftest(void);
 

@@ -555,6 +555,39 @@ int afd_socket_type(unsigned int h)
     return ep ? ep->type : 0;
 }
 
+int afd_peek_accept_addr(unsigned int h, unsigned int *ip_host, unsigned short *port)
+{
+    afd_endpoint *lep = afd_ep(h);
+    struct tcp_pcb *pcb;
+    if (!lep || !lep->listening) return AFD_STATUS_INVALID;
+    if (lep->accept_count == 0) return AFD_STATUS_PENDING;
+    pcb = lep->accept_q[lep->accept_head];
+    if (!pcb) return AFD_STATUS_ERROR;
+    if (ip_host) *ip_host = afd_ip_to_host(&pcb->remote_ip);
+    if (port) *port = pcb->remote_port;
+    return 0;
+}
+
+int afd_partial_disconnect(unsigned int h, unsigned int mode)
+{
+    afd_endpoint *ep = afd_ep(h);
+    if (!ep) return AFD_STATUS_INVALID;
+    if (ep->type == AFD_SOCK_STREAM && ep->tpcb) {
+        if (mode & AFD_DISCONNECT_ABORT) {
+            struct tcp_pcb *pcb = ep->tpcb;
+            tcp_abort(pcb);
+            return 0;
+        }
+        {
+            err_t er = tcp_shutdown(ep->tpcb,
+                                    (mode & AFD_DISCONNECT_RECV) ? 1 : 0,
+                                    (mode & AFD_DISCONNECT_SEND) ? 1 : 0);
+            if (er != ERR_OK) return (int)er;
+        }
+    }
+    return 0;
+}
+
 void afd_close(unsigned int h)
 {
     afd_endpoint *ep = afd_ep(h);
@@ -597,6 +630,7 @@ int reactos_afd_selftest(void)
     char buf[16];
     int r;
 
+    if (afd_native_init() != 0) ok = 0;
     afd_ensure_lwip();
 
     /* --- TCP loopback: bind/listen/accept/connect/send/recv/peek/select --- */

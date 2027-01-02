@@ -195,6 +195,7 @@ static PIRP iof_make_irp(PDEVICE_OBJECT dev, u8 major)
 /* low-level path create, returns file object + handle optionally */
 static NTSTATUS iopf_create_object(const char *low_path, u64 access, u64 share, u64 disp,
                                    u64 opts, u64 attrs, PDEVICE_OBJECT hint_dev,
+                                   const void *ea, u32 ealen,
                                    PFILE_OBJECT *out_fo, u64 *out_handle, u64 *out_create_info)
 {
     if (out_fo) *out_fo = 0;
@@ -225,13 +226,21 @@ static NTSTATUS iopf_create_object(const char *low_path, u64 access, u64 share, 
     sp->Parameters.Create.Options = (u32)opts;
     sp->Parameters.Create.FileAttributes = (u16)attrs;
     sp->Parameters.Create.ShareAccess = (u16)share;
-    sp->Parameters.Create.EaLength = 0;
+    sp->Parameters.Create.EaLength = ealen ? ealen : 0;
     sp->Parameters.Create.DesiredAccess = (u32)access;
     sp->Parameters.Create.CreateDisposition = (u32)disp;
     sp->FileObject = fo;
+    void *ea_copy = 0;
+    if (ea && ealen) {
+        ea_copy = kmalloc(ealen);
+        if (!ea_copy) { IoFreeIrp(irp); iof_free_file_object(fo); return STATUS_INSUFFICIENT_RESOURCES; }
+        memcpy(ea_copy, ea, ealen);
+        irp->Tail.AuxiliaryBuffer = ea_copy;
+    }
     irp->UserBuffer = 0;
     u64 info = 0;
     st = iof_send_sync(dev, irp, &info);
+    if (ea_copy) kfree(ea_copy);
     if (!NT_SUCCESS(st)) {
         iof_free_file_object(fo);
         if (out_create_info) *out_create_info = info;
@@ -254,7 +263,7 @@ static NTSTATUS iopf_create_object(const char *low_path, u64 access, u64 share, 
 NTSTATUS IoCreateFile(void **file_handle, u32 access, void *oa, void *iosb, i64 *alloc_size,
                       u32 attrs, u32 share, u32 disp, u32 opts, void *ea, u32 ealen, u32 unk)
 {
-    (void)alloc_size; (void)ea; (void)ealen; (void)unk;
+    (void)alloc_size; (void)unk;
     if (!oa) return STATUS_INVALID_PARAMETER;
     POBJECT_ATTRIBUTES p = (POBJECT_ATTRIBUTES)oa;
     char nm[220], low[260];
@@ -276,7 +285,8 @@ NTSTATUS IoCreateFile(void **file_handle, u32 access, void *oa, void *iosb, i64 
     if (!low[0]) return STATUS_OBJECT_NAME_INVALID;
     PFILE_OBJECT fo = 0;
     u64 handle = 0, cinfo = 0;
-    NTSTATUS st = iopf_create_object(low, access, share, disp, opts, attrs, 0, &fo, &handle, &cinfo);
+    NTSTATUS st = iopf_create_object(low, access, share, disp, opts, attrs, 0,
+                                     ea, ealen, &fo, &handle, &cinfo);
     if (iosb) {
         PIO_STATUS_BLOCK iosb7 = (PIO_STATUS_BLOCK)iosb;
         iosb7->Status = st;
@@ -303,7 +313,7 @@ NTSTATUS IoCreateFileSpecifyDeviceObjectHint(void **file_handle, u32 access, voi
                                              i64 *alloc_size, u32 attrs, u32 share, u32 disp,
                                              u32 opts, void *ea, u32 ealen, void *dev, u32 unk)
 {
-    (void)alloc_size; (void)ea; (void)ealen; (void)unk;
+    (void)alloc_size; (void)unk;
     if (!oa) return STATUS_INVALID_PARAMETER;
     POBJECT_ATTRIBUTES p = (POBJECT_ATTRIBUTES)oa;
     UNICODE_STRING *us = p->ObjectName;
@@ -324,7 +334,7 @@ NTSTATUS IoCreateFileSpecifyDeviceObjectHint(void **file_handle, u32 access, voi
     PFILE_OBJECT fo = 0;
     u64 handle = 0, cinfo = 0;
     NTSTATUS st = iopf_create_object(low, access, share, disp, opts, attrs,
-                                     (PDEVICE_OBJECT)dev, &fo, &handle, &cinfo);
+                                     (PDEVICE_OBJECT)dev, ea, ealen, &fo, &handle, &cinfo);
     if (iosb) {
         PIO_STATUS_BLOCK iosb7 = (PIO_STATUS_BLOCK)iosb;
         iosb7->Status = st;
@@ -434,15 +444,24 @@ PFILE_OBJECT IoCreateStreamFileObjectLite(PDEVICE_OBJECT dev)
 /* ------------------------------------------------------------------ */
 /* syscall-facing helpers                                             */
 /* ------------------------------------------------------------------ */
-NTSTATUS nt10_io_sys_create(const char *low_path, u64 access, u64 share, u64 disp,
-                            u64 opts, u64 attrs, u64 *out_handle, u64 *out_info)
+NTSTATUS nt10_io_sys_create_ea(const char *low_path, u64 access, u64 share, u64 disp,
+                               u64 opts, u64 attrs, const void *ea, u32 ealen,
+                               u64 *out_handle, u64 *out_info)
 {
     PFILE_OBJECT fo = 0;
     u64 handle = 0, cinfo = 0;
-    NTSTATUS st = iopf_create_object(low_path, access, share, disp, opts, attrs, 0, &fo, &handle, &cinfo);
+    NTSTATUS st = iopf_create_object(low_path, access, share, disp, opts, attrs, 0,
+                                     ea, ealen, &fo, &handle, &cinfo);
     if (out_handle) *out_handle = handle;
     if (out_info) *out_info = cinfo;
     return st;
+}
+
+NTSTATUS nt10_io_sys_create(const char *low_path, u64 access, u64 share, u64 disp,
+                            u64 opts, u64 attrs, u64 *out_handle, u64 *out_info)
+{
+    return nt10_io_sys_create_ea(low_path, access, share, disp, opts, attrs, 0, 0,
+                                 out_handle, out_info);
 }
 
 NTSTATUS nt10_io_sys_open(const char *low_path, u64 access, u64 share, u64 opts,

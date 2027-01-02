@@ -5,11 +5,13 @@
  */
 extern int reactos_afd_selftest(void);
 extern int reactos_com_selftest(void);
+extern int afd_native_selftest(void);
 
 int nt10_agent_selftest_kernel(void)
 {
     int fail = 0;
     fail += reactos_afd_selftest();
+    fail += afd_native_selftest();
     fail += reactos_com_selftest();
     return fail;
 }

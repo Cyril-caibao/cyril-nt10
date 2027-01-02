@@ -3,3 +3,4 @@
 reactos_afd
 reactos_com
 reactos_ws2
+kernel_net_afd_native

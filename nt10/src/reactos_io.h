@@ -687,6 +687,7 @@ NT10_IO_API u64 nt10_io_file_handle_alloc(PFILE_OBJECT fo);
 NT10_IO_API NTSTATUS nt10_io_close_handle(u64 handle);
 NT10_IO_API u64 nt10_io_file_handle_dup(u64 handle);
 NT10_IO_API NTSTATUS nt10_io_sys_create(const char *low_path, u64 access, u64 share, u64 disp, u64 opts, u64 attrs, u64 *out_handle, u64 *out_info);
+NT10_IO_API NTSTATUS nt10_io_sys_create_ea(const char *low_path, u64 access, u64 share, u64 disp, u64 opts, u64 attrs, const void *ea, u32 ealen, u64 *out_handle, u64 *out_info);
 NT10_IO_API NTSTATUS nt10_io_sys_open(const char *low_path, u64 access, u64 share, u64 opts, u64 *out_handle, u64 *out_info);
 NT10_IO_API NTSTATUS nt10_io_read(PFILE_OBJECT fo, i64 *offset_ptr, void *buf, u32 len, u32 *done);
 NT10_IO_API NTSTATUS nt10_io_write(PFILE_OBJECT fo, i64 *offset_ptr, void *buf, u32 len, u32 *done);

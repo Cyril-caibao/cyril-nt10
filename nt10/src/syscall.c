@@ -16,9 +16,11 @@ extern void nt10_enter_ring3(u64 entry, u64 user_rsp, u64 teb_va);
 
 /* ReactOS-ported I/O manager + RAMFS (reactos_iomgr.c / reactos_io_file.c / reactos_ramfs.c) */
 extern void nt10_io_init(void);
+extern int afd_native_init(void);
 extern void nt10_ramfs_set_payload(u64 zip, u64 zipsz, u64 pth, u64 pthsz);
 extern void nt10_ramfs_set_tree(const u8 *tree, u64 treesz);
 extern int nt10_io_sys_create(const char *low_path, u64 access, u64 share, u64 disp, u64 opts, u64 attrs, u64 *out_handle, u64 *out_info);
+extern int nt10_io_sys_create_ea(const char *low_path, u64 access, u64 share, u64 disp, u64 opts, u64 attrs, const void *ea, u32 ealen, u64 *out_handle, u64 *out_info);
 extern int nt10_io_sys_open(const char *low_path, u64 access, u64 share, u64 opts, u64 *out_handle, u64 *out_info);
 extern void *nt10_io_file_from_handle(u64 handle);
 extern int nt10_io_read(void *fo, i64 *offset_ptr, void *buf, u32 len, u32 *done);
@@ -903,6 +905,7 @@ void nt10_set_py_files(u64 zip, u64 zipsz, u64 pth, u64 pthsz, u64 tree, u64 tre
     g_fs_pyzip = (const u8 *)zip; g_fs_pyzip_size = zipsz;
     g_fs_pypth = (const u8 *)pth; g_fs_pypth_size = pthsz;
     nt10_io_init();
+    afd_native_init();
     nt10_ramfs_set_payload(zip, zipsz, pth, pthsz);
     nt10_ramfs_set_tree((const u8 *)tree, treesz);
     kprintf("[fs] python312.zip=0x%llx/%llu python312._pth=0x%llx/%llu tree=0x%llx/%llu (io/ramfs payload updated)\n", zip, zipsz, pth, pthsz, tree, treesz);
@@ -1165,14 +1168,24 @@ static u64 sys_create_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 alloc_
      * Python-suffix mini FS for paths the new stack does not own. */
     if (low[0]) {
         u64 share = 7, disp = 3, opts = 0x60;
+        u64 ea_buf = 0; u32 ea_len = 0;
         u64 ursp = g_syscall_user_rsp;
         if (ursp) {
             share = *(volatile u64 *)(ursp + 0x38);
             disp  = *(volatile u64 *)(ursp + 0x40);
             opts  = *(volatile u64 *)(ursp + 0x48);
+            ea_buf = *(volatile u64 *)(ursp + 0x50);
+            ea_len = (u32)*(volatile u64 *)(ursp + 0x58);
+        }
+        if (ea_len) {
+            if (!ea_buf || ea_len > 0x10000 || !user_ptr_ok(ea_buf, ea_len)) {
+                fs_iosb(iosb, NT_STATUS_ACCESS_VIOLATION, 0);
+                return NT_STATUS_ACCESS_VIOLATION;
+            }
         }
         u64 ih = 0, cinfo = 0;
-        int ist = nt10_io_sys_create(low, access, share, disp, opts, attrs, &ih, &cinfo);
+        int ist = nt10_io_sys_create_ea(low, access, share, disp, opts, attrs,
+                                        (const void *)ea_buf, ea_len, &ih, &cinfo);
         if (ist == 0 && ih) {
             *(volatile u64 *)out_ptr = ih;
             fs_iosb(iosb, NT_STATUS_SUCCESS, 1);
