@@ -11,3 +11,8 @@
 2. 给 RtlRaiseException 路径加日志/栈采样定位首个 raise 源头。
 3. dwrite stub 剩余槽（IDWriteFontFace1/2/4 的 22/30/31/32/37/38/39/53/55/56；CreateTextFormat；MapCharacters）后续可能需补。
 4. 长期缺口不变：Win32k USER/explorer/显示驱动、WoW64、MSI/COM/SCM/WMI、Winsock/TLS、virtio-net、CMLIB/regf、FAT/VFAT。
+
+## 合并另一 agent（桌面线 round23-36）后的状态
+- 已把 origin/cyril-nt10（4f548dc4）合入本线，冲突处理：reactos_desktop.c 采用桌面线版本（ReactOS win32ss/FreeType/GDI/USER），make_edge_pak.py 合并（保留桌面线 nt10_user32/win32u/gdi32/ole32/oleaut32/shell32/shlwapi 与我们的 ws2_32/crypt32/dwrite stub）。syscall.c 0x05 NtCallbackReturn 改为返回 0xC0000002（桌面线无 w32k_callback_return）。
+- 合并后 ./env/build_nt10.sh 构建通过（dist 已更新）。
+- 未解决：合并版内核在 QEMU/OVMF 下落到 UEFI Shell（串口 18 行后 Shell>，未进内核），需下一步定位 BOOTX64.EFI/内核装载问题；本次未验证合并版桌面线/Edge。

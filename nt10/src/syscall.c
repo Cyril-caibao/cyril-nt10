@@ -2908,10 +2908,7 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     if (nr >= 0x1000 && nr < 0x2000)
         return reactos_desktop_syscall(nr, a1, a2, a3, a4, a5, a6);
     switch (nr) {
-    case 0x05: { /* NtCallbackReturn(Result, ResultLength, CallbackStatus) */
-        extern u64 w32k_callback_return(void);
-        return w32k_callback_return();
-    }
+    case 0x05: return 0xC0000002ULL; /* NtCallbackReturn: win32k callback return not installed */
     case 0x33: return sys_open_file(a1, a2, a3, a4, a5, a6);
     case 0x1f0: return sys_dyn_load_library_wide(a1);
     case 0x1f1: return sys_dyn_get_proc_address(a1, a2);
