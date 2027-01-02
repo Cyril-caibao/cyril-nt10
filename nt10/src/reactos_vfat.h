@@ -1,10 +1,10 @@
-/* reactos_vfat.h — NT10 read-only FAT12/16/32 (VFAT/LFN) filesystem parser.
+/* reactos_vfat.h — NT10 FAT12/16/32 (VFAT/LFN) read-write filesystem core.
  * Selective port of ReactOS vfat BPB/FAT/directory logic for NT10. */
 #ifndef NT10_REACTOS_VFAT_H
 #define NT10_REACTOS_VFAT_H
 
 typedef struct nt10_vfat_vol {
-    const u8 *img;
+    u8 *img;            /* mutable in-memory volume image */
     u64 size;
     u32 bps;            /* bytes per sector */
     u32 spc;            /* sectors per cluster */
@@ -26,25 +26,53 @@ typedef struct nt10_vfat_entry {
     u32 first_cluster;
     u32 size;
     u8 is_dir;
+    u8 attrs;
+    u32 name_len;
+    WCHAR name[256];
+    u64 slot_off;        /* absolute byte offset of the SFN directory entry */
+    u64 slot_offs[21];   /* LFN entry slots followed by the SFN slot */
+    u32 slot_count;
 } nt10_vfat_entry;
 
 #define NT10_VFAT_NO_MORE_FILES 0x80000006u
 
 typedef struct nt10_vfat_dirent {
-    char name[256];
+    char name[256];      /* legacy ASCII view (non-ASCII shown as '?') */
     u32 name_len;
+    WCHAR wname[256];    /* exact UTF-16 long name */
+    u32 wname_len;
     u32 size;
     u32 first_cluster;
+    u64 slot_off;        /* absolute byte offset of the SFN entry */
     u8 attrs;
     u8 is_dir;
 } nt10_vfat_dirent;
 
 u32 nt10_vfat_mount(const void *image, u64 size, nt10_vfat_vol *vol);
 u32 nt10_vfat_open(const nt10_vfat_vol *vol, const char *path, nt10_vfat_entry *out);
+u32 nt10_vfat_open_w(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
+                     nt10_vfat_entry *out);
 u32 nt10_vfat_read(const nt10_vfat_vol *vol, const nt10_vfat_entry *entry,
                    u64 offset, void *buf, u32 len, u32 *out_len);
 u32 nt10_vfat_enum_dir(const nt10_vfat_vol *vol, const char *path, u32 index,
                        nt10_vfat_dirent *out);
+u32 nt10_vfat_enum_dir_w(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
+                         u32 index, nt10_vfat_dirent *out);
+
+/* Round 38 read-write operations (in-memory image, FAT mirrors kept in sync). */
+u32 nt10_vfat_create(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
+                     u8 is_dir, u8 attrs);
+u32 nt10_vfat_delete(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len);
+u32 nt10_vfat_dir_is_empty(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
+                           int *is_empty);
+u32 nt10_vfat_rename(const nt10_vfat_vol *vol,
+                     const WCHAR *oldpath, u32 old_len,
+                     const WCHAR *newpath, u32 new_len, int replace);
+u32 nt10_vfat_write(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
+                    u64 offset, const void *buf, u32 len, u32 *out_len);
+u32 nt10_vfat_truncate(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
+                       u64 new_size);
+
 int reactos_vfat_selftest(void);
 
 #endif
