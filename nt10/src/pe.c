@@ -195,6 +195,12 @@ static int pe_alias_dll(const char *name, char *out, u64 cap) {
         pe_copy_name(out, cap, "ucrtbase.dll");
         return 1;
     }
+    /* Downlevel shell32 API set maps to shell32.dll on desktop Windows;
+     * shell32 carries CommandLineToArgvW/SHGetFolderPathW/ShellExecuteExW. */
+    if (pe_starts_ci(name, "api-ms-win-downlevel-shell32-")) {
+        pe_copy_name(out, cap, "shell32.dll");
+        return 1;
+    }
     if (pe_starts_ci(name, "api-ms-win-core-")) {
         pe_copy_name(out, cap, "KernelBase.dll");
         return 1;
@@ -634,6 +640,23 @@ int pe_load_dynamic_module(const char *name, u64 *out_base) {
             kprintf("[dynload] %s : API-SET -> host 0x%llx\n", base_name, already);
             if (out_base) *out_base = already;
             return 0;
+        }
+        {
+            char host[64];
+            if (pe_alias_dll(base_name, host, sizeof(host))) {
+                u64 hb = pe_find_module(host);
+                if (!hb) {
+                    if (pe_load_dynamic_module(host, &hb) == 0 && hb) {
+                        kprintf("[dynload] %s : API-SET -> loaded host %s @0x%llx\n", base_name, host, hb);
+                        if (out_base) *out_base = hb;
+                        return 0;
+                    }
+                } else {
+                    kprintf("[dynload] %s : API-SET -> host %s @0x%llx\n", base_name, host, hb);
+                    if (out_base) *out_base = hb;
+                    return 0;
+                }
+            }
         }
         kprintf("[dynload] %s : API-SET contract unresolved\n", base_name);
         return -1;

@@ -26,6 +26,12 @@ void nt10_kobj_signal(nt10_kobj *obj);
 u32 nt10_kobj_reset(nt10_kobj *obj);
 u32 nt10_kobj_pulse(nt10_kobj *obj);
 u32 nt10_kobj_read_state(nt10_kobj *obj);
+/* Waitable timer objects (NtCreateTimer/NtSetTimer/NtCancelTimer/NtQueryTimer). */
+u64 nt10_kobj_create_timer(u32 timer_type, const char *name);
+u32 nt10_kobj_set_timer(u64 handle, i64 due_100ns, u32 period_ms, u32 *prev_state);
+u32 nt10_kobj_cancel_timer(u64 handle, u32 *prev_state);
+u32 nt10_kobj_query_timer(u64 handle, u32 *state_out);
+void nt10_kobj_timer_tick(u64 now_ticks);
 /* Legacy FAT12/16/32-style semaphore objects (ReactOS KeSemaphore semantics). */
 u64 nt10_kobj_create_semaphore(u32 initial, u32 limit, const char *name);
 u64 nt10_kobj_open_semaphore(const char *name);

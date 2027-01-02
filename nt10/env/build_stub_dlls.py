@@ -876,11 +876,104 @@ EDGE_FUNCS = {
     'dbghelp.dll': ['SymCleanup','SymFromAddr','SymGetLineFromAddr64','SymGetModuleInfo64',
                     'SymGetSearchPathW','SymInitialize','SymSetOptions','SymSetSearchPathW'],
     'winmm.dll': ['timeBeginPeriod','timeEndPeriod','timeGetTime'],
-    'shell32.dll': ['CommandLineToArgvW','SHGetFolderPathW','SHGetKnownFolderPath','ShellExecuteExW'],
     'shlwapi.dll': ['PathMatchSpecW'],
     'userenv.dll': ['CreateEnvironmentBlock','DestroyEnvironmentBlock'],
     'api-ms-win-core-synch-l1-2-0.dll': ['WaitOnAddress','WakeByAddressAll'],
 }
+
+# Round 41: real CommandLineToArgvW (Chromium/Edge resolves it dynamically
+# from the downlevel-shell32 API set; returning NULL makes browser startup
+# abort with RESULT_CODE_MISSING_DATA=13). Uses kernel32 GetCommandLineW and
+# LocalAlloc so callers can release the result with LocalFree.
+TARGETS['shell32.dll'] = r"""
+typedef unsigned int u32; typedef unsigned long long u64; typedef unsigned short u16;
+typedef u16 wchar_t;
+__declspec(dllimport) wchar_t * GetCommandLineW(void);
+__declspec(dllimport) void * LocalAlloc(u32 flags, u64 bytes);
+static int cl_is_space(wchar_t c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
+long long CommandLineToArgvW(const wchar_t *cmd, int *argc_out) {
+    wchar_t *out; wchar_t **argv; u64 cap, total = 0, nargs = 0, olen = 0;
+    const wchar_t *p = cmd ? cmd : GetCommandLineW();
+    int in_quotes = 0, started = 0;
+    wchar_t *dst;
+    if (!p) { if (argc_out) *argc_out = 0; return 0; }
+    /* first pass: count args and needed chars (program name follows simpler
+       rule: whitespace separates; quotes group) */
+    { const wchar_t *q = p;
+      while (*q) {
+          while (cl_is_space(*q)) q++;
+          if (!*q) break;
+          nargs++;
+          in_quotes = 0;
+          while (*q) {
+              if (*q == '\\') { q++; if (*q) q++; continue; }
+              if (*q == '"') { in_quotes = !in_quotes; q++; continue; }
+              if (!in_quotes && cl_is_space(*q)) break;
+              q++;
+          }
+      }
+    }
+    if (!nargs) { if (argc_out) *argc_out = 0; return 0; }
+    cap = (u64)(nargs + 1) * sizeof(wchar_t *) + 16;
+    total = cap;
+    { const wchar_t *q = p; in_quotes = 0;
+      while (*q) {
+          while (cl_is_space(*q)) q++;
+          if (!*q) break;
+          total += 2;
+          while (*q) {
+              if (*q == '\\') { q++; if (*q) { total += 4; q++; } else total += 2; continue; }
+              if (*q == '"') { in_quotes = !in_quotes; q++; continue; }
+              if (!in_quotes && cl_is_space(*q)) break;
+              total += 2; q++;
+          }
+      }
+    }
+    out = (wchar_t *)LocalAlloc(0, total);
+    if (!out) { if (argc_out) *argc_out = 0; return 0; }
+    argv = (wchar_t **)out;
+    dst = (wchar_t *)(out + (nargs + 1));
+    nargs = 0; in_quotes = 0; started = 0;
+    {
+        const wchar_t *q = p;
+        while (*q) {
+            while (cl_is_space(*q)) q++;
+            if (!*q) break;
+            argv[nargs++] = dst;
+            in_quotes = 0;
+            while (*q) {
+                if (*q == '\\') {
+                    u64 bs = 0;
+                    while (*q == '\\') { bs++; q++; }
+                    if (*q == '"') {
+                        u64 i;
+                        for (i = 0; i < bs / 2; i++) *dst++ = '\\';
+                        if (bs & 1) { *dst++ = '"'; q++; }
+                        else { q++; in_quotes = !in_quotes; }
+                    } else {
+                        u64 i;
+                        for (i = 0; i < bs; i++) *dst++ = '\\';
+                    }
+                    continue;
+                }
+                if (*q == '"') { in_quotes = !in_quotes; q++; continue; }
+                if (!in_quotes && cl_is_space(*q)) break;
+                *dst++ = *q++;
+            }
+            *dst++ = 0;
+            while (*q && cl_is_space(*q)) q++;
+        }
+    }
+    argv[nargs] = 0;
+    if (argc_out) *argc_out = (int)nargs;
+    return (long long)argv;
+}
+X long long SHGetFolderPathW(void *h, int csidl, void *tok, u32 flags, wchar_t *path) { (void)h;(void)csidl;(void)tok;(void)flags; if (path) path[0]=0; return 0x80004005LL; }
+X long long SHGetKnownFolderPath(const void *id, u32 flags, void *tok, wchar_t **path) { (void)id;(void)flags;(void)tok; if (path) *path=0; return 0x80004005LL; }
+X long long ShellExecuteExW(void *ei) { (void)ei; return 0; }
+"""
+
+ORDERS['shell32.dll'] = {'CommandLineToArgvW':1,'SHGetFolderPathW':2,'SHGetKnownFolderPath':3,'ShellExecuteExW':4}
 TARGETS['bcryptprimitives.dll'] = r'''
 X long long ProcessPrng(void *buf, u64 len) {
     if (!buf) return 0;
@@ -918,10 +1011,15 @@ def build(name, body):
         f.write('LIBRARY %s\nEXPORTS\n' % name)
         for n, o in sorted(ORDERS[name].items(), key=lambda kv: kv[1]):
             f.write('  %s @%d\n' % (n, o))
-    subprocess.check_call(['clang', '-target', 'x86_64-pc-windows-msvc', '-ffreestanding',
-                           '-fno-builtin', '-O2', '-c', cpath, '-o', opath])
-    subprocess.check_call(['lld-link', '/dll', '/noentry', '/nodefaultlib', '/machine:x64',
-                           '/def:' + defpath, '/out:' + dpath, opath])
+    if name == 'shell32.dll':
+        subprocess.check_call(['x86_64-w64-mingw32-gcc', '-shared', '-O2', '-nostdlib',
+                               '-Wl,--entry=0', '-Wl,--kill-at', '-o', dpath, cpath,
+                               defpath, '-lkernel32'])
+    else:
+        subprocess.check_call(['clang', '-target', 'x86_64-pc-windows-msvc', '-ffreestanding',
+                               '-fno-builtin', '-O2', '-c', cpath, '-o', opath])
+        subprocess.check_call(['lld-link', '/dll', '/noentry', '/nodefaultlib', '/machine:x64',
+                               '/def:' + defpath, '/out:' + dpath, opath])
     print('  stub %s (%d bytes)' % (name, os.path.getsize(dpath)))
 
 for n, b in TARGETS.items():

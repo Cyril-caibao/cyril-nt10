@@ -619,7 +619,8 @@ EXPORT u32 KeWaitForSingleObject(void *obj, u32 reason, u8 mode, u8 alertable, u
     if (timeout) {
         i64 v = *(i64 *)timeout;
         if (v > 0) {
-            ticks = (u64)((v + 9999LL) / 10000LL); /* relative 100ns -> PIT ticks */
+            u64 inc = KeQueryTimeIncrement(); /* 100ns per PIT tick (100000 at 100Hz) */
+            ticks = (u64)((v + (i64)inc - 1) / (i64)inc);
             if (!ticks) ticks = 1;
             has_timeout = 1;
         } else if (v == 0) {
@@ -690,7 +691,8 @@ EXPORT u32 KeWaitForMultipleObjects(u32 count, void **objs, u32 type, u32 reason
     (void)type; (void)reason; (void)mode; (void)alertable; (void)wait_block;
     if (!objs || count == 0) return STATUS_INVALID_PARAMETER;
     if (timeout && *(i64 *)timeout > 0) {
-        ticks = (u64)((*(i64 *)timeout + 9999LL) / 10000LL);
+        u64 inc = KeQueryTimeIncrement();
+        ticks = (u64)((*(i64 *)timeout + (i64)inc - 1) / (i64)inc);
         if (!ticks) ticks = 1;
     }
     for (;;) {
@@ -722,7 +724,7 @@ EXPORT u32 KeDelayExecutionThread(u8 mode, u8 alertable, u64 *interval)
     if (interval) {
         i64 v = (i64)*interval;
         if (v == 0) return 0;
-        if (v > 0) ticks = (u64)(v / 10000); /* relative 100ns */
+        if (v > 0) { u64 inc = KeQueryTimeIncrement(); ticks = (u64)((v + (i64)inc - 1) / (i64)inc); if (!ticks) ticks = 1; } /* relative 100ns -> PIT ticks */
         else ticks = 1;
         if (ticks < 1) ticks = 1;
         if (ticks > 1000) ticks = 1000;

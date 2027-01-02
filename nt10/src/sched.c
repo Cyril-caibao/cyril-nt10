@@ -1,5 +1,6 @@
 /* sched.c — real kernel threads, per-thread kernel stacks, preemptive
- * round-robin scheduler on the PIT IRQ0 tick (100 Hz). NT10 M1.
+ * round-robin scheduler on the PIT IRQ0 tick (100 Hz). NT10 M1 + Ring3
+ * multi-thread support (Round 41).
  *
  * Context-switch model (single CPU):
  *  - Timer IRQ enters isr_common on the interrupted thread's kernel stack,
@@ -11,11 +12,10 @@
  *    exact interrupted RIP/RFLAGS/stack (ring0 or ring3).
  *  - Brand-new threads start via a synthetic stack frame returning into
  *    thread_trampoline(), which enables interrupts and calls entry(arg).
+ *    Ring3 user threads go through RtlUserThreadStart via nt10_start_user_thread.
  *  - Blocking join/exit/sleep switch with interrupts disabled via the same primitive.
- *  - Not yet saved here: XMM/FPU state per thread. The kernel is compiled with
- *    -mno-sse/-mno-mmx, so kernel C code never touches XMM; the sole ring3
- *    thread (main/Python) keeps its XMM state in CPU across kernel switches.
- *    Multiple ring3 user threads will need FXSAVE/XSAVE per thread.
+ *  - FXSAVE/FXRSTOR saves XMM/FPU state per user thread; GS_BASE/KERNEL_GS_BASE
+ *    is reprogrammed on every switch according to the thread's user/syscall state.
  */
 #include "nt10.h"
 
@@ -23,6 +23,8 @@
 #define NT10_KSTACK_SIZE   16384
 #define NT10_DEFAULT_PRIO  16
 #define NT10_DEFAULT_QUANT 3
+#define IA32_GS_BASE       0xC0000101u
+#define IA32_KERNEL_GS_BASE 0xC0000102u
 
 #define THREAD_FREE    0
 #define THREAD_READY   1
@@ -32,11 +34,25 @@
 #define THREAD_SLEEPING 5
 #define THREAD_WAITING  6
 
+typedef struct nt10_kobj nt10_kobj;
+extern void nt10_kobj_signal(nt10_kobj *obj);
+extern void nt10_kobj_put(nt10_kobj *obj);
+
+_Static_assert(__builtin_offsetof(nt10_uctx_t, user_rsp) == 0x00, "uctx rsp");
+_Static_assert(__builtin_offsetof(nt10_uctx_t, user_rip) == 0x08, "uctx rip");
+_Static_assert(__builtin_offsetof(nt10_uctx_t, user_rflags) == 0x10, "uctx rflags");
+_Static_assert(__builtin_offsetof(nt10_uctx_t, saved_regs) == 0x18, "uctx regs");
+_Static_assert(__builtin_offsetof(nt10_uctx_t, kstack_top) == 0x58, "uctx kstack");
+_Static_assert(__builtin_offsetof(nt10_uctx_t, teb_va) == 0x60, "uctx teb");
+_Static_assert(__builtin_offsetof(nt10_uctx_t, arg7) == 0x68, "uctx arg7");
+_Static_assert(__builtin_offsetof(nt10_uctx_t, in_syscall) == 0x70, "uctx in_syscall");
+_Static_assert(__builtin_offsetof(nt10_uctx_t, is_user) == 0x74, "uctx is_user");
+
 typedef struct nt10_thread {
     u64 rsp;          /* saved kernel stack pointer at arch_switch_context */
     u64 kstack_base;
     u64 kstack_top;   /* also programmed into TSS.rsp0 when current */
-    u64 entry;        /* u64 (*)(void *) */
+    u64 entry;        /* u64 (*)(void *) for kernel threads; StartRoutine for user */
     u64 arg;
     u64 exit_code;
     u32 tid;
@@ -53,17 +69,33 @@ typedef struct nt10_thread {
     u64 ready_seq;    /* FIFO ordering within a priority */
     struct nt10_thread *joiner;
     char name[16];
+
+    /* Ring3 user-thread state (Round 41). */
+    nt10_uctx_t uctx;
+    u32 user_tid;         /* TEB ClientId.UniqueThread visible to user mode */
+    u32 is_user_thread;
+    u32 has_fpu;
+    u32 alerted;
+    u32 alert_obj;        /* wait key for NtWaitForAlertByThreadId */
+    u32 alert_pad;
+    u64 teb_va;
+    u64 thread_handle;    /* kernel event handle returned by NtCreateThreadEx */
+    void *exit_event;     /* referenced notification event for thread handle */
+    u8 fpu_state[512] __attribute__((aligned(16)));
 } nt10_thread_t;
 
 extern u8 g_irq_kstack_top[];
 
-static nt10_thread_t g_threads[NT10_MAX_THREADS];
+static nt10_thread_t g_threads[NT10_MAX_THREADS] __attribute__((aligned(16)));
 static u8 g_thread_stacks[NT10_MAX_THREADS][NT10_KSTACK_SIZE] __attribute__((aligned(16)));
 static nt10_thread_t *volatile g_current;
 static nt10_thread_t *g_idle;
 static u64 g_ready_seq;
 static u64 g_ctx_switches;
 static u64 g_preemptions;
+
+nt10_uctx_t *g_syscall_ctx_cur;
+u64 g_syscall_arg7;
 
 static inline u64 irq_save(void) {
     u64 f;
@@ -72,6 +104,9 @@ static inline u64 irq_save(void) {
 }
 static inline void irq_restore(u64 f) {
     __asm__ __volatile__("pushq %0; popfq" :: "r"(f) : "memory");
+}
+static inline void wrmsr_u64(u32 msr, u64 v) {
+    __asm__ __volatile__("wrmsr" : : "c"(msr), "a"((u32)v), "d"((u32)(v >> 32)));
 }
 
 static u64 idle_thread_entry(void *arg);
@@ -95,11 +130,25 @@ static void build_initial_stack(nt10_thread_t *t) {
     u64 *ret_slot = (u64 *)(top - 16);
     u64 *ctx = ret_slot - 8; /* top - 80 */
     int i;
-    /* Zero the top 512 bytes so no stale data is visible on the new stack */
     memset((void *)(top - 512), 0, 512);
     *ret_slot = (u64)(u64 (*)(void))thread_trampoline;
     for (i = 0; i < 8; i++) ctx[i] = 0; /* r15 r14 r13 r12 rsi rdi rbp rbx */
     t->rsp = (u64)ctx;
+}
+
+static void sched_apply_gs_state(nt10_thread_t *t) {
+    u64 gs = 0, kgs = 0;
+    if (t && t->is_user_thread) {
+        if (t->uctx.in_syscall) {
+            gs = 0;
+            kgs = t->teb_va;
+        } else {
+            gs = t->teb_va;
+            kgs = 0;
+        }
+    }
+    wrmsr_u64(IA32_GS_BASE, gs);
+    wrmsr_u64(IA32_KERNEL_GS_BASE, kgs);
 }
 
 static nt10_thread_t *sched_pick_next_locked(void) {
@@ -124,13 +173,30 @@ static void sched_switch_locked(nt10_thread_t *next) {
         next->ticks_left = next->quantum;
         return;
     }
+
+    /* Save/restore XMM/FPU state per user thread. Kernel C never uses SSE. */
+    if (prev && prev->has_fpu)
+        nt10_fpu_save((void *)prev->fpu_state);
+
     if (next != g_idle) {
         next->state = THREAD_RUNNING;
         next->ticks_left = next->quantum;
     }
     g_current = next;
     arch_set_tss_rsp0(next->kstack_top);
+    g_syscall_ctx_cur = &next->uctx;
+    g_syscall_arg7 = next->uctx.arg7;
+    sched_apply_gs_state(next);
+    if (next->has_fpu)
+        nt10_fpu_restore((void *)next->fpu_state);
     g_ctx_switches++;
+
+    /* User threads that exited are never resumed; their scheduler slot can be
+     * reused as soon as we switch away (their kernel/TEB/user stacks stay
+     * allocated until a future reclaim pass). */
+    if (prev && prev->state == THREAD_ZOMBIE && prev->is_user_thread && prev->tid >= 2)
+        prev->state = THREAD_FREE;
+
     arch_switch_context(&prev->rsp, next->rsp);
     /* Resumed later on prev's own stack; g_current has been restored to prev. */
 }
@@ -152,6 +218,18 @@ static void thread_trampoline(void) {
     nt10_thread_t *t = g_current;
     u64 code;
     arch_enable_interrupts(); /* we entered via ret from a cli'd scheduler path */
+    if (t->is_user_thread) {
+        u64 ntdll = pe_find_module("ntdll.dll");
+        u64 entry = ntdll ? ntdll + 0x52680ULL : 0; /* RtlUserThreadStart */
+        if (!entry) {
+            kprintf("[sched] user thread tid=%u: ntdll not mapped\n", t->tid);
+            thread_exit(0xC0000135ULL);
+        }
+        kprintf("[sched] starting user tid=%u user_tid=0x%x rip=0x%llx rsp=0x%llx teb=0x%llx start=0x%llx arg=0x%llx\n",
+                t->tid, t->user_tid, entry, t->uctx.user_rsp, t->teb_va, t->entry, t->arg);
+        nt10_start_user_thread(entry, t->uctx.user_rsp, t->teb_va, t->entry, t->arg);
+        for (;;) __asm__ __volatile__("cli; hlt");
+    }
     if (t->entry) {
         u64 (*fn)(void *) = (u64 (*)(void *))t->entry;
         code = fn((void *)t->arg);
@@ -177,7 +255,7 @@ void sched_init(void) {
     memset(g_threads, 0, sizeof(g_threads));
 
     /* tid 0: boot/main thread. It already owns the live boot stack; the TSS
-     * rsp0 stack used for ring3 interrupts on main is g_irq_kstack (32 KiB). */
+     * rsp0 stack used for ring3 interrupts/syscalls on main is g_irq_kstack (32 KiB). */
     main_t = &g_threads[0];
     main_t->tid = 0;
     main_t->state = THREAD_RUNNING;
@@ -186,8 +264,16 @@ void sched_init(void) {
     main_t->ticks_left = main_t->quantum;
     main_t->kstack_top = (u64)g_irq_kstack_top;
     main_t->kstack_base = (u64)g_irq_kstack_top - 32768;
+    main_t->is_user_thread = 1;
+    main_t->has_fpu = 1;
+    main_t->user_tid = 0x104;
+    main_t->uctx.kstack_top = main_t->kstack_top;
+    main_t->uctx.is_user = 1;
+    main_t->uctx.in_syscall = 0;
     name_copy(main_t->name, "main", sizeof(main_t->name));
     g_current = main_t;
+    g_syscall_ctx_cur = &main_t->uctx;
+    g_syscall_arg7 = 0;
 
     /* tid 1: idle thread, used only when no runnable thread exists. */
     g_idle = &g_threads[1];
@@ -200,6 +286,7 @@ void sched_init(void) {
     g_idle->kstack_base = (u64)g_thread_stacks[1];
     g_idle->kstack_top = (u64)g_thread_stacks[1] + NT10_KSTACK_SIZE;
     g_idle->entry = (u64)(u64 (*)(void *))idle_thread_entry;
+    g_idle->uctx.kstack_top = g_idle->kstack_top;
     name_copy(g_idle->name, "idle", sizeof(g_idle->name));
     build_initial_stack(g_idle);
 
@@ -208,6 +295,19 @@ void sched_init(void) {
     g_preemptions = 0;
     arch_set_tss_rsp0(main_t->kstack_top);
     irq_restore(flags);
+}
+
+void sched_bind_main_user(u64 teb_va, u32 user_tid) {
+    nt10_thread_t *t = &g_threads[0];
+    t->teb_va = teb_va;
+    t->user_tid = user_tid;
+    t->is_user_thread = 1;
+    t->has_fpu = 1;
+    t->uctx.teb_va = teb_va;
+    t->uctx.is_user = 1;
+    t->uctx.kstack_top = t->kstack_top;
+    kprintf("[sched] main user bound: teb=0x%llx user_tid=0x%x kstack_top=0x%llx\n",
+            teb_va, user_tid, t->kstack_top);
 }
 
 int thread_create(const char *name, u64 (*entry)(void *), void *arg, int priority) {
@@ -226,6 +326,7 @@ int thread_create(const char *name, u64 (*entry)(void *), void *arg, int priorit
         if (t->priority > 31) t->priority = 31;
         t->quantum = NT10_DEFAULT_QUANT;
         t->ticks_left = t->quantum;
+        t->uctx.kstack_top = t->kstack_top;
         name_copy(t->name, name, sizeof(t->name));
         build_initial_stack(t);
         t->state = THREAD_READY;
@@ -237,11 +338,81 @@ int thread_create(const char *name, u64 (*entry)(void *), void *arg, int priorit
     return -1;
 }
 
+static void fpu_init_default(u8 *st) {
+    memset(st, 0, 512);
+    *(volatile u16 *)(st + 0) = 0x037F;  /* FCW */
+    *(volatile u32 *)(st + 24) = 0x1F80; /* MXCSR */
+}
+
+int sched_create_user_thread(const char *name, u64 start_routine, u64 start_context,
+                             u64 user_stack_top, u64 teb_va, u32 user_tid,
+                             u64 thread_handle, u32 *out_tid) {
+    u64 flags = irq_save();
+    int i;
+    for (i = 2; i < NT10_MAX_THREADS; i++) {
+        nt10_thread_t *t = &g_threads[i];
+        if (t->state != THREAD_FREE) continue;
+        memset(t, 0, sizeof(*t));
+        t->tid = (u32)i;
+        t->kstack_base = (u64)g_thread_stacks[i];
+        t->kstack_top = t->kstack_base + NT10_KSTACK_SIZE;
+        t->entry = start_routine;
+        t->arg = start_context;
+        t->priority = NT10_DEFAULT_PRIO;
+        t->quantum = NT10_DEFAULT_QUANT;
+        t->ticks_left = t->quantum;
+        t->is_user_thread = 1;
+        t->has_fpu = 1;
+        t->user_tid = user_tid;
+        t->teb_va = teb_va;
+        t->thread_handle = thread_handle;
+        t->uctx.user_rsp = user_stack_top;
+        t->uctx.user_rip = 0;
+        t->uctx.user_rflags = 0x202;
+        t->uctx.kstack_top = t->kstack_top;
+        t->uctx.teb_va = teb_va;
+        t->uctx.in_syscall = 0;
+        t->uctx.is_user = 1;
+        fpu_init_default(t->fpu_state);
+        name_copy(t->name, name, sizeof(t->name));
+        build_initial_stack(t);
+        t->state = THREAD_READY;
+        t->ready_seq = ++g_ready_seq;
+        if (out_tid) *out_tid = (u32)i;
+        kprintf("[sched] user thread created tid=%u user_tid=0x%x start=0x%llx ctx=0x%llx rsp=0x%llx teb=0x%llx handle=0x%llx\n",
+                (u32)i, user_tid, start_routine, start_context, user_stack_top, teb_va, thread_handle);
+        irq_restore(flags);
+        return 0;
+    }
+    irq_restore(flags);
+    return -1;
+}
+
+int sched_set_thread_exit_event(u32 tid, void *event_obj) {
+    u64 flags;
+    if (tid >= NT10_MAX_THREADS) return -1;
+    flags = irq_save();
+    g_threads[tid].exit_event = event_obj;
+    irq_restore(flags);
+    return 0;
+}
+
+static void notify_exit_locked(nt10_thread_t *cur, u64 exit_code) {
+    if (cur->exit_event) {
+        nt10_kobj *ev = (nt10_kobj *)cur->exit_event;
+        cur->exit_event = 0;
+        nt10_kobj_signal(ev);
+        nt10_kobj_put(ev);
+    }
+    nt10_thread_exit_notify(cur->tid, exit_code);
+}
+
 void thread_exit(u64 exit_code) {
     nt10_thread_t *cur = g_current;
     u64 flags = irq_save();
     cur->exit_code = exit_code;
     cur->state = THREAD_ZOMBIE;
+    notify_exit_locked(cur, exit_code);
     if (cur->joiner) {
         nt10_thread_t *j = cur->joiner;
         if (j->state == THREAD_BLOCKED) {
@@ -253,6 +424,32 @@ void thread_exit(u64 exit_code) {
     sched_schedule_locked();
     irq_restore(flags);
     for (;;) __asm__ __volatile__("cli; hlt");
+}
+
+void sched_exit_current_thread(u64 exit_status) {
+    thread_exit(exit_status);
+}
+
+int sched_terminate_thread_by_tid(u32 tid, u64 exit_status) {
+    nt10_thread_t *t;
+    u64 flags;
+    if (tid >= NT10_MAX_THREADS) return -1;
+    if ((u32)sched_current_tid() == tid) {
+        sched_exit_current_thread(exit_status);
+        return 0;
+    }
+    t = &g_threads[tid];
+    flags = irq_save();
+    if (t->state == THREAD_FREE || t->state == THREAD_ZOMBIE) { irq_restore(flags); return 0; }
+    t->exit_code = exit_status;
+    t->state = THREAD_ZOMBIE;
+    t->wait_obj = 0;
+    t->wait_deadline = 0;
+    notify_exit_locked(t, exit_status);
+    if (t->is_user_thread && t->tid >= 2)
+        t->state = THREAD_FREE; /* not currently running on single CPU */
+    irq_restore(flags);
+    return 0;
 }
 
 int thread_join(int tid, u64 *exit_code) {
@@ -372,11 +569,105 @@ int sched_block_current_locked(void *obj, u64 timeout_ticks)
     return (int)cur->wait_result;
 }
 
+/* WaitOnAddress / NtWaitForAlertByThreadId kernel side.
+ * Returns 1 when alerted (STATUS_ALERTED), 0 on timeout. */
+u64 sched_wait_alert_current(int timed, u64 timeout_ticks)
+{
+    nt10_thread_t *cur = g_current;
+    u64 flags;
+    int res;
+    if (!cur) return 0;
+    flags = irq_save();
+    if (cur->alerted) {
+        cur->alerted = 0;
+        irq_restore(flags);
+        return 1;
+    }
+    if (timed && timeout_ticks == 0) {
+        irq_restore(flags);
+        return 0;
+    }
+    cur->wait_obj = &cur->alert_obj;
+    cur->wait_result = 0;
+    cur->wait_deadline = timeout_ticks ? (g_ticks + timeout_ticks) : 0;
+    cur->state = THREAD_WAITING;
+    sched_schedule_locked();
+    res = cur->alerted ? 1 : 0;
+    cur->alerted = 0;
+    cur->wait_obj = 0;
+    cur->wait_deadline = 0;
+    irq_restore(flags);
+    return (u64)res;
+}
+
+int sched_alert_user_tid(u32 user_tid)
+{
+    u64 flags = irq_save();
+    int i;
+    for (i = 0; i < NT10_MAX_THREADS; i++) {
+        nt10_thread_t *t = &g_threads[i];
+        if (t->state == THREAD_FREE || t->state == THREAD_ZOMBIE) continue;
+        if (t->user_tid != user_tid) continue;
+        t->alerted = 1;
+        if (t->state == THREAD_WAITING && t->wait_obj == (void *)&t->alert_obj)
+            sched_wake_waiters_locked((void *)&t->alert_obj, 1);
+        irq_restore(flags);
+        return 1;
+    }
+    irq_restore(flags);
+    return 0;
+}
+
+u32 sched_user_tid_of_tid(u32 tid) {
+    if (tid >= NT10_MAX_THREADS) return 0;
+    return g_threads[tid].user_tid;
+}
+
+int sched_tid_from_user_tid(u32 user_tid, u32 *out_tid) {
+    int i;
+    for (i = 0; i < NT10_MAX_THREADS; i++) {
+        nt10_thread_t *t = &g_threads[i];
+        if (t->state == THREAD_FREE || t->state == THREAD_ZOMBIE) continue;
+        if (t->user_tid == user_tid) {
+            if (out_tid) *out_tid = (u32)i;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+u32 sched_user_tid_from_handle(u64 handle) {
+    int i;
+    for (i = 2; i < NT10_MAX_THREADS; i++) {
+        nt10_thread_t *t = &g_threads[i];
+        if (t->state == THREAD_FREE || t->state == THREAD_ZOMBIE) continue;
+        if (t->thread_handle == handle) return t->user_tid;
+    }
+    return 0;
+}
+
+u64 sched_thread_teb(u32 tid) {
+    if (tid >= NT10_MAX_THREADS) return 0;
+    return g_threads[tid].teb_va;
+}
+
+u64 sched_thread_kstack_top(u32 tid) {
+    if (tid >= NT10_MAX_THREADS) return 0;
+    return g_threads[tid].kstack_top;
+}
+
+int sched_thread_alive(u32 tid) {
+    if (tid >= NT10_MAX_THREADS) return 0;
+    return g_threads[tid].state != THREAD_FREE && g_threads[tid].state != THREAD_ZOMBIE;
+}
+
 /* Called from isr_dispatch() for PIT IRQ0 with interrupts disabled. */
+extern void nt10_kobj_timer_tick(u64 now_ticks);
 void sched_tick(void) {
     nt10_thread_t *cur = g_current;
     nt10_thread_t *next;
     if (!cur) return;
+    nt10_kobj_timer_tick(g_ticks);
     wake_sleepers_locked(g_ticks);
     if (cur->is_idle) {
         next = sched_pick_next_locked();
@@ -404,6 +695,22 @@ void sched_tick(void) {
 
 int sched_current_tid(void) {
     return g_current ? (int)g_current->tid : -1;
+}
+
+/* Round 41: ThreadAmILastThread (NtQueryInformationThread class 0xc) needs
+ * to know whether the caller is the only runnable/live thread of the
+ * process.  Kernel worker slots (idle thread 0) are not counted. */
+int sched_user_thread_count(void) {
+    int i, n = 0;
+    u64 flags = irq_save();
+    for (i = 1; i < NT10_MAX_THREADS; i++) {
+        nt10_thread_t *t = &g_threads[i];
+        if (t->is_idle) continue;
+        if (t->state == THREAD_FREE || t->state == THREAD_ZOMBIE) continue;
+        n++;
+    }
+    irq_restore(flags);
+    return n;
 }
 u64 sched_context_switches(void) { return g_ctx_switches; }
 u64 sched_preemptions(void) { return g_preemptions; }

@@ -36,6 +36,7 @@ static u64 g_kuser_va = NT10_KUSER_VA;
 static volatile int g_kuser_ready;
 
 static void wr16(u64 addr, u16 v) { *(volatile u16 *)addr = v; }
+static void wr8(u64 addr, u8 v) { *(volatile u8 *)addr = v; }
 static void wr32(u64 addr, u32 v) { *(volatile u32 *)addr = v; }
 static void wr64(u64 addr, u64 v) { *(volatile u64 *)addr = v; }
 
@@ -217,6 +218,44 @@ static void ps_build_loader_data(u64 peb) {
                  * tail pointer on the first FLS use (CPython 3.12 lock/FLS init). */
                 wr64(ntdll + 0x16d338ULL, ntdll + 0x16d338ULL);
                 wr64(ntdll + 0x16d340ULL, ntdll + 0x16d338ULL);
+                /* Thread-shutdown TLS/module callback lists (0x16c4d0/0x16c4e0/
+                 * 0x16c4f0): LdrpInitializeProcess normally links these; the
+                 * RtlExitUserThread -> LdrShutdownThread path walks 0x16c4f8
+                 * as a LIST_ENTRY head and faults on NULL when a ring3 worker
+                 * thread exits.  Initialize them as valid empty lists. */
+                wr64(ntdll + 0x16c4d0ULL, ntdll + 0x16c4d0ULL);
+                wr64(ntdll + 0x16c4d8ULL, ntdll + 0x16c4d0ULL);
+                wr64(ntdll + 0x16c4e0ULL, ntdll + 0x16c4e0ULL);
+                wr64(ntdll + 0x16c4e8ULL, ntdll + 0x16c4e0ULL);
+                wr64(ntdll + 0x16c4f0ULL, ntdll + 0x16c4f0ULL);
+                wr64(ntdll + 0x16c4f8ULL, ntdll + 0x16c4f0ULL);
+                wr32(ntdll + 0x16c4c0ULL, 0x58);
+                wr8(ntdll + 0x16c4c4ULL, 0);
+                /* 0x16c508 is the loader "initial thread/process setup done"
+                 * byte set by ntdll's own startup path.  Leaving it 0 makes
+                 * every Rtlp heap validation call ntdll!0x108180, which
+                 * compares the ProcessCookie returned by NtQueryInformationProcess
+                 * against the cached transform at ntdll+0x16d204 that only
+                 * LdrpInitializeProcess initializes; mismatch raises a false
+                 * STATUS_HEAP_CORRUPTION (0xC0000374) on ring3 worker exit. */
+                wr8(ntdll + 0x16c508ULL, 1);
+                wr64(ntdll + 0x16c510ULL, 0x104); /* initial thread id */
+                /* Cached ProcessCookie transform for syscall.c's cookie
+                 * 0x5A17C0DE (same transform as ntdll!0x108108). */
+                wr32(ntdll + 0x16d204ULL, 0x2A54701BU);
+                /* RtlExitUserThread -> LdrShutdownThread ends with a direct
+                 * call to RtlpFreeThreadTlsVector (ntdll+0x704b8).  NT10
+                 * allocates per-thread TLS blocks/TEB from its ring3 bump
+                 * pool rather than via ntdll RtlAllocateHeap, and that
+                 * routine expects a 0x10-byte ntdll-heap header at
+                 * vec-0x10 plus heap-freed blocks.  Skip the direct call
+                 * (5-byte NOP at ntdll+0x17660) so ring3 worker thread exit
+                 * reaches NtTerminateThread cleanly; the per-thread TLS
+                 * pool is reclaimed with the thread slot in a later round. */
+                {
+                    u32 ni;
+                    for (ni = 0; ni < 5; ni++) wr8(ntdll + 0x17660ULL + ni, 0x90);
+                }
                 /* Initialize other ntdll loader/process critical sections normally set by LdrpInitializeProcess. */
                 {
                     static const u32 cs_offs[] = {
@@ -325,6 +364,81 @@ static void ps_init_static_tls(u64 teb) {
     kprintf("[ps] TEB.ThreadLocalStoragePointer=0x%llx (%u static TLS modules)\n", tls_vec_va, index);
 }
 
+/* Round 41: per-thread static TLS for NtCreateThreadEx user threads.
+ * The main thread already assigned each module's _tls_index during
+ * ps_init_static_tls(); new threads reuse those slot indices and get their own
+ * vector + copied raw TLS templates. */
+static u64 ps_init_new_thread_tls(u64 teb) {
+    u64 vec = 0;
+    u32 i, n = pe_module_count(), maxidx = 0;
+    vec = vmm_user_alloc_pages(0, 1, 0x7ULL | (1ULL << 63));
+    if (!vec) {
+        kprintf("[ps] new-thread TLS vector mapping FAILED\n");
+        return 0;
+    }
+    memset((void *)vec, 0, 0x1000);
+    for (i = 0; i < n && i < 64; i++) {
+        const char *name = 0; u64 base = 0, size = 0, entry = 0;
+        u64 lfanew, opt, tls, start, end, idxva;
+        u32 tls_rva, zero, raw_size, total, pages, index;
+        if (!pe_module_get(i, &name, &base, &size, &entry)) break;
+        lfanew = rd32p(base + 0x3c);
+        opt = base + lfanew + 0x18;
+        if (rd32p(base + lfanew) != 0x00004550U || *(volatile u16 *)opt != 0x20b) continue;
+        tls_rva = rd32p(opt + 0x70 + 9 * 8);
+        if (!tls_rva) continue;
+        tls = base + tls_rva;
+        start = rd64p(tls + 0x00);
+        end = rd64p(tls + 0x08);
+        idxva = rd64p(tls + 0x10);
+        zero = rd32p(tls + 0x20);
+        raw_size = (end > start && end - start < 0x10000ULL) ? (u32)(end - start) : 0;
+        total = raw_size + zero;
+        if (total == 0) total = 8;
+        pages = (total + 0xFFFU) / 0x1000U;
+        index = (idxva >= 0x10000ULL && idxva < (1ULL << 39)) ? *(volatile u32 *)idxva : i;
+        if (index >= 64) continue;
+        {
+            u64 block = vmm_user_alloc_pages(0, pages, 0x7ULL | (1ULL << 63));
+            if (!block) {
+                kprintf("[ps] new-thread TLS block FAILED for %s\n", name);
+                continue;
+            }
+            memset((void *)block, 0, (u64)pages * 0x1000ULL);
+            if (raw_size && start >= 0x10000ULL && start + raw_size < (1ULL << 39))
+                memcpy((void *)block, (const void *)start, raw_size);
+            wr64(vec + (u64)index * 8ULL, block);
+            if (index + 1 > maxidx) maxidx = index + 1;
+        }
+    }
+    wr64(teb + 0x58, vec);
+    kprintf("[ps] new-thread TLS teb=0x%llx vec=0x%llx slots=%u\n", teb, vec, maxidx);
+    return vec;
+}
+
+/* Round 41: allocate/initialize the TEB (+static TLS) for a new user thread. */
+u64 ps_init_new_thread_teb(u64 teb, u64 stack_base, u64 stack_limit, u32 user_tid) {
+    u64 i;
+    memset((void *)teb, 0, 0x2000);
+    wr64(teb + 0x08, stack_base);
+    wr64(teb + 0x10, stack_limit);
+    wr64(teb + 0x30, teb);
+    wr64(teb + 0x40, 0x100);           /* UniqueProcess */
+    wr64(teb + 0x48, user_tid);        /* UniqueThread */
+    wr64(teb + 0x60, ps_get_peb());
+    wr32(teb + 0x68, 0);               /* LastErrorValue */
+    for (i = 0; i < 0x28; i += 8) wr64(teb + 0x290 + i, 0);
+    /* RtlFreeThreadActivationContextStack walks the embedded list at +8 as
+     * a LIST_ENTRY and RtlFreeActivationContextStack faults on a NULL link. */
+    wr64(teb + 0x298, teb + 0x298);
+    wr64(teb + 0x2a0, teb + 0x298);
+    wr64(teb + 0x2c8, teb + 0x290);
+    wr64(teb + 0x1478, stack_limit);   /* DeallocationStack */
+    for (i = 0; i < 64; i++) wr64(teb + 0x1480 + i * 8, 0);
+    (void)ps_init_new_thread_tls(teb);
+    return teb;
+}
+
 /* Synthesize a Windows 10 API_SET_NAMESPACE (v6) in user memory from the
  * api-ms-win-* contract names found in the original module import tables. */
 typedef struct { u32 hash; u32 idx; } apiset_hash_ent_t;
@@ -353,7 +467,8 @@ static void ps_build_apiset_map(u64 peb) {
         u32 len = 0, last_hyphen = 0, prefix_chars, k;
         u32 hash = 0;
         u32 name_off, val_entry_off, host_off, host_len, val_off_str;
-        const char *host = ps_starts_ci(name, "api-ms-win-crt-") ? "ucrtbase.dll" : "KernelBase.dll";
+        const char *host = ps_starts_ci(name, "api-ms-win-crt-") ? "ucrtbase.dll" :
+                           (ps_starts_ci(name, "api-ms-win-downlevel-shell32-") ? "shell32.dll" : "KernelBase.dll");
         while (name[len]) {
             if (name[len] == '-') last_hyphen = len;
             len++;
@@ -490,9 +605,12 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
     wr64(teb + 0x60, peb);             /* ProcessEnvironmentBlock */
     wr32(teb + 0x68, 0);               /* LastErrorValue */
     for (i = 0; i < 0x28; i += 8) wr64(teb + 0x290 + i, 0); /* embedded ActivationStack (ActiveFrame=NULL) */
+    wr64(teb + 0x298, teb + 0x298);    /* empty ActivationStack list head */
+    wr64(teb + 0x2a0, teb + 0x298);
     wr64(teb + 0x2c8, teb + 0x290);    /* TEB.ActivationContextStackPointer */
     wr64(teb + 0x1478, stack_limit);   /* DeallocationStack */
     for (i = 0; i < 64; i++) wr64(teb + 0x1480 + i * 8, 0); /* TlsSlots */
+    sched_bind_main_user(teb, 0x104);
 
     /* --- PEB (x64 offsets) --- */
     *(volatile u8 *)(peb + 0x02) = 0;  /* BeingDebugged */

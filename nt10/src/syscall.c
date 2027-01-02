@@ -72,6 +72,9 @@ u64 g_nt10_rng_stub_va; /* shared with pe.c: ring3 BCryptGenRandom shim */
 #define NT_STATUS_NOT_MAPPED             0xC000007AULL
 #define NT_STATUS_INVALID_INFO_CLASS     0xC0000003ULL
 #define NT_STATUS_NOT_IMPLEMENTED        0xC0000002ULL
+#define NT_STATUS_INVALID_CID            0xC000000BULL
+#define NT_STATUS_ALERTED                0x00000101ULL
+#define NT_STATUS_TIMEOUT                0x00000102ULL
 #define NT_STATUS_OBJECT_NAME_NOT_FOUND  0xC0000034ULL
 #define NT_STATUS_NO_SUCH_FILE           0xC000000FULL
 #define NT_STATUS_NO_MORE_FILES          0x80000006ULL
@@ -917,6 +920,73 @@ static u64 sys_open_event(u64 out_ptr, u64 access, u64 oa) {
     if (!h) return NT_STATUS_OBJECT_NAME_NOT_FOUND;
     *(volatile u64 *)out_ptr = h;
     kprintf("[kobj] NtOpenEvent name=\"%s\" -> handle=0x%llx\n", name, h);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_create_timer(u64 out_ptr, u64 access, u64 oa, u64 timer_type) {
+    char name[80];
+    u64 h;
+    (void)access;
+    if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    if (timer_type > 1) return NT_STATUS_INVALID_PARAMETER;
+    name[0] = 0;
+    if (oa) sys_get_oa_name(oa, name, sizeof(name));
+    if (name[0] && nt10_kobj_name_in_use(name)) return NT_STATUS_OBJECT_NAME_COLLISION;
+    h = nt10_kobj_create_timer((u32)timer_type, name[0] ? name : NULL);
+    if (!h) return 0xC000009Au; /* STATUS_INSUFFICIENT_RESOURCES */
+    *(volatile u64 *)out_ptr = h;
+    if (g_python_mode) kprintf("[kobj] NtCreateTimer type=%llu name=\"%s\" -> handle=0x%llx\n", timer_type, name, h);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_set_timer(u64 handle, u64 due_ptr, u64 apc, u64 ctx, u64 resume, u64 period, u64 prev_ptr) {
+    i64 due;
+    u32 prev = 0;
+    u32 st;
+    (void)apc; (void)ctx; (void)resume;
+    if (!due_ptr || !user_ptr_ok(due_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    if (prev_ptr && !user_ptr_ok(prev_ptr, 1)) return NT_STATUS_ACCESS_VIOLATION;
+    due = *(volatile i64 *)due_ptr;
+    st = nt10_kobj_set_timer(handle, due, (u32)period, &prev);
+    if (st == 0 && prev_ptr) *(volatile u8 *)prev_ptr = (u8)prev;
+    if (g_python_mode) kprintf("[kobj] NtSetTimer handle=0x%llx due=%lld period=%llu -> 0x%x\n", handle, (long long)due, period, st);
+    return st;
+}
+
+static u64 sys_set_timer_ex(u64 handle, u64 cls, u64 info, u64 len) {
+    i64 due;
+    u32 period, prev = 0, st;
+    u64 prev_ptr;
+    if (cls != 0) return NT_STATUS_INVALID_INFO_CLASS; /* TimerSetCoalescableTimer */
+    if (len < 0x30 || !user_ptr_ok(info, 0x30)) return NT_STATUS_INFO_LENGTH_MISMATCH;
+    due = *(volatile i64 *)(info + 0x00);
+    period = *(volatile u32 *)(info + 0x20);
+    prev_ptr = *(volatile u64 *)(info + 0x28);
+    if (prev_ptr && !user_ptr_ok(prev_ptr, 1)) return NT_STATUS_ACCESS_VIOLATION;
+    st = nt10_kobj_set_timer(handle, due, period, &prev);
+    if (st == 0 && prev_ptr) *(volatile u8 *)prev_ptr = (u8)prev;
+    if (g_python_mode) kprintf("[kobj] NtSetTimerEx handle=0x%llx due=%lld period=%u -> 0x%x\n", handle, (long long)due, period, st);
+    return st;
+}
+
+static u64 sys_cancel_timer(u64 handle, u64 prev_ptr) {
+    u32 prev = 0;
+    u32 st;
+    if (prev_ptr && !user_ptr_ok(prev_ptr, 1)) return NT_STATUS_ACCESS_VIOLATION;
+    st = nt10_kobj_cancel_timer(handle, &prev);
+    if (st == 0 && prev_ptr) *(volatile u8 *)prev_ptr = (u8)prev;
+    return st;
+}
+
+static u64 sys_query_timer(u64 handle, u64 cls, u64 info, u64 len, u64 retlen) {
+    u32 state = 0, st;
+    (void)cls;
+    if (len < 4) return NT_STATUS_INFO_LENGTH_MISMATCH;
+    if (!user_ptr_ok(info, 4)) return NT_STATUS_ACCESS_VIOLATION;
+    st = nt10_kobj_query_timer(handle, &state);
+    if (st != 0) return st;
+    *(volatile u32 *)info = state;
+    if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 4;
     return NT_STATUS_SUCCESS;
 }
 
@@ -3264,7 +3334,236 @@ static u64 sys_write_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 bu
     return NT_STATUS_SUCCESS;
 }
 
+/* ---------------- Ring3 user threads (Round 41) ---------------- */
+typedef struct {
+    u32 used;
+    u32 tid;
+    u32 user_tid;
+    u32 alive;
+    u64 handle;
+    u64 teb;
+    u64 exit_code;
+} nt10_thread_entry_t;
+
+static nt10_thread_entry_t g_tentries[64];
+static u32 g_next_user_tid = 0x200;
+
+static void fill_current_thread_entry(nt10_thread_entry_t *e) {
+    u32 tid = (u32)sched_current_tid();
+    memset(e, 0, sizeof(*e));
+    e->used = 1;
+    e->tid = tid;
+    e->user_tid = sched_user_tid_of_tid(tid);
+    e->alive = sched_thread_alive(tid) ? 1u : 0u;
+    e->teb = sched_thread_teb(tid);
+    e->exit_code = 0;
+}
+
+static nt10_thread_entry_t *thread_entry_by_tid(u32 tid) {
+    u32 i;
+    for (i = 0; i < 64; i++)
+        if (g_tentries[i].used && g_tentries[i].tid == tid) return &g_tentries[i];
+    return NULL;
+}
+
+static nt10_thread_entry_t *thread_entry_by_handle(u64 handle) {
+    u32 i;
+    for (i = 0; i < 64; i++)
+        if (g_tentries[i].used && g_tentries[i].handle == handle) return &g_tentries[i];
+    return NULL;
+}
+
+static int resolve_thread_handle(u64 handle, nt10_thread_entry_t *out) {
+    nt10_thread_entry_t *e;
+    if (handle == 0 || handle == (u64)-1 || handle == (u64)-2) {
+        fill_current_thread_entry(out);
+        return 1;
+    }
+    e = thread_entry_by_handle(handle);
+    if (e) { *out = *e; return 1; }
+    /* Fallback: raw kernel thread id handles are still accepted. */
+    if (handle < 16) {
+        u32 tid = (u32)handle;
+        if (tid == (u32)sched_current_tid()) { fill_current_thread_entry(out); return 1; }
+        e = thread_entry_by_tid(tid);
+        if (e) { *out = *e; return 1; }
+    }
+    return 0;
+}
+
+void nt10_thread_exit_notify(u32 tid, u64 exit_code) {
+    nt10_thread_entry_t *e = thread_entry_by_tid(tid);
+    if (e) {
+        e->alive = 0;
+        e->exit_code = exit_code;
+    }
+    kprintf("[thread] exit tid=%u exit_code=0x%llx\n", tid, exit_code);
+}
+
+/* NtCreateThreadEx(ThreadHandle*, DesiredAccess, ObjectAttributes*, ProcessHandle,
+ *                  StartRoutine, Argument, CreateFlags, ZeroBits, StackSize,
+ *                  MaximumStackSize, AttributeList) - 0xc2 */
+static u64 sys_create_thread_ex(u64 out_ptr, u64 access, u64 oa, u64 process,
+                                u64 start, u64 arg, u64 flags) {
+    u64 stack_pages = 64; /* 256 KiB default */
+    u64 stack_size = 0;
+    u64 user_rsp = g_syscall_user_rsp;
+    u64 stack_base, stack_top, teb, handle, event_handle;
+    u32 user_tid, tid = 0;
+    int rc;
+    nt10_thread_entry_t *ent = NULL;
+    (void)access; (void)oa;
+    if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    if (!start || start >= (1ULL << 47)) return NT_STATUS_INVALID_PARAMETER;
+    if (process != (u64)-1 && process != (u64)-2 && process != 0)
+        return NT_STATUS_INVALID_HANDLE;
+    if (user_rsp && user_ptr_ok(user_rsp + 0x48, 8))
+        stack_size = *(volatile u64 *)(user_rsp + 0x48);
+    if (stack_size >= 0x10000ULL && stack_size <= 0x400000ULL) {
+        stack_pages = (stack_size + 0xFFFULL) >> 12;
+        if (stack_pages < 16) stack_pages = 16;
+        if (stack_pages > 256) stack_pages = 256;
+    }
+    kprintf("[thread] NtCreateThreadEx start=0x%llx arg=0x%llx flags=0x%llx stack_size=0x%llx pages=%llu\n",
+            start, arg, flags, stack_size, stack_pages);
+
+    stack_base = vmm_user_alloc_pages(0, stack_pages, 0x7ULL | (1ULL << 63));
+    if (!stack_base) {
+        kprintf("[thread] user stack alloc FAILED (%llu pages)\n", stack_pages);
+        return NT_STATUS_NO_MEMORY;
+    }
+    stack_top = stack_base + stack_pages * 0x1000ULL;
+    memset((void *)(stack_top - 0x1000ULL), 0, 0x1000);
+    user_rsp = stack_top - 8; /* entry sees RSP%16==8 with a zero return address */
+    *(volatile u64 *)user_rsp = 0;
+
+    teb = vmm_user_alloc_pages(0, 2, 0x7ULL | (1ULL << 63));
+    if (!teb) {
+        kprintf("[thread] TEB alloc FAILED\n");
+        return NT_STATUS_NO_MEMORY;
+    }
+    user_tid = g_next_user_tid++;
+    ps_init_new_thread_teb(teb, stack_top, stack_base, user_tid);
+
+    event_handle = nt10_kobj_create_event(0, 0, NULL);
+    if (!event_handle) {
+        kprintf("[thread] exit event create FAILED\n");
+        return NT_STATUS_INSUFFICIENT_RESOURCES;
+    }
+    rc = sched_create_user_thread("user", start, arg, user_rsp, teb, user_tid,
+                                  event_handle, &tid);
+    if (rc != 0) {
+        (void)nt10_kobj_close(event_handle);
+        return NT_STATUS_INSUFFICIENT_RESOURCES;
+    }
+    {
+        nt10_kobj *ev = nt10_kobj_event_ref(event_handle);
+        if (ev) (void)sched_set_thread_exit_event(tid, ev);
+    }
+    ent = thread_entry_by_tid(tid);
+    if (!ent) {
+        u32 i;
+        for (i = 0; i < 64; i++) if (!g_tentries[i].used) { ent = &g_tentries[i]; break; }
+    }
+    if (ent) {
+        memset(ent, 0, sizeof(*ent));
+        ent->used = 1;
+        ent->tid = tid;
+        ent->user_tid = user_tid;
+        ent->alive = 1;
+        ent->handle = event_handle;
+        ent->teb = teb;
+        ent->exit_code = 0;
+    }
+    *(volatile u64 *)out_ptr = event_handle;
+    kprintf("[thread] created tid=%u user_tid=0x%x handle=0x%llx teb=0x%llx stack=0x%llx..0x%llx\n",
+            tid, user_tid, event_handle, teb, stack_base, stack_top);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_alert_thread_by_thread_id(u64 thread_id) {
+    u32 utid = (u32)thread_id;
+    if (!sched_alert_user_tid(utid)) {
+        kprintf("[thread] NtAlertThreadByThreadId(0x%x) -> STATUS_INVALID_CID\n", utid);
+        return NT_STATUS_INVALID_CID;
+    }
+    kprintf("[thread] NtAlertThreadByThreadId(0x%x) -> ok\n", utid);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_wait_for_alert_by_thread_id(u64 address, u64 timeout_ptr) {
+    i64 rel = 0;
+    u64 tst = sys_event_timeout_to_rel(timeout_ptr, &rel);
+    u64 ticks = 0;
+    int timed;
+    if (tst == NT_STATUS_ACCESS_VIOLATION) return NT_STATUS_ACCESS_VIOLATION;
+    timed = (tst == 1);
+    if (timed && rel > 0) {
+        ticks = ((u64)rel + 9999ULL) / 10000ULL;
+        if (ticks == 0) ticks = 1;
+    }
+    if (sched_wait_alert_current(timed, ticks)) return NT_STATUS_ALERTED;
+    return NT_STATUS_TIMEOUT;
+}
+
 static u64 sys_query_information_thread(u64 handle, u64 cls, u64 buf, u64 len, u64 retlen) {
+    nt10_thread_entry_t ent;
+    nt10_thread_entry_t *e;
+    if (!resolve_thread_handle(handle, &ent)) {
+        kprintf("[NtQueryInformationThread] handle=0x%llx class=0x%llx -> INVALID_HANDLE\n", handle, cls);
+        return NT_STATUS_INVALID_HANDLE;
+    }
+    e = &ent;
+    if (cls == 0x00) { /* ThreadBasicInformation */
+        if (len < 0x30) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        if (!buf || !user_ptr_ok(buf, 0x30)) return NT_STATUS_ACCESS_VIOLATION;
+        memset((void *)buf, 0, 0x30);
+        *(volatile u32 *)(buf + 0x00) = e->alive ? 0u : (u32)e->exit_code;
+        *(volatile u64 *)(buf + 0x08) = e->teb;
+        *(volatile u64 *)(buf + 0x10) = 0x100ULL;          /* UniqueProcess */
+        *(volatile u64 *)(buf + 0x18) = e->user_tid;       /* UniqueThread */
+        *(volatile u64 *)(buf + 0x20) = 1ULL;              /* AffinityMask */
+        *(volatile u32 *)(buf + 0x28) = 16;                /* Priority */
+        *(volatile u32 *)(buf + 0x2c) = 8;                 /* BasePriority */
+        if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 0x30;
+        return NT_STATUS_SUCCESS;
+    }
+    if (cls == 0x0c) { /* ThreadAmILastThread (BOOLEAN) */
+        u8 last = (sched_user_thread_count() <= 1) ? 1u : 0u;
+        if (len < 1) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        if (!buf || !user_ptr_ok(buf, 1)) return NT_STATUS_ACCESS_VIOLATION;
+        *(volatile u8 *)buf = last;
+        if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 1;
+        return NT_STATUS_SUCCESS;
+    }
+    if (cls == 0x02 || cls == 0x03) { /* Priority / BasePriority */
+        if (len < 4) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        if (!buf || !user_ptr_ok(buf, 4)) return NT_STATUS_ACCESS_VIOLATION;
+        *(volatile u32 *)buf = (cls == 0x02) ? 16u : 8u;
+        if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 4;
+        return NT_STATUS_SUCCESS;
+    }
+    if (cls == 0x04) { /* AffinityMask */
+        if (len < 8) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        if (!buf || !user_ptr_ok(buf, 8)) return NT_STATUS_ACCESS_VIOLATION;
+        *(volatile u64 *)buf = 1ULL;
+        if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 8;
+        return NT_STATUS_SUCCESS;
+    }
+    if (cls == 0x07) { /* ThreadTimes */
+        if (len < 0x40) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        if (!buf || !user_ptr_ok(buf, 0x40)) return NT_STATUS_ACCESS_VIOLATION;
+        memset((void *)buf, 0, 0x40);
+        if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 0x40;
+        return NT_STATUS_SUCCESS;
+    }
+    if (cls == 0x11) { /* ThreadHideFromDebugger */
+        if (len < 1) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        if (!buf || !user_ptr_ok(buf, 1)) return NT_STATUS_ACCESS_VIOLATION;
+        *(volatile u8 *)buf = 0;
+        if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 1;
+        return NT_STATUS_SUCCESS;
+    }
     if (cls == 0x2a) { /* ThreadDynamicCodePolicyInfo */
         if (buf && user_ptr_ok(buf, 4) && len >= 4) *(volatile u32 *)buf = 0;
         if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 4;
@@ -3997,17 +4296,34 @@ static void sys_terminate_process(u64 handle, u64 exit_status) {
 }
 
 /* NtTerminateThread(ThreadHandle, ExitStatus) - 0x53.
- * NT10 user mode runs one thread per process today; terminating the current
- * thread abandons its owned mutants and then exits the process (Windows exits
- * the process when its last thread terminates). */
+ * Ring3 worker threads really exit via thread_exit (their exit event is
+ * signaled and other threads keep running); terminating the main thread keeps
+ * the historical process-exit behavior (Windows exits a process when its last
+ * thread terminates). */
 static u64 sys_terminate_thread(u64 handle, u64 exit_status) {
-    u32 tid = (u32)sched_current_tid();
-    u32 ab = nt10_kobj_abandon_thread(tid);
-    kprintf("[syscall] NtTerminateThread (#0x53): handle=0x%llx exit_status=%llu tid=%u abandoned=%u\n",
-            handle, exit_status, (u64)tid, (u64)ab);
-    if (handle == (u64)-2 || handle == (u64)-1 || handle == 0 || handle == (u64)tid) {
-        sys_terminate_process(0, exit_status);
+    u32 cur = (u32)sched_current_tid();
+    u32 tid = cur;
+    nt10_thread_entry_t ent;
+    if (handle == 0 || handle == (u64)-1 || handle == (u64)-2) {
+        tid = cur;
+    } else if (resolve_thread_handle(handle, &ent)) {
+        tid = ent.tid;
     }
+    if (tid == cur) {
+        u32 ab = nt10_kobj_abandon_thread(tid);
+        kprintf("[syscall] NtTerminateThread (#0x53): handle=0x%llx exit_status=%llu tid=%u abandoned=%u\n",
+                handle, exit_status, (u64)tid, (u64)ab);
+        if (cur == 0) {
+            sys_terminate_process(0, exit_status);
+            return NT_STATUS_SUCCESS;
+        }
+        sched_exit_current_thread(exit_status);
+        return NT_STATUS_SUCCESS;
+    }
+    kprintf("[syscall] NtTerminateThread (#0x53): remote handle=0x%llx exit_status=%llu tid=%u (current=%u)\n",
+            handle, exit_status, (u64)tid, (u64)cur);
+    (void)nt10_kobj_abandon_thread(tid);
+    (void)sched_terminate_thread_by_tid(tid, exit_status);
     return NT_STATUS_SUCCESS;
 }
 
@@ -4349,6 +4665,9 @@ static u64 sys_dyn_get_module_filename(u64 hmod, u64 buf_ptr, u64 size_chars) {
     char full[160];
     unsigned k = 0, total, j;
     if (!buf_ptr || size_chars < 2) return 0;
+    /* Windows GetModuleFileNameW(NULL) resolves to the main executable;
+     * Chromium PathService::Get(FILE_EXE) depends on this. */
+    if (!hmod) hmod = pe_find_module("python.exe");
     for (i = 0; i < n; i++) {
         if (!pe_module_get(i, &mname, &base, &msize, &entry)) break;
         if (base == hmod) break;
@@ -4420,6 +4739,9 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x4b: return NT_STATUS_SUCCESS; /* NtFlushBuffersFile */
     case 0x07: return sys_device_io_control(a1, a2, a3, a4, a5, a6);
     case 0x04: return sys_wait_single(a1, a2, a3); /* NtWaitForSingleObject */
+    case 0xc2: return sys_create_thread_ex(a1, a2, a3, a4, a5, a6, g_syscall_arg7); /* NtCreateThreadEx */
+    case 0x70: return sys_alert_thread_by_thread_id(a1); /* NtAlertThreadByThreadId */
+    case 0x1d1: return sys_wait_for_alert_by_thread_id(a1, a2); /* NtWaitForAlertByThreadId */
     case 0x06: return sys_read_file(a1, a2, a3, a4, a5, a6);
     case 0x08: return sys_write_file(a1, a2, a3, a4, a5, a6);
     case 0x3d: return sys_query_attributes_file(a1, a2);
@@ -4431,6 +4753,11 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x3e: return sys_clear_event(a1); /* NtClearEvent */
     case 0x40: return sys_open_event(a1, a2, a3); /* NtOpenEvent */
     case 0x13e: return sys_pulse_event(a1, a2); /* NtPulseEvent */
+    case 0xc3: return sys_create_timer(a1, a2, a3, a4); /* NtCreateTimer */
+    case 0x62: return sys_set_timer(a1, a2, a3, a4, a5, a6, g_syscall_arg7); /* NtSetTimer */
+    case 0x61: return sys_cancel_timer(a1, a2); /* NtCancelTimer */
+    case 0x38: return sys_query_timer(a1, a2, a3, a4, a5); /* NtQueryTimer */
+    case 0x1b0: return sys_set_timer_ex(a1, a2, a3, a4); /* NtSetTimerEx */
     case 0x179: return sys_reset_event(a1, a2); /* NtResetEvent */
     case 0x0F: return sys_close(a1);
     case 0x12: return sys_open_key(a1, a2, a3, 0);

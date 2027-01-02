@@ -195,18 +195,36 @@ nt10_probe_int3:
     ret
 
 
-/* void nt10_enter_ring3(u64 entry RCX, u64 user_rsp RDX, u64 teb_va R8) */
+/* void nt10_enter_ring3(u64 entry RCX, u64 user_rsp RDX, u64 teb_va R8)
+ * Enter ring3 on the current thread context (used by the bootstrap/main thread
+ * and ring3 selftest). Also seeds the per-thread user context used by syscalls. */
 .globl nt10_enter_ring3
 nt10_enter_ring3:
     cli
-    movq %rcx, %r9       /* save entry RIP (RCX is clobbered by wrmsr) */
-    movq %rdx, %r10      /* save user RSP */
+    movq %rcx, %r9       /* entry RIP */
+    movq %rdx, %r10      /* user RSP */
+    movq %r8, %r11       /* TEB VA */
+    movq g_syscall_ctx_cur(%rip), %rax
+    testq %rax, %rax
+    jz 1f
+    movq %r10, 0x00(%rax)
+    movq %r9, 0x08(%rax)
+    movq $0x202, 0x10(%rax)
+    movq %r11, 0x60(%rax)
+    movq $0, 0x68(%rax)
+    movl $0, 0x70(%rax)
+    movl $1, 0x74(%rax)
+1:
+    movq %r10, g_syscall_user_rsp(%rip)
+    movq %r9, g_syscall_user_rip(%rip)
+    movq $0x202, g_syscall_user_rflags(%rip)
+    movq %r11, %r8
     movw $0x1B, %ax
     movw %ax, %ds
     movw %ax, %es
     movw %ax, %fs
     movw %ax, %gs
-    /* IA32_GS_BASE = user TEB; IA32_KERNEL_GS_BASE = 0 (kernel side placeholder) */
+    /* IA32_GS_BASE = user TEB; IA32_KERNEL_GS_BASE = 0 */
     movl $0xC0000101, %ecx
     movq %r8, %rax
     xorl %edx, %edx
@@ -222,48 +240,124 @@ nt10_enter_ring3:
     pushq %r9            /* RIP */
     iretq
 
-/* Windows x64 syscall entry: RAX=nr, R10=a1, RDX=a2, R8=a3; SYSCALL saved
- * user RIP in RCX and RFLAGS in R11. Returns via SYSRETQ. */
+/* void nt10_start_user_thread(u64 rip RCX, u64 rsp RDX, u64 teb R8,
+ *                              u64 arg1 R9, u64 arg2 [rsp+0x28])
+ * Start a freshly scheduled ring3 thread directly at RIP (RtlUserThreadStart)
+ * with Windows x64 args RCX=arg1, RDX=arg2. Mirrors nt10_enter_ring3 but
+ * seeds a new user context and loads the initial argument registers. */
+.globl nt10_start_user_thread
+nt10_start_user_thread:
+    cli
+    movq %rcx, %r11      /* entry RIP */
+    movq %rdx, %r10      /* user RSP */
+    movq 0x28(%rsp), %r12 /* arg2 (5th C arg) */
+    movq g_syscall_ctx_cur(%rip), %rax
+    testq %rax, %rax
+    jz 1f
+    movq %r10, 0x00(%rax)
+    movq %r11, 0x08(%rax)
+    movq $0x202, 0x10(%rax)
+    movq %r8, 0x60(%rax)
+    movq $0, 0x68(%rax)
+    movl $0, 0x70(%rax)
+    movl $1, 0x74(%rax)
+1:
+    movq %r10, g_syscall_user_rsp(%rip)
+    movq %r11, g_syscall_user_rip(%rip)
+    movq $0x202, g_syscall_user_rflags(%rip)
+    /* Load the 64-bit data selectors FIRST: mov to %gs resets the GS base
+     * to the descriptor base (0), so the wrmsr that installs the TEB GS base
+     * must come afterwards. */
+    movw $0x1B, %ax
+    movw %ax, %ds
+    movw %ax, %es
+    movw %ax, %fs
+    movw %ax, %gs
+    movl $0xC0000101, %ecx
+    movq %r8, %rax
+    xorl %edx, %edx
+    wrmsr
+    movl $0xC0000102, %ecx
+    xorl %eax, %eax
+    xorl %edx, %edx
+    wrmsr
+    movq %r9, %rcx       /* arg1 = StartRoutine */
+    movq %r12, %rdx      /* arg2 = StartContext */
+    pushq $0x1B
+    pushq %r10
+    pushq $0x202
+    pushq $0x23
+    pushq %r11
+    iretq
+
+/* FXSAVE/FXRSTOR per user thread (512-byte, 16-byte aligned buffers). */
+.globl nt10_fpu_save
+nt10_fpu_save:
+    fxsave64 (%rcx)
+    ret
+.globl nt10_fpu_restore
+nt10_fpu_restore:
+    fxrstor64 (%rcx)
+    ret
+
+/* Windows x64 syscall entry: RAX=nr, R10=a1, RDX=a2, R8=a3, R9=a4;
+ * user args 5/6/7 at [user_rsp+0x28/+0x30/+0x38]. SYSCALL saved user RIP in
+ * RCX and RFLAGS in R11. Per-thread state lives in g_syscall_ctx_cur so
+ * multiple ring3 threads can block in syscalls independently. Returns via
+ * SYSRETQ. */
 .globl nt10_syscall_entry
 nt10_syscall_entry:
     swapgs                    /* GS -> kernel GS base while in kernel */
-    movq %rsp, g_syscall_user_rsp(%rip)
-    movq %rcx, g_syscall_user_rip(%rip)
     movq %r11, g_syscall_user_rflags(%rip)
-    movq %rbx, g_syscall_saved_regs+0(%rip)
-    movq %rbp, g_syscall_saved_regs+8(%rip)
-    movq %rdi, g_syscall_saved_regs+16(%rip)
-    movq %rsi, g_syscall_saved_regs+24(%rip)
-    movq %r12, g_syscall_saved_regs+32(%rip)
-    movq %r13, g_syscall_saved_regs+40(%rip)
-    movq %r14, g_syscall_saved_regs+48(%rip)
-    movq %r15, g_syscall_saved_regs+56(%rip)
-    lea g_syscall_kstack_top(%rip), %rsp
+    movq %rcx, g_syscall_user_rip(%rip)
+    movq %rsp, g_syscall_user_rsp(%rip)
+    movq g_syscall_ctx_cur(%rip), %r11
+    movq %rsp, 0x00(%r11)
+    movq %rcx, 0x08(%r11)
+    movq g_syscall_user_rflags(%rip), %rcx
+    movq %rcx, 0x10(%r11)
+    movq %rbx, 0x18(%r11)
+    movq %rbp, 0x20(%r11)
+    movq %rdi, 0x28(%r11)
+    movq %rsi, 0x30(%r11)
+    movq %r12, 0x38(%r11)
+    movq %r13, 0x40(%r11)
+    movq %r14, 0x48(%r11)
+    movq %r15, 0x50(%r11)
+    movl $1, 0x70(%r11)       /* in_syscall = 1 */
+    movq 0x58(%r11), %rsp     /* per-thread kernel stack top */
     andq $-16, %rsp
-    subq $0x40, %rsp          /* shadow + a4/a5/a6 stack slots */
-    movl %eax, %ecx           /* nr -> C arg0 (RCX) */
-    movq g_syscall_user_rsp(%rip), %r11
-    movq 0x28(%r11), %rax     /* user arg5 */
-    movq %rax, 0x28(%rsp)
-    movq 0x30(%r11), %rax     /* user arg6 */
-    movq %rax, 0x30(%rsp)
+    subq $0x50, %rsp          /* shadow + a4..a7 stack slots */
+    movq 0x00(%r11), %rcx     /* saved user rsp */
+    movq 0x38(%rcx), %rdi     /* user arg7 */
+    movq %rdi, 0x68(%r11)
+    movq %rdi, g_syscall_arg7(%rip)
+    movq %rdi, 0x38(%rsp)
+    movq 0x28(%rcx), %rdi     /* user arg5 */
+    movq %rdi, 0x28(%rsp)
+    movq 0x30(%rcx), %rdi     /* user arg6 */
+    movq %rdi, 0x30(%rsp)
     movq %r9, 0x20(%rsp)      /* syscall arg4 -> C arg4 */
     movq %r8, %r9             /* arg3 -> C arg3 */
     movq %rdx, %r8            /* arg2 -> C arg2 */
     movq %r10, %rdx           /* arg1 -> C arg1 */
+    movl %eax, %ecx           /* nr -> C arg0 */
     call KiSystemService
-    movq g_syscall_saved_regs+0(%rip), %rbx
-    movq g_syscall_saved_regs+8(%rip), %rbp
-    movq g_syscall_saved_regs+16(%rip), %rdi
-    movq g_syscall_saved_regs+24(%rip), %rsi
-    movq g_syscall_saved_regs+32(%rip), %r12
-    movq g_syscall_saved_regs+40(%rip), %r13
-    movq g_syscall_saved_regs+48(%rip), %r14
-    movq g_syscall_saved_regs+56(%rip), %r15
-    movq g_syscall_user_rip(%rip), %rcx
-    movq g_syscall_user_rflags(%rip), %r11
-    movq g_syscall_user_rsp(%rip), %rsp
+    movq g_syscall_ctx_cur(%rip), %rdi
+    movq 0x18(%rdi), %rbx
+    movq 0x20(%rdi), %rbp
+    movq 0x30(%rdi), %rsi
+    movq 0x38(%rdi), %r12
+    movq 0x40(%rdi), %r13
+    movq 0x48(%rdi), %r14
+    movq 0x50(%rdi), %r15
+    movq 0x08(%rdi), %rcx
+    movq 0x10(%rdi), %r11
+    movq 0x00(%rdi), %rsp
+    cli
     swapgs                    /* restore user GS (TEB) before ring3 return */
+    movl $0, 0x70(%rdi)       /* in_syscall = 0 */
+    movq 0x28(%rdi), %rdi
     sysretq
 
 /* ---- Exception / IRQ entry stubs ---- */
@@ -431,6 +525,7 @@ g_syscall_user_rsp:
 .globl g_syscall_user_rip
 g_syscall_user_rip:
     .skip 8
+.globl g_syscall_user_rflags
 g_syscall_user_rflags:
     .skip 8
 .align 8

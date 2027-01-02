@@ -182,8 +182,46 @@ void sched_wake_waiters_locked(void *obj, int wake_all);
 int thread_create(const char *name, u64 (*entry)(void *), void *arg, int priority);
 int thread_join(int tid, u64 *exit_code);
 int sched_current_tid(void);
+int sched_user_thread_count(void);
 u64 sched_context_switches(void);
 u64 sched_preemptions(void);
+
+/* Per-thread ring3 user context (shared by arch.S syscall entry/exit). */
+typedef struct nt10_uctx {
+    u64 user_rsp;          /* 0x00 */
+    u64 user_rip;          /* 0x08 */
+    u64 user_rflags;       /* 0x10 */
+    u64 saved_regs[8];     /* 0x18: rbx rbp rdi rsi r12 r13 r14 r15 */
+    u64 kstack_top;        /* 0x58 */
+    u64 teb_va;            /* 0x60 */
+    u64 arg7;              /* 0x68 */
+    u32 in_syscall;        /* 0x70 */
+    u32 is_user;           /* 0x74 */
+} nt10_uctx_t;
+
+extern nt10_uctx_t *g_syscall_ctx_cur;
+extern u64 g_syscall_arg7;
+int sched_create_user_thread(const char *name, u64 start_routine, u64 start_context,
+                             u64 user_stack_top, u64 teb_va, u32 user_tid,
+                             u64 thread_handle, u32 *out_tid);
+void sched_bind_main_user(u64 teb_va, u32 user_tid);
+int sched_terminate_thread_by_tid(u32 tid, u64 exit_status);
+void sched_exit_current_thread(u64 exit_status) __attribute__((noreturn));
+u32 sched_user_tid_of_tid(u32 tid);
+int sched_tid_from_user_tid(u32 user_tid, u32 *out_tid);
+u32 sched_user_tid_from_handle(u64 handle);
+u64 sched_thread_teb(u32 tid);
+u64 sched_thread_kstack_top(u32 tid);
+int sched_thread_alive(u32 tid);
+int sched_alert_user_tid(u32 user_tid);
+u64 sched_wait_alert_current(int timed, u64 timeout_ticks);
+int sched_set_thread_exit_event(u32 tid, void *event_obj);
+void nt10_thread_exit_notify(u32 tid, u64 exit_code);
+u64 ps_init_new_thread_teb(u64 teb, u64 stack_base, u64 stack_limit, u32 user_tid);
+void nt10_fpu_save(void *area);
+void nt10_fpu_restore(void *area);
+void nt10_enter_ring3(u64 entry, u64 user_rsp, u64 teb_va);
+void nt10_start_user_thread(u64 rip, u64 rsp, u64 teb_va, u64 arg1, u64 arg2);
 
 /* syscall.c */
 u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6);

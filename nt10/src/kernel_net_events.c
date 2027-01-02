@@ -30,6 +30,7 @@ extern u32 KeWaitForSingleObject(void *obj, u32 reason, u8 mode, u8 alertable, u
 #define KOBJ_KIND_SEMAPHORE 2u
 #define KOBJ_KIND_MUTANT 3u
 #define KOBJ_KIND_IO_COMPLETION 4u
+#define KOBJ_KIND_TIMER 5u
 #define KOBJ_NAME_MAX 48
 #define KOBJ_IOCP_MAX 16
 #define KOBJ_IOCP_QUEUE_MAX 128
@@ -56,6 +57,10 @@ typedef struct nt10_kobj {
     u32 abandoned;
     /* KOBJ_KIND_IO_COMPLETION payload */
     u32 iocp_idx;
+    /* KOBJ_KIND_TIMER payload (Windows waitable timer; KEVENT-compatible header) */
+    u64 timer_due_tick;
+    u32 timer_period_ms;
+    volatile u32 timer_armed;
 } nt10_kobj;
 
 typedef struct {
@@ -156,7 +161,8 @@ static int kobj_valid(const nt10_kobj *o)
 {
     return o && o->magic == KOBJ_MAGIC && o->in_use &&
            (o->kind == KOBJ_KIND_EVENT || o->kind == KOBJ_KIND_SEMAPHORE ||
-            o->kind == KOBJ_KIND_MUTANT || o->kind == KOBJ_KIND_IO_COMPLETION);
+            o->kind == KOBJ_KIND_MUTANT || o->kind == KOBJ_KIND_IO_COMPLETION ||
+            o->kind == KOBJ_KIND_TIMER);
 }
 static int kobj_is_event(const nt10_kobj *o)
 {
@@ -173,6 +179,22 @@ static int kobj_is_mutant(const nt10_kobj *o)
 static int kobj_is_iocp(const nt10_kobj *o)
 {
     return kobj_valid(o) && o->kind == KOBJ_KIND_IO_COMPLETION;
+}
+static int kobj_is_timer(const nt10_kobj *o)
+{
+    return kobj_valid(o) && o->kind == KOBJ_KIND_TIMER;
+}
+static int kobj_is_waitsig(const nt10_kobj *o)
+{
+    return kobj_valid(o) && (o->kind == KOBJ_KIND_EVENT || o->kind == KOBJ_KIND_TIMER);
+}
+static u64 kobj_rel_to_ticks(i64 rel)
+{
+    u64 inc = g_timer_hz ? (10000000ULL / g_timer_hz) : 100000ULL;
+    if (rel < 0) rel = -rel;
+    if (rel == 0) return 0;
+    u64 t = ((u64)rel + inc - 1) / inc;
+    return t ? t : 1;
 }
 
 static void kobj_release_iocp_locked(nt10_kobj *o)
@@ -472,7 +494,7 @@ static u32 kobj_wait_sem(nt10_kobj *o, const i64 *rel_timeout_100ns)
     u64 deadline = 0;
     if (has_tmo) {
         if (rel < 0) rel = -rel;
-        u64 ticks = (u64)((rel + 9999) / 10000);
+        u64 ticks = kobj_rel_to_ticks(rel);
         if (ticks == 0 && rel > 0) ticks = 1;
         deadline = g_ticks + ticks;
     }
@@ -647,7 +669,7 @@ static u32 kobj_wait_mutant(nt10_kobj *o, const i64 *rel_timeout_100ns)
     u32 tid = kobj_cur_tid();
     if (has_tmo) {
         if (rel < 0) rel = -rel;
-        u64 ticks = (u64)((rel + 9999) / 10000);
+        u64 ticks = kobj_rel_to_ticks(rel);
         if (ticks == 0 && rel > 0) ticks = 1;
         deadline = g_ticks + ticks;
     }
@@ -682,7 +704,7 @@ u32 nt10_kobj_wait(nt10_kobj *o, const i64 *rel_timeout_100ns)
     if (!kobj_valid(o)) return 0xC0000008u; /* STATUS_INVALID_HANDLE */
     if (o->kind == KOBJ_KIND_SEMAPHORE) return kobj_wait_sem(o, rel_timeout_100ns);
     if (o->kind == KOBJ_KIND_MUTANT) return kobj_wait_mutant(o, rel_timeout_100ns);
-    if (o->kind != KOBJ_KIND_EVENT) return 0xC000000Du; /* not a waitable sync object */
+    if (o->kind != KOBJ_KIND_EVENT && o->kind != KOBJ_KIND_TIMER) return 0xC000000Du; /* not a waitable sync object */
     if (rel_timeout_100ns) {
         i64 v = *rel_timeout_100ns;
         if (v < 0) v = -v;
@@ -704,7 +726,7 @@ u32 nt10_kobj_wait_handle(u64 handle, const i64 *rel_timeout_100ns)
 
 static int kobj_ready_for(nt10_kobj *o, u32 tid)
 {
-    if (kobj_is_event(o)) return KeReadStateEvent(o) != 0;
+    if (kobj_is_waitsig(o)) return KeReadStateEvent(o) != 0;
     if (kobj_is_sem(o)) return __atomic_load_n(&o->sem_count, __ATOMIC_ACQUIRE) > 0;
     if (kobj_is_mutant(o)) return !o->own_valid || o->owner_tid == tid;
     return 0;
@@ -717,7 +739,7 @@ static int kobj_ready_for(nt10_kobj *o, u32 tid)
 static int kobj_acquire_ready(nt10_kobj *o, u32 tid, int *abandoned_out)
 {
     if (abandoned_out) *abandoned_out = 0;
-    if (kobj_is_event(o)) {
+    if (kobj_is_waitsig(o)) {
         u64 zero = 0;
         return KeWaitForSingleObject(o, 0, 0, 0, &zero) == 0;
     }
@@ -756,7 +778,7 @@ u32 nt10_kobj_wait_multi(const u64 *handles, u32 count, u8 wait_all,
         rel = *rel_timeout_100ns;
         if (rel < 0) rel = -rel;
         has_tmo = 1;
-        u64 ticks = (u64)((rel + 9999) / 10000);
+        u64 ticks = kobj_rel_to_ticks(rel);
         if (ticks == 0 && rel > 0) ticks = 1;
         deadline = g_ticks + ticks;
     }
@@ -858,6 +880,136 @@ u32 nt10_kobj_wait_multi(const u64 *handles, u32 count, u8 wait_all,
     }
     for (u32 i = 0; i < count; i++) nt10_kobj_put(objs[i]);
     return st;
+}
+
+/* ---------------- waitable timer objects (KOBJ_KIND_TIMER) ---------------- */
+/* Windows waitable-timer semantics (CreateWaitableTimerExW ->
+ * NtCreateTimer + NtSetTimer + NtWaitForSingleObject): the timer is a
+ * KEVENT-compatible synchronization/notification object whose signal state is
+ * raised by the PIT tick (sched_tick -> nt10_kobj_timer_tick) when DueTime
+ * elapses.  Period != 0 re-arms the timer; SetTimer/CancelTimer work. */
+u64 nt10_kobj_create_timer(u32 timer_type, const char *name)
+{
+    if (timer_type > 1) return 0;
+    if (name && name[0] && kobj_strlen(name) >= KOBJ_NAME_MAX) return 0;
+    if (name && name[0] && kobj_find_by_name(name)) return 0;
+    for (u32 i = 0; i < KOBJ_MAX_OBJECTS; i++) {
+        nt10_kobj *o = &g_kobjs[i];
+        if (o->in_use || o->refs) continue;
+        memset(o, 0, sizeof(*o));
+        KeInitializeEvent(o, timer_type, 0);
+        o->magic = KOBJ_MAGIC;
+        o->kind = KOBJ_KIND_TIMER;
+        o->in_use = 1;
+        o->refs = 0;
+        o->timer_due_tick = 0;
+        o->timer_period_ms = 0;
+        o->timer_armed = 0;
+        if (name) kobj_name_copy(o->name, name);
+        u64 h = kobj_handle_alloc(o);
+        if (!h) {
+            o->in_use = 0;
+            o->magic = 0;
+            return 0;
+        }
+        return h;
+    }
+    return 0;
+}
+
+extern u64 KeQuerySystemTime(u64 *out);
+
+static void kobj_timer_fire_locked(nt10_kobj *o)
+{
+    o->signal = 1;
+    sched_wake_waiters_locked(o, o->type == 0 ? 1 : 0);
+    kobj_wake_multi_waiters_locked(o);
+}
+
+u32 nt10_kobj_set_timer(u64 handle, i64 due_100ns, u32 period_ms, u32 *prev_state)
+{
+    nt10_kobj *o = kobj_ref_any(handle);
+    if (!o) return 0xC0000008u;
+    if (!kobj_is_timer(o)) { nt10_kobj_put(o); return 0xC0000008u; }
+    u64 flags = kobj_irq_save();
+    if (prev_state) *prev_state = o->signal ? 1u : 0u;
+    o->signal = 0;
+    o->timer_armed = 0;
+    o->timer_due_tick = 0;
+    o->timer_period_ms = period_ms;
+    i64 rel = due_100ns;
+    if (rel > 0) {
+        /* Absolute NT FILETIME (100ns since 1601) */
+        u64 now = 0;
+        (void)KeQuerySystemTime(&now);
+        rel = (rel > (i64)now) ? -(rel - (i64)now) : 0;
+    } else if (rel < 0) {
+        rel = -rel;
+    }
+    if (rel == 0) {
+        if (period_ms) {
+            u64 pt = ((u64)period_ms * g_timer_hz + 999ULL) / 1000ULL;
+            if (pt == 0) pt = 1;
+            o->timer_due_tick = g_ticks + pt;
+            o->timer_armed = 1;
+        }
+        kobj_timer_fire_locked(o);
+        kobj_irq_restore(flags);
+        nt10_kobj_put(o);
+        return 0;
+    }
+    u64 ticks = kobj_rel_to_ticks(rel);
+    if (ticks == 0) ticks = 1;
+    o->timer_due_tick = g_ticks + ticks;
+    o->timer_armed = 1;
+    kobj_irq_restore(flags);
+    nt10_kobj_put(o);
+    return 0;
+}
+
+u32 nt10_kobj_cancel_timer(u64 handle, u32 *prev_state)
+{
+    nt10_kobj *o = kobj_ref_any(handle);
+    if (!o) return 0xC0000008u;
+    if (!kobj_is_timer(o)) { nt10_kobj_put(o); return 0xC0000008u; }
+    u64 flags = kobj_irq_save();
+    if (prev_state) *prev_state = o->signal ? 1u : 0u;
+    o->timer_armed = 0;
+    o->timer_period_ms = 0;
+    o->timer_due_tick = 0;
+    kobj_irq_restore(flags);
+    nt10_kobj_put(o);
+    return 0;
+}
+
+u32 nt10_kobj_query_timer(u64 handle, u32 *state_out)
+{
+    nt10_kobj *o = kobj_ref_any(handle);
+    if (!o) return 0xC0000008u;
+    if (!kobj_is_timer(o)) { nt10_kobj_put(o); return 0xC0000008u; }
+    u32 st = o->signal ? 2u : (o->timer_armed ? 1u : 0u);
+    if (state_out) *state_out = st;
+    nt10_kobj_put(o);
+    return 0;
+}
+
+/* Called from sched_tick() with interrupts disabled.  Fires every armed timer
+ * whose deadline has been reached and re-arms periodic timers. */
+void nt10_kobj_timer_tick(u64 now_ticks)
+{
+    for (u32 i = 0; i < KOBJ_MAX_OBJECTS; i++) {
+        nt10_kobj *o = &g_kobjs[i];
+        if (!kobj_is_timer(o) || !o->timer_armed) continue;
+        if ((i64)(now_ticks - o->timer_due_tick) < 0) continue;
+        if (o->timer_period_ms) {
+            u64 pt = ((u64)o->timer_period_ms * g_timer_hz + 999ULL) / 1000ULL;
+            if (pt == 0) pt = 1;
+            o->timer_due_tick = now_ticks + pt;
+        } else {
+            o->timer_armed = 0;
+        }
+        kobj_timer_fire_locked(o);
+    }
 }
 
 u32 nt10_kobj_wait_block_probe(void)
@@ -1029,7 +1181,7 @@ u32 nt10_kobj_remove_io_completion(u64 handle, const i64 *rel_timeout_100ns,
     u64 deadline = 0;
     if (has_tmo) {
         if (rel < 0) rel = -rel;
-        u64 ticks = (u64)((rel + 9999) / 10000);
+        u64 ticks = kobj_rel_to_ticks(rel);
         if (ticks == 0 && rel > 0) ticks = 1;
         deadline = g_ticks + ticks;
     }
