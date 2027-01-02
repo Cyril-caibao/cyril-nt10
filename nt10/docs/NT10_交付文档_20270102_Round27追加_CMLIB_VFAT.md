@@ -48,22 +48,30 @@
   - 三种格式全部：`MOUNT type=12/16/32 st=0x0`，三个文件 `OPEN` / `READ` 均成功且逐字节比较 `eq=1`。
 - 当前 VFAT 为内存镜像解析器，尚未接入块设备层/挂载管理器；后续配合 virtio-blk/ATA 与 VFS 挂载路径即可作为真实磁盘驱动文件系统层。
 
+## 2b. 原生 AFD 路径追加：EVENT_SELECT / ENUM_NETWORK_EVENTS 状态跟踪
+
+在 Round 27 原生 `\Device\Afd` 驱动（`src/kernel_net_afd_native.c`）基础上继续补齐两个此前返回 `STATUS_NOT_SUPPORTED` 的 IOCTL：
+- **`AFD_IO_EVENT_SELECT` (0x12087)**：按 `AFD_EVENT_SELECT_INFO` 读取 `EventObject`(u64) 和 `Events`(u32)，在 socket 上下文保存事件掩码并清除已消费掩码；传入 0/0 时按 ReactOS 语义清除选择。
+- **`AFD_IO_ENUM_NETWORK_EVENTS` (0x1208b)**：按 `AFD_ENUM_NETWORK_EVENTS_INFO`（x64 共 0x34 字节：`HANDLE Event@0`、`ULONG PollEvents@8`、`NTSTATUS EventStatus[10]@0xC`）返回当前轮询就绪位（扣除已被消费的事件），并置位 `event_disabled_mask` 模拟 ReactOS 的一次性触发屏蔽；写回 `PollEvents` 与清零的 EventStatus 数组。
+- 驱动初始化/上下文结构 `afd_native_ctx` 增加 `event_handle/event_select_mask/event_disabled_mask` 字段；内核自测在 SEND 后、RECEIVE 前验证 `EVENT_SELECT` 与 `ENUM_NETWORK_EVENTS` 能报告 `AFD_EVENT_RECEIVE` 就绪位。
+- 边界说明：`EventObject` 目前只做句柄记录；NT10 当前 `NtCreateEvent` 仍返回占位假句柄、`NtWaitForSingleObject` 仍是直接成功桩，所以尚不能真正 `KeSetEvent` 唤醒应用等待线程；`QUERY_HANDLES`/`ENUM_ADDRESS_LIST` 仍返回 `STATUS_NOT_SUPPORTED`。
+
 ## 3. 接线与修改文件
 - 新增：`src/reactos_cmlib.c`、`src/reactos_vfat.c`、`src/reactos_vfat.h`。
-- 修改：`src/reactos_hive.c`（regf 自动识别路由）、`src/reactos_registry.h`（`nt10_regf_load` 等原型）、`src/agent_selftest_kernel.c`（调用 `reactos_vfat_selftest`）、`env/agent_sources_kernel.txt`（加入 `reactos_cmlib`、`reactos_vfat`）。
+- 修改：`src/reactos_hive.c`（regf 自动识别路由）、`src/reactos_registry.h`（`nt10_regf_load` 等原型）、`src/agent_selftest_kernel.c`（调用 `reactos_vfat_selftest`）、`env/agent_sources_kernel.txt`（加入 `reactos_cmlib`、`reactos_vfat`）、`src/kernel_net_afd_native.c`（EVENT_SELECT/ENUM_NETWORK_EVENTS）。
 - 产物：`dist/nt10krnl.exe`、`dist/nt10krnl.pdb`、`dist/BOOTX64.EFI`、`dist/SHA256SUMS.txt`（`nt10krnl-esp.img` 本地产物不入 git）。
 
 ## 4. 回归验证
-- 内核 M1：`bash env/run_qemu_m1.sh` → `kernel selftest failures=0 total_ticks=174`，`NT10_SELFTEST_PASS`，`QEMU_M1_PASS`。
+- 内核 M1（最终构建）：`bash env/run_qemu_m1.sh` → `kernel selftest failures=0 total_ticks=172`，`NT10_SELFTEST_PASS`，`QEMU_M1_PASS`；CMLIB、VFAT、AFD native（含 event-select/enum-events）均 PASS。
 - SQLmap 用户态回归：`bash env/run_qemu_sqlmap.sh` → 输出 `1.10.12.501#dev`，`PYTHON_ATTEMPT_EXIT status=0`（脚本自身打印 `QEMU exit=1` 属于脚本既有行为，Python 运行成功）。
 - Edge 探针（`bash env/run_qemu_edge.sh`）：仍进入 `msedge_elf.dll` DllMain 后 `NtTerminateProcess exit_status=13`，无 `NT10_USER_EXCEPTION`；完整 Edge 仍未启动。
 - Nmap 探针（`bash env/run_qemu_nmap.sh`）：`nmap.exe` 仍为 PE32 I386，`RESULT=UNSUPPORTED_MACHINE`；无 WoW64/32 位子系统，仍不能运行。
 
 ## 5. 产物哈希（最终构建）
-- `dist/nt10krnl.exe`：1,181,840 字节，SHA256 `50158219341b5ecb199d7274ab649e1933fe42eda9559f630511d7425c4ed314`
-- `dist/nt10krnl.pdb`：528,384 字节，SHA256 `7c21282274ec8a756e6b3f9c29a60b654bdee4372f814e37a10dacb82f134efe`
-- `dist/BOOTX64.EFI`：17,125 字节，SHA256 `881894826980f1c2ac6e2ae5b96651e40c576459c43f15a26602f50a921d9d92`
-- `dist/nt10krnl-esp.img`：134,217,728 字节，SHA256 `56a6765aeb5505a4641fe2dc3c15906386be9df16be284267412edf9d342decf`
+- `dist/nt10krnl.exe`：1,182,352 字节，SHA256 `0bba520a37cd0db7135de17bfb69c8588ed58c0b473285bc2e51299eddbb785a`
+- `dist/nt10krnl.pdb`：528,384 字节，SHA256 `7974b8b7f67a0e6471e8155be034cef82b280a925e572d2f7dcdf33ce984ff1f`
+- `dist/BOOTX64.EFI`：17,125 字节，SHA256 `c8439e1b599501eb6c27e31424560814d8dc8ff97105f58f96a1252983eaacf8`
+- `dist/nt10krnl-esp.img`：134,217,728 字节，SHA256 `6aa53018285c1d976e2be4c2e3ed56d14465d69d8d7b8a189b7e0cd9daac0cdd`
 - PE 指标：节 33、导出 3333（原版 3091）、异常函数 1537、重定位 10490（65 块，原版 10078）。
 
 ## 6. 对照缺口清单自查
@@ -77,7 +85,7 @@
 - [ ] Nmap 运行：官方 `nmap.exe` 为 PE32 i386，需 WoW64/32 位子系统与 32 位依赖 DLL，尚未实现。
 - [ ] 真实 SYSTEM hive 默认开机加载到内核注册表树（需扩容内核堆或分页加载）。
 - [ ] VFAT 接入真实块设备（virtio-blk/ATA）与 VFS/挂载管理器。
-- [ ] AFD `EVENT_SELECT`/`QUERY_HANDLES`/QoS/`SIZE_*` 等高级 IOCTL；真实内核事件对象 signal。
+- [ ] AFD `EVENT_SELECT`/`ENUM_NETWORK_EVENTS` 已做状态跟踪（未接真实可等待事件 signal）；`QUERY_HANDLES`/`ENUM_ADDRESS_LIST`/QoS/`SIZE_*` 等高级 IOCTL 仍缺。
 - [ ] virtio-net、MSI/SCM/WMI、完整 CMLIB hive 写回（regf 保存）等。
 
 ## 7. 备注

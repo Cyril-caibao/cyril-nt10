@@ -12,7 +12,9 @@
  *   RECEIVE_DATAGRAM, SEND, SEND_DATAGRAM, POLL, PARTIAL_DISCONNECT,
  *   GET_ADDRESS, GET_REMOTE_ADDRESS, QUERY_RECEIVE_INFO, GET_CONTEXT,
  *   SET_CONTEXT, SET_INFORMATION, GET_INFORMATION, NO_OPERATION.
- * Unimplemented AFD surface (EVENT_SELECT/TDI handles/connect blobs) returns
+ * Partially implemented AFD surface: EVENT_SELECT/ENUM_NETWORK_EVENTS keep
+ * per-socket event mask and report current poll-ready bits; TDI handles/connect
+ * blobs still return
  * STATUS_NOT_SUPPORTED instead of faking results.
  */
 #include "nt10.h"
@@ -94,6 +96,9 @@ typedef struct afd_native_ctx {
     u32 circular_queueing;
     u32 report_port_unreachable;
     u32 report_network_unreachable;
+    u64 event_handle;          /* AFD_EVENT_SELECT EventObject (bookkeeping) */
+    u32 event_select_mask;     /* AFD_EVENT_SELECT Events */
+    u32 event_disabled_mask;   /* events consumed by ENUM_NETWORK_EVENTS */
 } afd_native_ctx;
 
 static PDEVICE_OBJECT g_afd_dev;
@@ -559,6 +564,37 @@ static NTSTATUS afd_ioctl_receive_datagram(PIRP irp, afd_native_ctx *c, u8 *inbu
     return afd_done(irp, STATUS_SUCCESS, copied);
 }
 
+static NTSTATUS afd_ioctl_event_select(PIRP irp, afd_native_ctx *c, u8 *inbuf, u32 inlen)
+{
+    if (!inbuf || inlen < 16) return afd_done(irp, STATUS_INVALID_PARAMETER, 0);
+    u64 evh = rd64(inbuf + 0);
+    u32 mask = rd32(inbuf + 8);
+    if (evh && mask) {
+        c->event_handle = evh;
+        c->event_select_mask = mask;
+    } else {
+        c->event_handle = 0;
+        c->event_select_mask = 0;
+    }
+    c->event_disabled_mask = 0;
+    return afd_done(irp, STATUS_SUCCESS, 0);
+}
+
+static NTSTATUS afd_ioctl_enum_network_events(PIRP irp, afd_native_ctx *c,
+                                              u8 *outbuf, u32 outlen)
+{
+    if (!outbuf || outlen < 0x34) return afd_done(irp, STATUS_BUFFER_TOO_SMALL, 0x34);
+    afd_poll_once();
+    u32 state = afd_events_to_poll(afd_get_events(c->endpoint));
+    u32 visible = state & ~c->event_disabled_mask;
+    /* struct AFD_ENUM_NETWORK_EVENTS_INFO (x64): HANDLE Event@0, ULONG PollEvents@8,
+       NTSTATUS EventStatus[10]@0xC, total 0x34 */
+    wr32(outbuf + 8, visible);
+    for (u32 i = 0; i < 10; i++) wr32(outbuf + 0xC + i * 4, 0);
+    c->event_disabled_mask |= visible & c->event_select_mask;
+    return afd_done(irp, STATUS_SUCCESS, 0x34);
+}
+
 static NTSTATUS afd_ioctl_poll(PIRP irp, u8 *buf, u32 buflen)
 {
     if (!buf || buflen < 0x20) return afd_done(irp, STATUS_INVALID_PARAMETER, 0);
@@ -751,8 +787,8 @@ static NTSTATUS afd_ioctl_dispatch(PIRP irp, u32 code, u8 *inbuf, u32 inlen,
     case AFD_IO_SET_INFORMATION: return afd_ioctl_set_info(irp, c, inbuf, inlen);
     case AFD_IO_GET_INFORMATION: return afd_ioctl_get_info(irp, c, inbuf, inlen, outbuf, outlen);
     case AFD_IO_NO_OPERATION: return afd_done(irp, STATUS_SUCCESS, 0);
-    case AFD_IO_EVENT_SELECT:
-    case AFD_IO_ENUM_NETWORK_EVENTS:
+    case AFD_IO_EVENT_SELECT: return afd_ioctl_event_select(irp, c, inbuf, inlen);
+    case AFD_IO_ENUM_NETWORK_EVENTS: return afd_ioctl_enum_network_events(irp, c, outbuf, outlen);
     case AFD_IO_QUERY_HANDLES:
     case AFD_IO_ENUM_ADDRESS_LIST:
         return afd_done(irp, STATUS_NOT_SUPPORTED, 0);
@@ -953,6 +989,19 @@ int afd_native_selftest(void)
         st = afd_test_ioctl(cli, AFD_IO_SEND, in, 24, 0, 0, &info);
         if (!NT_SUCCESS(st) || info != 10) ok = 0;
     }
+    /* EVENT_SELECT + ENUM_NETWORK_EVENTS: pending receive bit reported */
+    if (ok) {
+        memset(in, 0, sizeof(in));
+        wr64(in + 0, 0x1234);
+        wr32(in + 8, 0x1); /* AFD_EVENT_RECEIVE */
+        st = afd_test_ioctl(srv, AFD_IO_EVENT_SELECT, in, 16, 0, 0, &info);
+        if (!NT_SUCCESS(st)) ok = 0;
+    }
+    if (ok) {
+        memset(out, 0, sizeof(out));
+        st = afd_test_ioctl(srv, AFD_IO_ENUM_NETWORK_EVENTS, out, 0x34, out, 0x34, &info);
+        if (!NT_SUCCESS(st) || info != 0x34 || !(rd32(out + 8) & 0x1)) ok = 0;
+    }
     /* POLL server for receive ready + QUERY_RECEIVE_INFO */
     if (ok) {
         memset(out, 0, sizeof(out));
@@ -1016,7 +1065,7 @@ int afd_native_selftest(void)
     if (ls) nt10_io_close_handle(ls);
     if (cli) nt10_io_close_handle(cli);
     if (srv) nt10_io_close_handle(srv);
-    kprintf("[reactos-port] AFD native \\Device\\Afd + NtDeviceIoControlFile IOCTLs (EA create, bind/listen/connect/accept, send/recv, poll, context/info, getaddr, close) : %s\n",
+    kprintf("[reactos-port] AFD native \\Device\\Afd + NtDeviceIoControlFile IOCTLs (EA create, bind/listen/connect/accept, send/recv, event-select/enum-events, poll, context/info, getaddr, close) : %s\n",
             ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }
