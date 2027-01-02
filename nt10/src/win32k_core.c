@@ -25,6 +25,7 @@
 #define WS_POPUP            0x80000000u
 #define WS_CHILD            0x40000000u
 #define WS_MINIMIZE         0x20000000u
+#define WS_MAXIMIZE         0x01000000u
 #define WS_VISIBLE          0x10000000u
 #define WS_DISABLED         0x08000000u
 #define WS_CAPTION          0x00C00000u
@@ -535,6 +536,7 @@ int w32k_window_show(u64 hwnd, int cmd)
         wn->minimized = 1;
         wn->visible = 1;
         wn->style |= WS_MINIMIZE;
+        wn->style &= ~WS_MAXIMIZE;
         break;
     case SW_SHOWMAXIMIZED:
         if (!wn->maximized) {
@@ -544,6 +546,7 @@ int w32k_window_show(u64 hwnd, int cmd)
         wn->minimized = 0;
         wn->maximized = 1;
         wn->visible = 1;
+        wn->style |= WS_MAXIMIZE;
         wn->style &= ~WS_MINIMIZE;
         wn->left = 0; wn->top = 0;
         wn->right = W32K_SCREEN_W; wn->bottom = W32K_SCREEN_H - W32K_TASKBAR_H;
@@ -556,7 +559,7 @@ int w32k_window_show(u64 hwnd, int cmd)
             wn->right = wn->restore_r; wn->bottom = wn->restore_b;
         }
         wn->visible = 1;
-        wn->style &= ~WS_MINIMIZE;
+        wn->style &= ~(WS_MINIMIZE | WS_MAXIMIZE);
         break;
     case SW_SHOWNORMAL:
     case SW_SHOW:
@@ -569,7 +572,7 @@ int w32k_window_show(u64 hwnd, int cmd)
             wn->right = wn->restore_r; wn->bottom = wn->restore_b;
         }
         wn->visible = 1;
-        wn->style &= ~WS_MINIMIZE;
+        wn->style &= ~(WS_MINIMIZE | WS_MAXIMIZE);
         break;
     }
     wn->dirty = 1; wn->dl = 0; wn->dt = 0;

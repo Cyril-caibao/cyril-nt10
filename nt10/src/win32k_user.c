@@ -40,6 +40,26 @@
 #define WM_WINDOWPOSCHANGED  0x0047
 #define WM_NCDESTROY     0x0082
 #define WM_NCACTIVATE    0x0086
+#define WM_GETICON       0x007F
+#define WM_SETICON       0x0080
+#define WM_NCLBUTTONDOWN 0x00A1
+#define WM_NCLBUTTONDBLCLK 0x00A3
+#define WM_SYSCOLORCHANGE 0x001D
+#define WM_DEVICECHANGE  0x0219
+#define WM_PRINT         0x0317
+#define WM_PRINTCLIENT   0x0318
+#define SC_SIZE          0xF000
+#define SC_MOVE          0xF010
+#define SC_MINIMIZE      0xF020
+#define SC_MAXIMIZE      0xF030
+#define SC_CLOSE         0xF060
+#define SC_RESTORE       0xF120
+#define PRF_CHECKVISIBLE 0x00000001u
+#define PRF_NONCLIENT    0x00000002u
+#define PRF_CLIENT       0x00000004u
+#define PRF_ERASEBKGND   0x00000008u
+#define PRF_CHILDREN     0x00000010u
+#define PRF_OWNED        0x00000020u
 #define WM_KEYDOWN       0x0100
 #define WM_KEYUP         0x0101
 #define WM_CHAR          0x0102
@@ -55,6 +75,8 @@
 #define WA_INACTIVE      0
 #define WA_ACTIVE        1
 #define SIZE_RESTORED    0
+#define SIZE_MINIMIZED   1
+#define SIZE_MAXIMIZED   2
 
 #define W32K_PM_REMOVE    0x0001
 #define W32K_PM_NOYIELD   0x0002
@@ -94,6 +116,9 @@ extern u32 w32k_enum_children(u64 parent, u64 *out, u32 cap);
 extern int w32k_destroy_window(u64 hwnd);
 extern u64 w32k_current_desktop(void);
 extern u32 w32k_window_state_flags(u64 hwnd);
+int w32k_user_show_window(u64 hwnd, int cmd);
+int w32k_user_destroy_window(u64 hwnd);
+int w32k_send_message(u64 hwnd, u32 msg, u64 wparam, i64 lparam, i64 *result);
 
 /* display layer (win32k_display.c) */
 extern u64 win32k_display_window_dc(u64 hwnd);
@@ -433,6 +458,70 @@ static w32k_wndproc_t w32k_find_proc(const char *cls)
     return NULL;
 }
 
+/* Per-window icons from WM_SETICON (DefaultProc props in ntuser/defwnd.c
+ * atomIconProp / atomIconSmProp).  Windowless handles still act as opaque
+ * HICON values so apps can round-trip them through WM_GETICON. */
+#define W32K_WINICON_MAX 64
+typedef struct {
+    u64 hwnd;
+    u64 big;
+    u64 small;
+} w32k_winicon_t;
+static w32k_winicon_t g_winicon[W32K_WINICON_MAX];
+
+static w32k_winicon_t *w32k_icon_slot(u64 hwnd, int create)
+{
+    u32 i, free_i = W32K_WINICON_MAX;
+    if (!hwnd) return NULL;
+    for (i = 0; i < W32K_WINICON_MAX; i++) {
+        if (g_winicon[i].hwnd == hwnd) return &g_winicon[i];
+        if (!g_winicon[i].hwnd && free_i == W32K_WINICON_MAX) free_i = i;
+    }
+    if (!create || free_i == W32K_WINICON_MAX) return NULL;
+    memset(&g_winicon[free_i], 0, sizeof(g_winicon[free_i]));
+    g_winicon[free_i].hwnd = hwnd;
+    return &g_winicon[free_i];
+}
+
+static void w32k_def_icon_forget(u64 hwnd)
+{
+    u32 i;
+    for (i = 0; i < W32K_WINICON_MAX; i++)
+        if (g_winicon[i].hwnd == hwnd) memset(&g_winicon[i], 0, sizeof(g_winicon[i]));
+}
+
+static void defwnd_invalidate_tree(u64 hwnd, u32 depth)
+{
+    u64 kids[128];
+    u32 n, i;
+    if (!hwnd || depth > 8) return;
+    w32k_window_invalidate(hwnd, 0, 0, 0, 0, 1);
+    n = w32k_enum_children(hwnd, kids, 128);
+    for (i = 0; i < n; i++) defwnd_invalidate_tree(kids[i], depth + 1);
+}
+
+static void defwnd_print(u64 hwnd, u64 hdc, u32 flags, u32 depth)
+{
+    u32 vis = 0, mini = 0, maxi = 0;
+    u64 kids[128];
+    u32 n, i;
+    if (!hwnd || !hdc || depth > 16) return;
+    if ((flags & PRF_CHECKVISIBLE) && w32k_window_get_visible(hwnd, &vis, &mini, &maxi) && !vis)
+        return;
+    /* ntuser/defwnd.c DefWndPrint: erase background then client.  We also
+     * honor PRF_CHILDREN recursively (ReactOS logs that flag as unsupported);
+     * PRF_NONCLIENT/PRF_OWNED remain TODO in both implementations. */
+    if (flags & PRF_ERASEBKGND)
+        w32k_send_message(hwnd, WM_ERASEBKGND, hdc, 0, NULL);
+    if (flags & PRF_CLIENT)
+        w32k_send_message(hwnd, WM_PRINTCLIENT, hdc, (i64)flags, NULL);
+    if (flags & PRF_CHILDREN) {
+        n = w32k_enum_children(hwnd, kids, 128);
+        for (i = 0; i < n; i++)
+            w32k_send_message(kids[i], WM_PRINT, hdc, (i64)flags, NULL);
+    }
+}
+
 i64 w32k_def_window_proc(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
 {
     const char *cls = NULL, *title = NULL;
@@ -489,12 +578,119 @@ i64 w32k_def_window_proc(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
         return 0;
     case WM_CLOSE:
         /* DefWindowProc destroys the window on WM_CLOSE (ntuser/defwnd.c). */
-        {
-            extern int w32k_user_destroy_window(u64 hwnd);
-            w32k_user_destroy_window(hwnd);
+        w32k_user_destroy_window(hwnd);
+        return 0;
+    case WM_SYSCOMMAND: {
+        /* ntuser/defwnd.c DefWndHandleSysCommand: low 4 bits carry hit-test
+         * details, system commands match on wParam & 0xfff0. */
+        u32 sc = (u32)wparam & 0xfff0u;
+        switch (sc) {
+        case SC_MINIMIZE:
+            w32k_user_show_window(hwnd, 6 /* SW_MINIMIZE */);
+            return 0;
+        case SC_MAXIMIZE:
+            w32k_user_show_window(hwnd, 3 /* SW_MAXIMIZE */);
+            return 0;
+        case SC_RESTORE:
+            w32k_user_show_window(hwnd, 9 /* SW_RESTORE */);
+            return 0;
+        case SC_CLOSE: {
+            i64 r = 0;
+            w32k_send_message(hwnd, WM_CLOSE, 0, 0, &r);
+            return r;
+        }
+        case SC_SIZE:
+        case SC_MOVE:
+            /* DefWndDoSizeMove modal loop is not modeled; input/caption
+             * routing owns live mouse moves. */
+            return 0;
+        default:
+            return 0;
+        }
+    }
+    case WM_GETICON: {
+        /* ntuser/defwnd.c DefWndGetIcon + class icon fallback. */
+        u32 which = (u32)wparam;
+        u64 big = 0, sm = 0;
+        w32k_winicon_t *wi;
+        if (which > 2) return 0;
+        wi = w32k_icon_slot(hwnd, 0);
+        if (wi) {
+            if (which == 1) return (i64)(wi->big ? wi->big : wi->small);
+            return (i64)(wi->small ? wi->small : wi->big);
+        }
+        if (w32k_window_info(hwnd, &cls, NULL, NULL, NULL) && cls &&
+            w32k_class_query(cls, NULL, NULL, &big, NULL, NULL, NULL, 0, &sm)) {
+            if (which == 1) return (i64)(big ? big : sm);
+            return (i64)(sm ? sm : big);
         }
         return 0;
+    }
+    case WM_SETICON: {
+        /* ntuser/defwnd.c DefWndSetIcon: ICON_SMALL=0, ICON_BIG=1,
+         * ICON_SMALL2=2; invalid index returns 0 (ERROR_INVALID_PARAMETER).
+         * A window that has no per-window property yet reports the class
+         * icon as the previous icon, then stores the new handle. */
+        u32 which = (u32)wparam;
+        u64 old = 0, cbig = 0, csm = 0;
+        w32k_winicon_t *wi;
+        if (which > 2 || !w32k_window_info(hwnd, NULL, NULL, NULL, NULL)) return 0;
+        if (w32k_window_info(hwnd, &cls, NULL, NULL, NULL) && cls)
+            w32k_class_query(cls, NULL, NULL, &cbig, NULL, NULL, NULL, 0, &csm);
+        wi = w32k_icon_slot(hwnd, 1);
+        if (!wi) return 0;
+        if (which == 1) {
+            old = wi->big ? wi->big : (cbig ? cbig : csm);
+            wi->big = (u64)lparam;
+        } else if (which == 0) {
+            old = wi->small ? wi->small : (csm ? csm : cbig);
+            wi->small = (u64)lparam;
+        } else {
+            old = wi->small ? wi->small : (csm ? csm : cbig);
+        }
+        return (i64)old;
+    }
+    case WM_NCLBUTTONDBLCLK:
+        /* ntuser/nonclient.c NC_HandleNCLButtonDblClk: caption double click
+         * toggles maximize/restore when the caption and maximize box exist. */
+        if ((u32)wparam == 2 /* HTCAPTION */) {
+            u32 style = 0;
+            if (w32k_window_get_style(hwnd, &style) &&
+                (style & 0x00C00000u) == 0x00C00000u /* WS_CAPTION */ &&
+                (style & 0x00010000u) /* WS_MAXIMIZEBOX */) {
+                u32 l = 0, t = 0, r = 0, b = 0;
+                w32k_window_get_rect(hwnd, &l, &t, &r, &b);
+                w32k_send_message(hwnd, WM_SYSCOMMAND,
+                                  (style & (0x20000000u | 0x01000000u)) ? SC_RESTORE : SC_MAXIMIZE,
+                                  0, NULL);
+            }
+        }
+        return 0;
+    case WM_NCLBUTTONDOWN:
+        /* ntuser/nonclient.c NC_HandleNCLButtonDown: caption press issues
+         * SC_MOVE+HTCAPTION so apps/msg hooks observe the standard command. */
+        if ((u32)wparam == 2 /* HTCAPTION */)
+            w32k_send_message(hwnd, WM_SYSCOMMAND, SC_MOVE + 2, lparam, NULL);
+        return 0;
+    case WM_PRINT:
+        if (wparam) {
+            u32 flags = (u32)lparam;
+            if (flags & (PRF_NONCLIENT | PRF_OWNED)) {
+                /* Same TODO boundary as ReactOS DefWndPrint. */
+            }
+            defwnd_print(hwnd, wparam, flags, 0);
+        }
+        return 0;
+    case WM_SYSCOLORCHANGE:
+        /* ntuser/defwnd.c: repaint non-client caption and invalidate the
+         * window plus all children with erase. */
+        defwnd_invalidate_tree(hwnd, 0);
+        return 0;
+    case WM_DEVICECHANGE:
+        return 1;
     case WM_NCDESTROY:
+        w32k_def_icon_forget(hwnd);
+        return 0;
     case WM_DESTROY:
     default:
         return 0;
@@ -843,15 +1039,20 @@ u64 w32k_user_create_window(u64 desktop, u64 parent, const char *cls, const char
 int w32k_user_show_window(u64 hwnd, int cmd)
 {
     u32 was_vis = 0, mini = 0, maxi = 0, now_vis = 0;
+    u32 size_wp = SIZE_RESTORED;
     i32 cl, ct, cr, cb;
     if (!w32k_window_get_visible(hwnd, &was_vis, &mini, &maxi)) return 0;
     w32k_window_show(hwnd, cmd);
     w32k_window_get_visible(hwnd, &now_vis, &mini, &maxi);
     if (now_vis != was_vis)
         w32k_user_send_message_sync(hwnd, WM_SHOWWINDOW, now_vis ? 1 : 0, 0);
-    if (now_vis && w32k_window_client_rect(hwnd, &cl, &ct, &cr, &cb))
-        w32k_user_send_message_sync(hwnd, WM_SIZE, SIZE_RESTORED,
-                                    (i64)(((u64)(u32)(cr - cl) & 0xffff) | (((u64)(u32)(cb - ct) & 0xffff) << 16)));
+    if (now_vis) {
+        if (mini) size_wp = SIZE_MINIMIZED;
+        else if (maxi) size_wp = SIZE_MAXIMIZED;
+        if (w32k_window_client_rect(hwnd, &cl, &ct, &cr, &cb))
+            w32k_user_send_message_sync(hwnd, WM_SIZE, (u64)size_wp,
+                                        (i64)(((u64)(u32)(cr - cl) & 0xffff) | (((u64)(u32)(cb - ct) & 0xffff) << 16)));
+    }
     w32k_window_invalidate(hwnd, 0, 0, 0, 0, 1);
     return (int)was_vis;
 }
@@ -871,6 +1072,7 @@ int w32k_user_destroy_window(u64 hwnd)
     if (g_focus_hwnd == hwnd) g_focus_hwnd = 0;
     if (g_active_hwnd == hwnd) g_active_hwnd = 0;
     if (g_fg_hwnd == hwnd) g_fg_hwnd = 0;
+    w32k_def_icon_forget(hwnd);
     w32k_clear_hwnd_messages(hwnd);
     win32k_display_detach_window(hwnd);
     return w32k_destroy_window(hwnd);
@@ -1075,7 +1277,28 @@ i64 w32k_user_dispatch_msg48(const void *in48)
 /* ---------------- kernel selftest ---------------- */
 static u32 ut_create_cnt, ut_paint_cnt, ut_click_cnt, ut_destroy_cnt;
 static u32 ut_show_cnt, ut_size_cnt, ut_focus_cnt, ut_kill_cnt, ut_act_cnt, ut_ncact_cnt;
-static u64 ut_last_wparam, ut_last_lparam;
+static u32 ut_pc_cnt, ut_erase_cnt;
+static u64 ut_last_wparam, ut_last_lparam, ut_pc_hdc;
+static u32 ut_pc_flags;
+static i64 ut_defproc(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
+{
+    return w32k_def_window_proc(hwnd, msg, wparam, lparam);
+}
+static i64 ut_print_proc(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
+{
+    switch (msg) {
+    case WM_ERASEBKGND:
+        ut_erase_cnt++;
+        return 1;
+    case WM_PRINTCLIENT:
+        ut_pc_cnt++;
+        ut_pc_hdc = wparam;
+        ut_pc_flags = (u32)lparam;
+        return 0x77;
+    default:
+        return w32k_def_window_proc(hwnd, msg, wparam, lparam);
+    }
+}
 static i64 ut_wndproc(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
 {
     switch (msg) {
@@ -1132,6 +1355,7 @@ int win32k_user_selftest(void)
 
     ut_create_cnt = ut_paint_cnt = ut_click_cnt = ut_destroy_cnt = 0;
     ut_show_cnt = ut_size_cnt = ut_focus_cnt = ut_kill_cnt = ut_act_cnt = ut_ncact_cnt = 0;
+    ut_pc_cnt = ut_erase_cnt = 0; ut_pc_hdc = 0; ut_pc_flags = 0;
 
     w32k_user_init();
     ws = w32k_create_winsta("WinSta0");
@@ -1254,11 +1478,71 @@ int win32k_user_selftest(void)
         if (ut_destroy_cnt != 1) ok = 0;
     }
 
+    /* ---- round 34: ReactOS defwnd.c remainder (WM_SYSCOMMAND, icons,
+     * WM_PRINT/PRINTCLIENT, WM_SYSCOLORCHANGE, NC caption double click) ---- */
+    if (!w32k_register_class_ex("NT10IconCls", ut_defproc, 0x1000u, 0,
+                                0x111u, 0, 0, NULL, 0x222u)) ok = 0;
+    if (!w32k_register_class("NT10PrintCls", ut_print_proc)) ok = 0;
+    {
+        u64 iw = w32k_create_window(desk, 0, "NT10IconCls", "Icon window",
+                                    0x10CF0000u, 100, 100, 240, 160);
+        u32 vis = 0, mini = 0, maxi = 0;
+        if (!iw) ok = 0;
+        if (!w32k_send_message(iw, WM_GETICON, 1, 0, &r) || r != 0x111) ok = 0;
+        if (!w32k_send_message(iw, WM_GETICON, 0, 0, &r) || r != 0x222) ok = 0;
+        if (!w32k_send_message(iw, WM_SETICON, 1, 0x3333, &r) || r != 0x111) ok = 0;
+        if (!w32k_send_message(iw, WM_SETICON, 0, 0x4444, &r) || r != 0x222) ok = 0;
+        if (!w32k_send_message(iw, WM_GETICON, 1, 0, &r) || r != 0x3333) ok = 0;
+        if (!w32k_send_message(iw, WM_GETICON, 0, 0, &r) || r != 0x4444) ok = 0;
+        if (!w32k_send_message(iw, WM_GETICON, 2, 0, &r) || r != 0x4444) ok = 0;
+        if (!w32k_send_message(iw, WM_SETICON, 3, 0x5555, &r) || r != 0) ok = 0;
+        if (!w32k_send_message(iw, WM_GETICON, 3, 0, &r) || r != 0) ok = 0;
+        if (!w32k_send_message(iw, WM_SYSCOMMAND, SC_MINIMIZE, 0, &r)) ok = 0;
+        if (!w32k_window_get_visible(iw, &vis, &mini, &maxi) || !mini) ok = 0;
+        if (!w32k_send_message(iw, WM_SYSCOMMAND, SC_RESTORE, 0, &r)) ok = 0;
+        if (!w32k_window_get_visible(iw, &vis, &mini, &maxi) || mini || maxi) ok = 0;
+        if (!w32k_send_message(iw, WM_NCLBUTTONDBLCLK, 2, 0, &r)) ok = 0;
+        if (!w32k_window_get_visible(iw, &vis, &mini, &maxi) || !maxi) ok = 0;
+        if (!w32k_send_message(iw, WM_NCLBUTTONDBLCLK, 2, 0, &r)) ok = 0;
+        if (!w32k_window_get_visible(iw, &vis, &mini, &maxi) || maxi) ok = 0;
+        if (!w32k_send_message(iw, WM_DEVICECHANGE, 0, 0, &r) || r != 1) ok = 0;
+        if (!w32k_send_message(iw, WM_SYSCOMMAND, SC_CLOSE, 0, &r)) ok = 0;
+        if (w32k_window_info(iw, NULL, NULL, NULL, NULL)) ok = 0;
+    }
+    {
+        u64 pw = w32k_create_window(desk, 0, "NT10PrintCls", "Print window",
+                                    0x10CF0000u, 100, 100, 240, 160);
+        u64 pc = pw ? w32k_create_window(desk, pw, "NT10PrintCls", "Print child",
+                                          0x50000000u | 0x10000000u, 0, 0, 100, 50) : 0;
+        i32 dl = 0, dt = 0, dr = 0, db = 0;
+        u32 er = 0;
+        if (!pw || !pc) ok = 0;
+        ut_pc_cnt = ut_erase_cnt = 0;
+        if (!w32k_send_message(pw, WM_PRINT, 0x9000,
+                               PRF_ERASEBKGND | PRF_CLIENT | PRF_CHECKVISIBLE, &r)) ok = 0;
+        if (ut_erase_cnt != 1 || ut_pc_cnt != 1 || ut_pc_hdc != 0x9000 ||
+            (ut_pc_flags & PRF_CLIENT) == 0) ok = 0;
+        ut_pc_cnt = ut_erase_cnt = 0;
+        if (!w32k_send_message(pw, WM_PRINT, 0x9000, PRF_CLIENT | PRF_CHILDREN, &r)) ok = 0;
+        if (ut_pc_cnt != 2) ok = 0; /* parent + one child via PRF_CHILDREN */
+        ut_pc_cnt = ut_erase_cnt = 0;
+        w32k_user_show_window(pw, 0 /* SW_HIDE */);
+        if (!w32k_send_message(pw, WM_PRINT, 0x9000, PRF_CLIENT | PRF_CHECKVISIBLE, &r)) ok = 0;
+        if (ut_pc_cnt != 0) ok = 0; /* invisible window skipped */
+        w32k_window_validate(pw);
+        w32k_window_validate(pc);
+        if (!w32k_send_message(pw, WM_SYSCOLORCHANGE, 0, 0, &r)) ok = 0;
+        if (!w32k_window_dirty_rect(pw, &dl, &dt, &dr, &db, &er)) ok = 0;
+        if (!w32k_window_dirty_rect(pc, NULL, NULL, NULL, NULL, NULL)) ok = 0;
+        w32k_user_destroy_window(pw);
+    }
     if (!w32k_send_message(top, WM_DESTROY, 0, 0, &r) || ut_destroy_cnt != 2) ok = 0;
     if (!w32k_send_message(top, WM_NCDESTROY, 0, 0, &r)) ok = 0;
     if (w32k_unregister_class("Chrome_WidgetWin_1") != 1) ok = 0;
     if (w32k_unregister_class("Chrome_RenderWidgetHostHWND") != 1) ok = 0;
     if (w32k_unregister_class("NT10TestLife") != 1) ok = 0;
+    if (w32k_unregister_class("NT10IconCls") != 1) ok = 0;
+    if (w32k_unregister_class("NT10PrintCls") != 1) ok = 0;
     if (w32k_destroy_window(child) != 1 || w32k_destroy_window(top) != 1) ok = 0;
 
     /* queue capacity/error handling */

@@ -579,13 +579,22 @@ static void in_perform_nc_command(u64 top, int ht)
     else if (ht == 9 /* HTMAXBUTTON */) sc = SC_MAXIMIZE;
     if (!sc) return;
     w32k_user_send_message_sync(top, WM_SYSCOMMAND, sc, 0);
+    /* Round 34: DefWindowProc now handles SC_CLOSE/MINIMIZE/MAXIMIZE via
+     * ReactOS defwnd.c semantics.  Keep a fallback for custom WndProcs that
+     * swallow WM_SYSCOMMAND without calling DefWindowProc (and for input
+     * selftests), but do not repeat the action when the window already
+     * reached the requested state. */
     if (sc == SC_CLOSE) {
-        w32k_user_destroy_window(top);
+        if (w32k_window_info(top, NULL, NULL, NULL, NULL))
+            w32k_user_destroy_window(top);
     } else if (sc == SC_MINIMIZE) {
-        w32k_user_show_window(top, 6 /* SW_MINIMIZE */);
+        u32 vis = 0, mini = 0, maxi = 0;
+        if (w32k_window_get_visible(top, &vis, &mini, &maxi) && !mini)
+            w32k_user_show_window(top, 6 /* SW_MINIMIZE */);
     } else if (sc == SC_MAXIMIZE) {
-        w32k_window_show(top, 3 /* SW_SHOWMAXIMIZED */);
-        w32k_post_message(top, 0x0005u /* WM_SIZE */, 0, 0);
+        u32 vis = 0, mini = 0, maxi = 0;
+        if (w32k_window_get_visible(top, &vis, &mini, &maxi) && !maxi)
+            w32k_user_show_window(top, 3 /* SW_MAXIMIZE */);
     }
 }
 

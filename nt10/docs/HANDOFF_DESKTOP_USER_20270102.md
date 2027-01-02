@@ -1,9 +1,56 @@
-# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round33 最终）
+# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round34 最终）
 
 > 接手对象：Agent-DesktopUser（桌面与部分用户态、Win32k USER/GDI 方向）
 > 仓库：`/home/user/Doubao/chats/38463205363599362/nt10`（分支 `cyril-nt10`，本轮在 `nt10/nt10/` 工作）
 > 原则：保留自研 NT10 私有 PE10 内核，**严禁 Wine / 任何兼容层 / ReactOS 整包替换**；只定向参考 ReactOS 源码并按 NT10 ABI 改造；不越界修改共享文件或他人文件。
-> 本轮 round33 在 round32 已推送 GitHub `cyril-nt10`（提交 `da1bfe9c`）之后继续推进：把 ReactOS FreeType 字体引擎从“只初始化”推进到**真实接管 NT10 GDI 文本绘制**，中文交接见下方 **0D round33**。历史已推送基线：round32 `da1bfe9c`、round30 `16b833c3`；round32 及之前记录保留为历史留档。
+> 本轮 round34 在 round33 已推送 GitHub `cyril-nt10`（提交 `ef75611e`）之后继续推进：把 ReactOS `ntuser/defwnd.c`/`nonclient.c` 的 `WM_SYSCOMMAND`、图标属性、`WM_PRINT`、`WM_SYSCOLORCHANGE`、标题栏双击最大化/还原语义接入 NT10 自研 USER，中文交接见下方 **0E round34**。历史已推送基线：round33 `ef75611e`、round32 `da1bfe9c`、round30 `16b833c3`；round33 及之前记录保留为历史留档。
+
+---
+
+## 0E. round34 本轮增量（最终交付，2027-01-02）：ReactOS DefWindowProc / 非客户区剩余语义接入 NT10 USER
+
+用户要求：round33 推送 GitHub 后继续完善，把 ReactOS 在工作范围内的优势继续迁到 NT10；保留自研 NT10 私有 PE10 内核与启动链，严禁 Wine/任何兼容层，不越出桌面 / 部分用户态职责边界。本轮不改 ReactOS 全量树文件，也不改共享内核文件，只在允许范围内把 ReactOS `ntuser/defwnd.c`、`ntuser/nonclient.c` 仍缺的默认窗口过程语义补进 NT10 自研 Win32k USER。
+
+### 0E.1 本轮改了什么
+
+1. **`src/win32k_user.c`：DefWindowProc 补齐 ReactOS 语义**
+   - `WM_SYSCOMMAND`：按 `wParam & 0xfff0` 匹配命令；`SC_MINIMIZE`/`SC_MAXIMIZE`/`SC_RESTORE` 调 `w32k_user_show_window` 真实改变窗口状态；`SC_CLOSE` 发送 `WM_CLOSE` 并返回结果；`SC_SIZE`/`SC_MOVE` 返回 0（模态移动/缩放循环未建模，与现有输入路由边界一致）。
+   - `WM_GETICON` / `WM_SETICON`：新增每窗口图标属性表（64 项，`ICON_SMALL=0`、`ICON_BIG=1`、`ICON_SMALL2=2`），支持 `ICON_SMALL2`、非法索引返回 0、未设置时回退窗口类 `hicon`/`hicon_sm`；`WM_SETICON` 返回旧图标（首次为类图标），与 ReactOS `DefWndGetIcon`/`DefWndSetIcon` 及 `atomIconProp`/`atomIconSmProp` 对齐；`WM_NCDESTROY` 与窗口销毁清理属性。
+   - `WM_NCLBUTTONDBLCLK`：标题栏（`HTCAPTION`）且存在 `WS_CAPTION | WS_MAXIMIZEBOX` 时在 `SC_MAXIMIZE` / `SC_RESTORE` 间切换，参考 ReactOS `NC_HandleNCLButtonDblClk`。
+   - `WM_NCLBUTTONDOWN`：标题栏左键按下发送 `SC_MOVE + HTCAPTION`（`SC_MOVE+2`），供消息钩子/应用观察；实际拖动循环仍由 `win32k_input.c` 的鼠标捕获路由负责。
+   - `WM_PRINT` / `WM_PRINTCLIENT`：按 `PRF_CHECKVISIBLE` 跳过隐藏窗口、`PRF_ERASEBKGND` 发送 `WM_ERASEBKGND`、`PRF_CLIENT` 发送 `WM_PRINTCLIENT`、`PRF_CHILDREN` 递归子窗口；`PRF_NONCLIENT`/`PRF_OWNED` 保持与 ReactOS `DefWndPrint` 相同的 TODO 边界。
+   - `WM_SYSCOLORCHANGE`：递归使本窗口及所有子窗口 invalidate（带擦除）；`WM_DEVICECHANGE` 返回 TRUE；`WM_DESTROY`/`WM_NCDESTROY` 清理。
+2. **`src/win32k_user.c`：`ShowWindow` 的 `WM_SIZE` 参数**：`wParam` 按当前状态发送 `SIZE_MINIMIZED(1)` / `SIZE_MAXIMIZED(2)` / `SIZE_RESTORED(0)`，不再恒为 0。
+3. **`src/win32k_core.c`：维护真实 `WS_MAXIMIZE` 样式位**：新增 `WS_MAXIMIZE 0x01000000`；窗口最大化置位、最小化/还原/显示清除，并同步清 `WS_MINIMIZE`。这既对齐 Win32 `IsZoomed` 所依赖的窗口样式语义，也让标题栏双击能根据当前样式正确切换最大化/还原（本轮首轮自检即因缺该位导致第二次双击无法还原，已当场修复）。
+4. **`src/win32k_input.c`：非客户区按钮命令去重**：`in_perform_nc_command` 发送 `WM_SYSCOMMAND` 后检查窗口状态/是否仍存在；若 `DefWindowProc` 已处理 `SC_CLOSE`/`SC_MINIMIZE`/`SC_MAXIMIZE`，输入层不再重复销毁或重复 `ShowWindow`，同时保留“应用吞掉 `WM_SYSCOMMAND` 时输入层兜底”的旧行为（输入自检的 `it_wndproc` 覆盖此分支）。
+5. **自检**：`win32k_user_selftest` 新增 `NT10IconCls`（类图标 0x111/0x222，覆盖 `WM_GETICON`/`WM_SETICON`/`ICON_SMALL2`/非法索引、`SC_MINIMIZE`/`SC_RESTORE`、标题栏双击最大化并再还原、`WM_DEVICECHANGE`、`SC_CLOSE` 销毁）与 `NT10PrintCls`（`PRF_ERASEBKGND`/`PRF_CLIENT`/`PRF_CHECKVISIBLE`/`PRF_CHILDREN` 父子共 2 次 `WM_PRINTCLIENT`、隐藏窗口不绘制、`WM_SYSCOLORCHANGE` 使父子 dirty）。
+
+### 0E.2 本轮实测结果（2027-01-02）
+
+- `./env/build_nt10.sh > logs/build_round34_full3.log 2>&1`：**EXIT=0**；`dist/nt10krnl.exe` **4,109,968 B**（`0x3EB5D0`；低于共享 loader 有效上限 `0x3F0000`=4,128,768 B，余量 18,800 B）；sha256 `29f8b3d19180f7e65b52c33ed8a4a4c9d0b2c6f4cbe0d7f16fee15fa8b6e92e8`；PDB sha256 `a0385fea…`；`BOOTX64.EFI` sha256 `e9dd1283…`；`nt10krnl-esp.img` sha256 `7d73ae59…`；PE10 对比：sections 33、exports 3335、reloc_entries 12356、exception_functions 4275。
+- `./env/run_qemu_m1.sh > logs/run_round34_m1.out 2>&1`：**QEMU_M1_PASS / NT10_SELFTEST_PASS**，`[result] kernel selftest failures=0`；`[win32k-user] ... PASS (fail=0)`（round34 新用例全部通过），`win32k-display`/`win32k-input` 等全部 PASS，`NT10_R3_SYSCALL_PASS`。
+- `./src/usermode_desktop/run_desktop_shot.sh > logs/run_round34_shot.out 2>&1`：**DESKTOP_SHOT_PASS**；生成 `artifacts/nt10_desktop_round34_{1,2,3}.png`，sha256 与 round33 三张图完全一致（`e0df48d6…` / `8775860d…` / `d6a5fc74…`），因为本轮只补窗口过程/状态语义，不改变桌面绘制布局。
+- `./src/usermode_desktop/run_win32u_r3.sh > logs/run_round34_r3.out 2>&1`：**R3_USER32_PASS / WIN32U_R3_PASS**，`PYTHON_ATTEMPT_EXIT status=0`。
+- Edge 探针回归 `./env/run_qemu_edge.sh > logs/run_round34_edge.out 2>&1`：`python.exe exit_status=13`，与 round33/32/30 相同，没有新增回归；Edge 完整启动仍受职责边界外共享 loader/API-SET/syscall 缺口限制，本轮未宣称解决。
+
+### 0E.3 诚实边界（未完成，不拖到下一轮隐瞒）
+
+- `SC_MOVE` / `SC_SIZE` 的模态移动/缩放消息循环（ReactOS `DefWndDoSizeMove`）未在 DefWindowProc 中建模；标题栏/边框拖动仍由 `win32k_input.c` 的捕获与 hit-test 路由完成。
+- `WM_PRINT` 的 `PRF_NONCLIENT` / `PRF_OWNED` 与 ReactOS `DefWndPrint` 一样保持 TODO；`PrintWindow` syscall（0x1490）仍走已有的窗口表面 BitBlt 实现。
+- 图标句柄按不透明 HICON 值保存/回传，与现有 GDI 图标句柄模型一致；未新增真实图标资源解码器。
+- ReactOS 完整 USER/GDI 启动链仍被共享内核桩阻挡（`PsGetCurrentThreadWin32Thread` 返回 0、`PsSetThreadWin32Thread`/`PsEstablishWin32Callouts` 为空、`MmCreateSection`/`MmMapViewInSessionSpace` 未实现），不属于本 Agent 可改文件；当前桌面仍由 NT10 自研 Win32k + Explorer 合成器提供，ReactOS 全量 `win32ss` 继续常驻链接并通过桥接/FreType 参与。
+
+### 0E.4 本轮复现命令
+
+```bash
+cd /home/user/Doubao/chats/38463205363599362/nt10/nt10
+./env/build_nt10.sh > logs/build_round34_full3.log 2>&1
+./env/run_qemu_m1.sh > logs/run_round34_m1.out 2>&1
+./src/usermode_desktop/run_desktop_shot.sh > logs/run_round34_shot.out 2>&1
+python3 src/usermode_desktop/snap_to_png.py logs/qemu_desktop_shot_serial.log artifacts/nt10_desktop_round34
+./src/usermode_desktop/run_win32u_r3.sh > logs/run_round34_r3.out 2>&1
+./env/run_qemu_edge.sh > logs/run_round34_edge.out 2>&1
+```
 
 ---
 
