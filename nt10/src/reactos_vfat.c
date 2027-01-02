@@ -57,6 +57,98 @@ static void vf_w32(u8 *p, u32 v)
     p[0] = (u8)v; p[1] = (u8)(v >> 8); p[2] = (u8)(v >> 16); p[3] = (u8)(v >> 24);
 }
 
+/* ---- Round 39: FAT DOS date/time <-> NT FILETIME (100ns since 1601) ---- */
+extern u64 KeQuerySystemTime(u64 *out);
+
+static u64 vf_days_from_civil(u32 y, u32 m, u32 d)
+{
+    u64 era, yoe, doy, doe;
+    if (m <= 2) y -= 1;
+    era = y / 400u;
+    yoe = y - era * 400u;
+    doy = (153u * (m + (m > 2 ? (u32)-3 : 9u)) + 2u) / 5u + d - 1u;
+    doe = yoe * 365u + yoe / 4u - yoe / 100u + doy;
+    return era * 146097u + doe - 719468u;
+}
+
+static void vf_civil_from_days(u64 z, u32 *y, u32 *m, u32 *d)
+{
+    u64 era;
+    u32 doe, yoe, doy, mp;
+    z += 719468u;
+    era = z / 146097u;
+    doe = (u32)(z - era * 146097u);
+    yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;
+    doy = doe - (365u * yoe + yoe / 4u - yoe / 100u);
+    mp = (5u * doy + 2u) / 153u;
+    *d = doy - (153u * mp + 2u) / 5u + 1u;
+    *m = mp + (mp < 10u ? 3u : (u32)-9);
+    *y = (u32)(era * 400u + yoe + (*m <= 2u ? 1u : 0u));
+}
+
+u64 nt10_vfat_dos_to_filetime(u16 date, u16 time)
+{
+    u32 y, m, d, hh, mm, ss;
+    u64 days, secs;
+    if (date < 0x21u) return 0;
+    y = 1980u + ((date >> 9) & 0x7Fu);
+    m = (date >> 5) & 0x0Fu;
+    d = date & 0x1Fu;
+    hh = (time >> 11) & 0x1Fu;
+    mm = (time >> 5) & 0x3Fu;
+    ss = (time & 0x1Fu) * 2u;
+    if (m < 1 || m > 12 || d < 1 || d > 31 || hh > 23 || mm > 59 || ss > 59) return 0;
+    days = vf_days_from_civil(y, m, d);
+    secs = days * 86400ULL + (u64)hh * 3600ULL + (u64)mm * 60ULL + ss;
+    return (secs + 11644473600ULL) * 10000000ULL;
+}
+
+void nt10_vfat_filetime_to_dos(u64 ft, u16 *date, u16 *time)
+{
+    u64 secs, days;
+    u32 y = 1980, m = 1, d = 1, hh, mm, ss, rem;
+    if (date) *date = 0;
+    if (time) *time = 0;
+    if (!ft) return;
+    secs = ft / 10000000ULL;
+    if (secs < 11644473600ULL) secs = 11644473600ULL;
+    secs -= 11644473600ULL;
+    days = secs / 86400ULL;
+    rem = (u32)(secs % 86400ULL);
+    vf_civil_from_days(days, &y, &m, &d);
+    if (y < 1980) { y = 1980; m = 1; d = 1; }
+    if (y > 2107) { y = 2107; m = 12; d = 31; }
+    hh = rem / 3600u; mm = (rem % 3600u) / 60u; ss = rem % 60u;
+    if (date) *date = (u16)(((y - 1980u) << 9) | (m << 5) | d);
+    if (time) *time = (u16)((hh << 11) | (mm << 5) | (ss / 2u));
+}
+
+u64 nt10_vfat_now_filetime(void)
+{
+    u64 ft = 0;
+    (void)KeQuerySystemTime(&ft);
+    if (!ft) ft = 133500000000000000ULL;
+    return ft;
+}
+
+static void vf_entry_times(const u8 *e, u64 *ct, u64 *at, u64 *wt)
+{
+    if (ct) *ct = nt10_vfat_dos_to_filetime(vf_r16(e + 16), vf_r16(e + 14));
+    if (at) *at = nt10_vfat_dos_to_filetime(vf_r16(e + 18), 0);
+    if (wt) *wt = nt10_vfat_dos_to_filetime(vf_r16(e + 24), vf_r16(e + 22));
+}
+
+static void vf_write_times(u8 *e, u64 ct, u64 at, u64 wt)
+{
+    u16 d, t;
+    nt10_vfat_filetime_to_dos(ct, &d, &t);
+    vf_w16(e + 16, d); vf_w16(e + 14, t);
+    nt10_vfat_filetime_to_dos(at, &d, &t);
+    vf_w16(e + 18, d);
+    nt10_vfat_filetime_to_dos(wt, &d, &t);
+    vf_w16(e + 24, d); vf_w16(e + 22, t);
+}
+
 static int vf_mem_eq(const u8 *a, const u8 *b, u32 n)
 {
     for (u32 i = 0; i < n; i++) if (a[i] != b[i]) return 0;
@@ -346,6 +438,7 @@ static int vfat_process_entry(vfat_lfn_state *st, const u8 *e, u64 slot_off,
         out->size = vf_r32(e + 28);
         out->is_dir = (attr & VFAT_ATTR_DIR) ? 1 : 0;
         out->attrs = attr;
+        vf_entry_times(e, &out->create_ft, &out->access_ft, &out->write_ft);
         out->name_len = wlen;
         for (u32 i = 0; i < wlen; i++) out->name[i] = wname[i];
         out->name[wlen] = 0;
@@ -578,6 +671,7 @@ static int vfat_enum_process(vfat_lfn_state *st, const u8 *e, u64 slot_off,
         ctx->out->size = vf_r32(e + 28);
         ctx->out->attrs = attr;
         ctx->out->is_dir = (attr & VFAT_ATTR_DIR) ? 1 : 0;
+        vf_entry_times(e, &ctx->out->create_ft, &ctx->out->access_ft, &ctx->out->write_ft);
         ctx->out->slot_off = slot_off;
         vfat_lfn_reset(st);
         return 1;
@@ -875,6 +969,7 @@ static u32 vfat_zero_range(const nt10_vfat_vol *v, u32 first, u64 offset, u64 le
 static void vfat_update_sfn_slot(const nt10_vfat_vol *v, const nt10_vfat_entry *e)
 {
     u64 off = e->slot_off;
+    u16 dd, dt;
     if (!off || off + 32 > v->size) return;
     vf_w16(v->img + off + 26, (u16)e->first_cluster);
     if (v->fat_type == 32)
@@ -882,6 +977,10 @@ static void vfat_update_sfn_slot(const nt10_vfat_vol *v, const nt10_vfat_entry *
     else
         vf_w16(v->img + off + 20, 0);
     vf_w32(v->img + off + 28, e->size);
+    nt10_vfat_filetime_to_dos(nt10_vfat_now_filetime(), &dd, &dt);
+    vf_w16(v->img + off + 22, dt);
+    vf_w16(v->img + off + 24, dd);
+    vf_w16(v->img + off + 18, dd);
 }
 
 static u32 vfat_dir_slot_count(const nt10_vfat_vol *v, u32 dir_cluster, int fixed_root,
@@ -1158,6 +1257,10 @@ static u32 vfat_add_dir_entry(const nt10_vfat_vol *v, u32 dir_cluster, int fixed
         if (v->fat_type == 32) vf_w16(e + 20, (u16)(first_cluster >> 16));
         vf_w16(e + 26, (u16)first_cluster);
         vf_w32(e + 28, size);
+        {
+            u64 now = nt10_vfat_now_filetime();
+            vf_write_times(e, now, now, now);
+        }
     }
     if (out_slot) *out_slot = offs[lfn_count];
     return 0;
@@ -1308,6 +1411,46 @@ u32 nt10_vfat_create(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
     return 0;
 }
 
+/* Round 39: change FAT directory-entry attributes (read-only/hidden/system/
+ * archive); the directory bit itself is preserved and cannot be toggled. */
+u32 nt10_vfat_set_attrs(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
+                        u32 attrs)
+{
+    nt10_vfat_entry ent;
+    u32 st;
+    u8 a;
+    if (!vol || !path || !vol->img) return STATUS_INVALID_PARAMETER;
+    st = nt10_vfat_open_w(vol, path, path_len, &ent);
+    if (st) return st;
+    if (!ent.slot_off || ent.slot_off + 32 > vol->size) return STATUS_INVALID_PARAMETER;
+    a = (u8)(attrs & (VFAT_ATTR_READONLY | VFAT_ATTR_HIDDEN |
+                      VFAT_ATTR_SYSTEM | VFAT_ATTR_ARCHIVE));
+    if (ent.is_dir) a = (u8)((a & ~VFAT_ATTR_ARCHIVE) | VFAT_ATTR_DIR);
+    else if (!a) a = VFAT_ATTR_ARCHIVE;
+    vol->img[ent.slot_off + 11] = a;
+    return 0;
+}
+
+u32 nt10_vfat_set_times(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
+                        u32 mask, u64 create_ft, u64 access_ft, u64 write_ft)
+{
+    nt10_vfat_entry ent;
+    u32 st;
+    u8 *e;
+    u64 ct, at, wt;
+    if (!vol || !path || !vol->img) return STATUS_INVALID_PARAMETER;
+    st = nt10_vfat_open_w(vol, path, path_len, &ent);
+    if (st) return st;
+    if (!ent.slot_off || ent.slot_off + 32 > vol->size) return STATUS_INVALID_PARAMETER;
+    e = ((nt10_vfat_vol *)vol)->img + ent.slot_off;
+    vf_entry_times(e, &ct, &at, &wt);
+    if (mask & NT10_VFAT_TIME_CREATE) ct = create_ft;
+    if (mask & NT10_VFAT_TIME_ACCESS) at = access_ft;
+    if (mask & NT10_VFAT_TIME_WRITE)  wt = write_ft;
+    vf_write_times(e, ct, at, wt);
+    return 0;
+}
+
 u32 nt10_vfat_dir_is_empty(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
                            int *is_empty)
 {
@@ -1348,6 +1491,7 @@ u32 nt10_vfat_rename(const nt10_vfat_vol *vol,
     vfat_loc oldloc, newloc;
     u32 st, saved_first, saved_size;
     u8 saved_attrs, saved_dir;
+    u64 saved_ct, saved_at, saved_wt, newslot = 0;
     int same_parent;
     if (!v || !oldpath || !newpath) return STATUS_INVALID_PARAMETER;
     st = vfat_resolve_parent(v, oldpath, old_len, &oldloc);
@@ -1374,6 +1518,9 @@ u32 nt10_vfat_rename(const nt10_vfat_vol *vol,
     saved_size = oldloc.ent.size;
     saved_attrs = oldloc.ent.attrs;
     saved_dir = oldloc.ent.is_dir;
+    saved_ct = oldloc.ent.create_ft;
+    saved_at = oldloc.ent.access_ft;
+    saved_wt = oldloc.ent.write_ft;
     same_parent = (oldloc.fixed_root == newloc.fixed_root &&
                    oldloc.dir_cluster == newloc.dir_cluster);
     if (newloc.exists && newloc.ent.slot_off == oldloc.ent.slot_off) {
@@ -1381,24 +1528,29 @@ u32 nt10_vfat_rename(const nt10_vfat_vol *vol,
         vfat_mark_entry_deleted(v, &oldloc.ent);
         st = vfat_add_dir_entry(v, newloc.dir_cluster, newloc.fixed_root,
                                 newloc.leaf, newloc.leaf_len, saved_attrs,
-                                saved_first, saved_size, 0);
+                                saved_first, saved_size, &newslot);
+        if (st == 0 && newslot && newslot + 32 <= v->size)
+            vf_write_times(v->img + newslot, saved_ct, saved_at, saved_wt);
         return st;
     }
     st = vfat_add_dir_entry(v, newloc.dir_cluster, newloc.fixed_root,
                             newloc.leaf, newloc.leaf_len, saved_attrs,
-                            saved_first, saved_size, 0);
+                            saved_first, saved_size, &newslot);
     if (st && same_parent) {
         /* Same-directory rename when no room for two copies: free old slots first. */
         vfat_mark_entry_deleted(v, &oldloc.ent);
+        newslot = 0;
         st = vfat_add_dir_entry(v, newloc.dir_cluster, newloc.fixed_root,
                                 newloc.leaf, newloc.leaf_len, saved_attrs,
-                                saved_first, saved_size, 0);
+                                saved_first, saved_size, &newslot);
         if (st) return st;
     } else if (st) {
         return st;
     } else {
         vfat_mark_entry_deleted(v, &oldloc.ent);
     }
+    if (newslot && newslot + 32 <= v->size)
+        vf_write_times(v->img + newslot, saved_ct, saved_at, saved_wt);
     if (saved_dir && saved_first >= 2 &&
         (oldloc.dir_cluster != newloc.dir_cluster || oldloc.fixed_root != newloc.fixed_root)) {
         u32 dotdot = 0;

@@ -234,7 +234,7 @@ static u64 sys_duplicate_object(u64 sp, u64 sh, u64 tp, u64 out, u64 access, u64
     (void)sp; (void)tp; (void)access; (void)attrs;
     /* Win64 ABI: NtDuplicateObject has 7 args; Options is the first stack arg. */
     u64 ursp = g_syscall_user_rsp;
-    u64 opts = (ursp && user_ptr_ok(ursp, 0x40)) ? *(volatile u64 *)(ursp + 0x38) : 0;
+    u64 opts = (ursp && user_ptr_ok(ursp, 0x40)) ? (u32)*(volatile u64 *)(ursp + 0x38) : 0;
     if (out && !user_ptr_ok(out, 8)) return NT_STATUS_ACCESS_VIOLATION;
     if (out) *(volatile u64 *)out = 0;
     u64 nh = 0;
@@ -1243,6 +1243,7 @@ typedef struct {
     u64 pos;
     u64 dir_index;
     u32 attrs;
+    u64 ctime_ft, atime_ft, mtime_ft; /* VFAT timestamp cache */
     char name[48];
     u8 is_vfat;         /* path opened from D: VFAT volume */
     u8 is_vfat_dir;     /* D: directory handle for QueryDirectoryFile */
@@ -1257,6 +1258,7 @@ typedef struct {
     const u8 *data;
     u64 size;
     u32 attrs;
+    u64 ctime_ft, atime_ft, mtime_ft;
     char name[48];
     u8 is_vfat;
     u8 is_vfat_dir;
@@ -1564,9 +1566,17 @@ static int vfat_fs_lookup_w(const WCHAR *wlow, const char *low, fs_lookup_t *r) 
         r->vpath[i] = (rel[i] >= 32 && rel[i] < 127) ? (char)rel[i] : '?';
     r->vpath[(rn < sizeof(r->vpath)) ? rn : sizeof(r->vpath) - 1] = 0;
     r->vfat_slot_off = ent.slot_off;
+    {
+        u32 fa = (u32)ent.attrs & 0x3Fu;
+        if (ent.is_dir) fa |= FILE_ATTRIBUTE_DIRECTORY;
+        else if (fa == 0) fa = FILE_ATTRIBUTE_NORMAL;
+        r->attrs = fa;
+        r->ctime_ft = ent.create_ft;
+        r->atime_ft = ent.access_ft;
+        r->mtime_ft = ent.write_ft;
+    }
     if (ent.is_dir) {
         r->data = 0; r->size = 0; r->heap_data = 0;
-        r->attrs = FILE_ATTRIBUTE_DIRECTORY;
         r->is_vfat_dir = 1;
         if (!rn) {
             r->name[0] = 'd'; r->name[1] = ':'; r->name[2] = 0;
@@ -1585,7 +1595,6 @@ static int vfat_fs_lookup_w(const WCHAR *wlow, const char *low, fs_lookup_t *r) 
         }
         return 1;
     }
-    r->attrs = FILE_ATTRIBUTE_NORMAL;
     r->is_vfat_dir = 0;
     if (ent.size) {
         u8 *buf = (u8 *)kmalloc(ent.size);
@@ -1695,6 +1704,9 @@ static u64 fs_handle_new(const fs_lookup_t *r) {
             g_fs_entries[i].pos = 0;
             g_fs_entries[i].dir_index = 0;
             g_fs_entries[i].attrs = r->attrs;
+            g_fs_entries[i].ctime_ft = r->ctime_ft;
+            g_fs_entries[i].atime_ft = r->atime_ft;
+            g_fs_entries[i].mtime_ft = r->mtime_ft;
             g_fs_entries[i].is_vfat = r->is_vfat;
             g_fs_entries[i].is_vfat_dir = r->is_vfat_dir;
             g_fs_entries[i].delete_pending = 0;
@@ -1779,7 +1791,7 @@ static u64 sys_query_directory_file_io(u64 handle, u64 iosb, u64 info, u64 len,
  * FILE_SUPERSEDE/OPEN/CREATE/OPEN_IF/OVERWRITE/OVERWRITE_IF and basic
  * directory/non-directory options, returning a legacy fs handle. */
 static u64 sys_create_file_vfat(const WCHAR *wlow, u32 wlen, const char *nm,
-                                u64 disp, u64 opts, u64 out_ptr, u64 iosb) {
+                                u64 access, u64 disp, u64 opts, u64 out_ptr, u64 iosb) {
     WCHAR rel[260];
     u32 rn, ost, st = 0;
     int exists, want_dir = (opts & 0x1) ? 1 : 0;
@@ -1796,6 +1808,16 @@ static u64 sys_create_file_vfat(const WCHAR *wlow, u32 wlen, const char *nm,
     if (!exists && ost != NT_STATUS_OBJECT_NAME_NOT_FOUND) {
         fs_iosb(iosb, ost, 0);
         return ost;
+    }
+    /* FAT read-only attribute: data-modifying opens/truncations are denied;
+     * attribute/delete access (used to clear read-only) stays allowed. */
+    if (exists && !ent.is_dir && (ent.attrs & 0x01u) &&
+        (((u32)access & (0x2u | 0x4u | 0x40000000u)) ||
+         (u32)disp == 0 || (u32)disp == 4 || (u32)disp == 5)) {
+        fs_iosb(iosb, NT_STATUS_ACCESS_DENIED, 0);
+        kprintf("[vfat] CreateFile \"%s\" on read-only file -> ACCESS_DENIED (access=0x%llx disp=%llu)\n",
+                nm, access, disp);
+        return NT_STATUS_ACCESS_DENIED;
     }
     switch ((u32)disp) {
     case 0: /* FILE_SUPERSEDE */
@@ -1888,9 +1910,12 @@ static u64 sys_create_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 alloc_
     {
         u64 ursp = g_syscall_user_rsp;
         if (ursp) {
-            share = *(volatile u64 *)(ursp + 0x38);
-            disp  = *(volatile u64 *)(ursp + 0x40);
-            opts  = *(volatile u64 *)(ursp + 0x48);
+            /* ShareAccess/CreateDisposition/CreateOptions are 32-bit ULONGs:
+             * the Win32 wrappers only write the low dword of each stack slot,
+             * leaving stale stack garbage in the upper dword. */
+            share = (u32)*(volatile u64 *)(ursp + 0x38);
+            disp  = (u32)*(volatile u64 *)(ursp + 0x40);
+            opts  = (u32)*(volatile u64 *)(ursp + 0x48);
             ea_buf = *(volatile u64 *)(ursp + 0x50);
             ea_len = (u32)*(volatile u64 *)(ursp + 0x58);
         }
@@ -1902,7 +1927,7 @@ static u64 sys_create_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 alloc_
         }
     }
     if (g_vfat_ready && vfat_path_is_d_w(wlow, wlow_len))
-        return sys_create_file_vfat(wlow, wlow_len, nm, disp, opts, out_ptr, iosb);
+        return sys_create_file_vfat(wlow, wlow_len, nm, access, disp, opts, out_ptr, iosb);
     /* ReactOS-ported I/O manager (RAMFS volume) first; fall back to the legacy
      * Python-suffix mini FS for paths the new stack does not own. */
     if (low[0]) {
@@ -1936,6 +1961,22 @@ static u64 sys_create_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 alloc_
     }
 }
 
+static void fs_vfat_refresh(fs_entry_t *e) {
+    nt10_vfat_entry fe;
+    if (!e || !e->is_vfat) return;
+    if (nt10_vfat_open_w(&g_vfat_vol, e->wvpath, e->wvpath_len, &fe) == 0) {
+        u32 fa = (u32)fe.attrs & 0x3Fu;
+        if (fe.is_dir) fa |= FILE_ATTRIBUTE_DIRECTORY;
+        else if (fa == 0) fa = FILE_ATTRIBUTE_NORMAL;
+        e->size = fe.size;
+        e->vfat_slot_off = fe.slot_off;
+        e->attrs = fa;
+        e->ctime_ft = fe.create_ft;
+        e->atime_ft = fe.access_ft;
+        e->mtime_ft = fe.write_ft;
+    }
+}
+
 static u64 sys_query_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64 cls64) {
     u32 cls = (u32)cls64;
     fs_entry_t *e = fs_handle_get(handle);
@@ -1965,21 +2006,20 @@ static u64 sys_query_information_file(u64 handle, u64 iosb, u64 info, u64 len, u
             return NT_STATUS_INVALID_HANDLE;
         }
     }
-    if (e && e->is_vfat && e->wvpath_len >= 0 && !e->is_vfat_dir) {
-        nt10_vfat_entry fe;
-        if (nt10_vfat_open_w(&g_vfat_vol, e->wvpath, e->wvpath_len, &fe) == 0) {
-            e->size = fe.size;
-            e->vfat_slot_off = fe.slot_off;
-        }
-    }
+    if (e && e->is_vfat) fs_vfat_refresh(e);
     switch (cls) {
     case 4: /* FileBasicInformation */
         if (len < 40) return NT_STATUS_INFO_LENGTH_MISMATCH;
         memset((void *)info, 0, 40);
-        *(volatile u64 *)(info + 0) = 0x01D0000000000000ULL;
-        *(volatile u64 *)(info + 8) = 0x01D0000000000000ULL;
-        *(volatile u64 *)(info + 16) = 0x01D0000000000000ULL;
-        *(volatile u64 *)(info + 24) = 0x01D0000000000000ULL;
+        {
+            u64 ct = e->ctime_ft ? e->ctime_ft : 0x01D0000000000000ULL;
+            u64 at = e->atime_ft ? e->atime_ft : 0x01D0000000000000ULL;
+            u64 wt = e->mtime_ft ? e->mtime_ft : 0x01D0000000000000ULL;
+            *(volatile u64 *)(info + 0) = ct;
+            *(volatile u64 *)(info + 8) = at;
+            *(volatile u64 *)(info + 16) = wt;
+            *(volatile u64 *)(info + 24) = wt;
+        }
         *(volatile u32 *)(info + 32) = e->attrs;
         n = 40; break;
     case 5: /* FileStandardInformation */
@@ -1993,7 +2033,10 @@ static u64 sys_query_information_file(u64 handle, u64 iosb, u64 info, u64 len, u
         n = 24; break;
     case 6: /* FileInternalInformation */
         if (len < 8) return NT_STATUS_INFO_LENGTH_MISMATCH;
-        *(volatile u64 *)info = 1;
+        if (e->is_vfat && e->vfat_slot_off)
+            *(volatile u64 *)info = (e->vfat_slot_off / 32ULL) + 1ULL;
+        else
+            *(volatile u64 *)info = 1;
         n = 8; break;
     case 9: /* FileNameInformation */
         if (e->is_vfat) {
@@ -2062,10 +2105,15 @@ static u64 sys_query_information_file(u64 handle, u64 iosb, u64 info, u64 len, u
     case 18: /* FileAllInformation */
         if (len < 0x68) return NT_STATUS_INFO_LENGTH_MISMATCH;
         memset((void *)info, 0, 0x68);
-        *(volatile u64 *)(info + 0) = 0x01D0000000000000ULL;
-        *(volatile u64 *)(info + 8) = 0x01D0000000000000ULL;
-        *(volatile u64 *)(info + 16) = 0x01D0000000000000ULL;
-        *(volatile u64 *)(info + 24) = 0x01D0000000000000ULL;
+        {
+            u64 ct = e->ctime_ft ? e->ctime_ft : 0x01D0000000000000ULL;
+            u64 at = e->atime_ft ? e->atime_ft : 0x01D0000000000000ULL;
+            u64 wt = e->mtime_ft ? e->mtime_ft : 0x01D0000000000000ULL;
+            *(volatile u64 *)(info + 0) = ct;
+            *(volatile u64 *)(info + 8) = at;
+            *(volatile u64 *)(info + 16) = wt;
+            *(volatile u64 *)(info + 24) = wt;
+        }
         *(volatile u32 *)(info + 32) = e->attrs;
         *(volatile u64 *)(info + 40) = (e->size + 0xFFFULL) & ~0xFFFULL;
         *(volatile u64 *)(info + 48) = e->size;
@@ -2080,6 +2128,36 @@ static u64 sys_query_information_file(u64 handle, u64 iosb, u64 info, u64 len, u
         *(volatile u32 *)(info + 92) = 0;
         *(volatile u32 *)(info + 96) = 0;
         n = 0x68; break;
+    case 16: /* FileModeInformation */
+        if (len < 4) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        *(volatile u32 *)info = 0;
+        n = 4; break;
+    case 17: /* FileAlignmentInformation */
+        if (len < 4) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        *(volatile u32 *)info = 0;
+        n = 4; break;
+    case 34: /* FileNetworkOpenInformation */
+        if (len < 56) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        memset((void *)info, 0, 56);
+        {
+            u64 ct = e->ctime_ft ? e->ctime_ft : 0x01D0000000000000ULL;
+            u64 at = e->atime_ft ? e->atime_ft : 0x01D0000000000000ULL;
+            u64 wt = e->mtime_ft ? e->mtime_ft : 0x01D0000000000000ULL;
+            *(volatile u64 *)(info + 0) = ct;
+            *(volatile u64 *)(info + 8) = at;
+            *(volatile u64 *)(info + 16) = wt;
+            *(volatile u64 *)(info + 24) = wt;
+            *(volatile u64 *)(info + 32) = (e->size + 4095ULL) & ~4095ULL;
+            *(volatile u64 *)(info + 40) = e->size;
+            *(volatile u32 *)(info + 48) = e->attrs;
+            *(volatile u32 *)(info + 52) = 0;
+        }
+        n = 56; break;
+    case 35: /* FileAttributeTagInformation */
+        if (len < 8) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        *(volatile u32 *)(info + 0) = e->attrs;
+        *(volatile u32 *)(info + 4) = 0; /* no reparse tag */
+        n = 8; break;
     default:
         kprintf("[fs] QueryInformationFile handle=0x%llx class=%llu len=%llu -> NOT_IMPLEMENTED\n", handle, cls, len);
         return NT_STATUS_NOT_IMPLEMENTED;
@@ -2117,10 +2195,30 @@ static u64 sys_set_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64
         fs_iosb(iosb, NT_STATUS_SUCCESS, 0);
         return NT_STATUS_SUCCESS;
     }
-    if (cls == 13 && e) { /* FileDispositionInformation */
-        if (!info || len < 1 || !user_ptr_ok(info, 1)) return NT_STATUS_INFO_LENGTH_MISMATCH;
+    if (cls == 14 && !e) { /* console/std handles: position is not meaningful */
+        fs_iosb(iosb, NT_STATUS_SUCCESS, 0);
+        return NT_STATUS_SUCCESS;
+    }
+    if ((cls == 13 || cls == 64) && e) { /* FileDispositionInformation(Ex) */
+        u8 del;
+        if (cls == 13) {
+            if (!info || len < 1 || !user_ptr_ok(info, 1)) return NT_STATUS_INFO_LENGTH_MISMATCH;
+            del = (*(volatile u8 *)info) ? 1 : 0;
+        } else {
+            u32 flags;
+            if (!info || len < 4 || !user_ptr_ok(info, 4)) return NT_STATUS_INFO_LENGTH_MISMATCH;
+            flags = *(volatile u32 *)info;
+            del = (flags & 1u) ? 1 : 0; /* FILE_DISPOSITION_FLAG_DELETE */
+            if (del && e->is_vfat && (e->attrs & 0x01u) && !(flags & 0x10u)) {
+                fs_iosb(iosb, NT_STATUS_ACCESS_DENIED, 0);
+                return NT_STATUS_ACCESS_DENIED;
+            }
+        }
         if (e->is_vfat) {
-            u8 del = (*(volatile u8 *)info) ? 1 : 0;
+            if (cls == 13 && del && (e->attrs & 0x01u)) {
+                fs_iosb(iosb, NT_STATUS_ACCESS_DENIED, 0);
+                return NT_STATUS_ACCESS_DENIED;
+            }
             if (del && e->is_vfat_dir) {
                 int empty = 1;
                 u32 dst = nt10_vfat_dir_is_empty(&g_vfat_vol, e->wvpath, e->wvpath_len, &empty);
@@ -2132,11 +2230,49 @@ static u64 sys_set_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64
                 }
             }
             e->delete_pending = del;
+            kprintf("[vfat] SetDisposition(Ex) \"%s\" delete=%u%s\n", e->vpath, (unsigned)del,
+                    (cls == 64) ? " [class64]" : "");
         }
         fs_iosb(iosb, NT_STATUS_SUCCESS, 0);
         return NT_STATUS_SUCCESS;
     }
-    if (cls == 4 && e) { fs_iosb(iosb, NT_STATUS_SUCCESS, 0); return NT_STATUS_SUCCESS; }
+    if (cls == 4 && e) { /* FileBasicInformation */
+        if (!info || len < 40 || !user_ptr_ok(info, 40)) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        if (e->is_vfat) {
+            u32 attr = *(volatile u32 *)(info + 32);
+            u64 ct = *(volatile u64 *)(info + 0);
+            u64 at = *(volatile u64 *)(info + 8);
+            u64 wt = *(volatile u64 *)(info + 16);
+            u32 mask = 0, st = 0;
+            if (attr) {
+                st = nt10_vfat_set_attrs(&g_vfat_vol, e->wvpath, e->wvpath_len, attr);
+                if (st) { fs_iosb(iosb, st, 0); return st; }
+            }
+            if (ct && ct != ~0ULL) mask |= NT10_VFAT_TIME_CREATE;
+            if (at && at != ~0ULL) mask |= NT10_VFAT_TIME_ACCESS;
+            if (wt && wt != ~0ULL) mask |= NT10_VFAT_TIME_WRITE;
+            if (mask) {
+                st = nt10_vfat_set_times(&g_vfat_vol, e->wvpath, e->wvpath_len,
+                                         mask, ct, at, wt);
+                if (st) { fs_iosb(iosb, st, 0); return st; }
+            }
+            fs_vfat_refresh(e);
+            kprintf("[vfat] SetBasicInfo \"%s\" attrs=0x%x mask=%u -> attrs=0x%x\n",
+                    e->vpath, attr, mask, e->attrs);
+        }
+        fs_iosb(iosb, NT_STATUS_SUCCESS, 0);
+        return NT_STATUS_SUCCESS;
+    }
+    if (cls == 19 && e) { /* FileAllocationInformation */
+        if (!info || len < 8 || !user_ptr_ok(info, 8)) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        /* FAT has no separate allocation size: clusters follow EOF, which is
+         * adjusted by FileEndOfFileInformation. Accept without shrinking data. */
+        if (e->is_vfat)
+            kprintf("[vfat] SetAllocation \"%s\" size=%llu (FAT allocation follows EOF)\n",
+                    e->vpath, *(volatile u64 *)info);
+        fs_iosb(iosb, NT_STATUS_SUCCESS, 0);
+        return NT_STATUS_SUCCESS;
+    }
     if (cls == 20 && e) { /* FileEndOfFileInformation */
         if (!info || len < 8 || !user_ptr_ok(info, 8)) return NT_STATUS_INFO_LENGTH_MISMATCH;
         if (e->is_vfat) {
@@ -2214,10 +2350,15 @@ static u64 sys_set_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64
             }
         }
         if (rn == 0 || rn > 255) return NT_STATUS_INVALID_PARAMETER;
+        {
+            char oldnm[160];
+            unsigned oi;
+            for (oi = 0; oi + 1 < sizeof(oldnm) && e->vpath[oi]; oi++) oldnm[oi] = e->vpath[oi];
+            oldnm[oi] = 0;
         st = nt10_vfat_rename(&g_vfat_vol, e->wvpath, e->wvpath_len, rel, rn, replace);
         if (st) {
             fs_iosb(iosb, st, 0);
-            kprintf("[vfat] Rename \"%s\" -> \"?\" status=0x%x\n", e->vpath, (u32)st);
+            kprintf("[vfat] Rename \"%s\" -> \"?\" status=0x%x\n", oldnm, (u32)st);
             return st;
         }
         e->wvpath_len = rn;
@@ -2237,8 +2378,9 @@ static u64 sys_set_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64
             e->name[k] = 0;
         }
         fs_iosb(iosb, NT_STATUS_SUCCESS, 0);
-        kprintf("[vfat] Rename \"%s\" -> \"%s\" replace=%d -> ok\n", e->vpath, e->vpath, replace);
+        kprintf("[vfat] Rename \"%s\" -> \"%s\" replace=%d -> ok\n", oldnm, e->vpath, replace);
         return NT_STATUS_SUCCESS;
+        }
     }
     kprintf("[fs] SetInformationFile handle=0x%llx class=%llu len=%llu -> NOT_IMPLEMENTED\n", handle, cls, len);
     return NT_STATUS_NOT_IMPLEMENTED;
@@ -2321,7 +2463,14 @@ static u64 sys_open_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 share, u
             }
         }
         if (fs_lookup_w(wlow, low, &r)) {
-            u64 h = fs_handle_new(&r);
+            u64 h;
+            if (r.is_vfat && (r.attrs & 0x01u) &&
+                ((u32)access & (0x2u | 0x4u | 0x40000000u))) {
+                fs_iosb(iosb, NT_STATUS_ACCESS_DENIED, 0);
+                kprintf("[NtOpenFile] \"%s\" write access on read-only file -> ACCESS_DENIED\n", low);
+                return NT_STATUS_ACCESS_DENIED;
+            }
+            h = fs_handle_new(&r);
             if (!h) return NT_STATUS_NO_MEMORY;
             *(volatile u64 *)out_ptr = h;
             fs_iosb(iosb, NT_STATUS_SUCCESS, 1);
@@ -2330,6 +2479,24 @@ static u64 sys_open_file(u64 out_ptr, u64 access, u64 oa, u64 iosb, u64 share, u
         }
     }
     return NT_STATUS_OBJECT_NAME_NOT_FOUND;
+}
+
+/* Round 39: NtFsControlFile for the control codes Python/kernelbase probe.
+ * FAT has no reparse points: FSCTL_GET_REPARSE_POINT returns
+ * STATUS_NOT_A_REPARSE_POINT like a real Windows volume. */
+#define NT_STATUS_NOT_A_REPARSE_POINT 0xC000050BULL
+static u64 sys_fs_control_file(u64 handle, u64 event, u64 apc, u64 ctx,
+                               u64 iosb, u64 code)
+{
+    (void)event; (void)apc; (void)ctx;
+    code = (u32)code;
+    if (code == 0x000900A8u) { /* FSCTL_GET_REPARSE_POINT */
+        fs_iosb(iosb, NT_STATUS_NOT_A_REPARSE_POINT, 0);
+        return NT_STATUS_NOT_A_REPARSE_POINT;
+    }
+    fs_iosb(iosb, 0xC00000BBULL, 0); /* STATUS_NOT_SUPPORTED */
+    kprintf("[fs] NtFsControlFile handle=0x%llx code=0x%x -> NOT_SUPPORTED\n", handle, code);
+    return 0xC00000BBULL;
 }
 
 static u64 sys_query_volume_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64 cls64) {
@@ -2498,6 +2665,8 @@ static u64 fs_vfat_query_dir_w(const nt10_vfat_vol *vol, fs_entry_t *e, u8 *outb
         }
     }
     pathw[pathlen] = 0;
+    {
+        u32 start_idx = (e->dir_index > 0xFFFFFFFFULL) ? 0xFFFFFFFFu : (u32)e->dir_index;
     for (;;) {
         nt10_vfat_dirent de;
         u32 idx = (e->dir_index > 0xFFFFFFFFULL) ? 0xFFFFFFFFu : (u32)e->dir_index;
@@ -2526,10 +2695,13 @@ static u64 fs_vfat_query_dir_w(const nt10_vfat_vol *vol, fs_entry_t *e, u8 *outb
             *(volatile u32 *)(p + 0) = 0; /* NextEntryOffset patched below */
             *(volatile u32 *)(p + 4) = (u32)fid;
             if (cls != 12) {
-                *(volatile u64 *)(p + 8) = 0x01D0000000000000ULL;
-                *(volatile u64 *)(p + 16) = 0x01D0000000000000ULL;
-                *(volatile u64 *)(p + 24) = 0x01D0000000000000ULL;
-                *(volatile u64 *)(p + 32) = 0x01D0000000000000ULL;
+                u64 dct = de.create_ft ? de.create_ft : 0x01D0000000000000ULL;
+                u64 dat = de.access_ft ? de.access_ft : 0x01D0000000000000ULL;
+                u64 dwt = de.write_ft ? de.write_ft : 0x01D0000000000000ULL;
+                *(volatile u64 *)(p + 8) = dct;
+                *(volatile u64 *)(p + 16) = dat;
+                *(volatile u64 *)(p + 24) = dwt;
+                *(volatile u64 *)(p + 32) = dwt;
                 *(volatile u64 *)(p + 40) = de.size;
                 *(volatile u64 *)(p + 48) = alloc;
                 *(volatile u32 *)(p + 56) = fattrs;
@@ -2549,7 +2721,13 @@ static u64 fs_vfat_query_dir_w(const nt10_vfat_vol *vol, fs_entry_t *e, u8 *outb
             if (single) break;
         }
     }
-    if (entries == 0) return 0x80000006ULL; /* STATUS_NO_MORE_FILES */
+    if (entries == 0) {
+        /* Windows returns STATUS_NO_SUCH_FILE (-> ERROR_FILE_NOT_FOUND) for
+         * a fresh scan that matches nothing (e.g. FindFirstFileW on an empty
+         * directory); only an exhausted/resumed scan returns NO_MORE_FILES. */
+        return (start_idx == 0) ? NT_STATUS_NO_SUCH_FILE : 0x80000006ULL;
+    }
+    }
     {
         u64 p = 0;
         u32 n = 0;
@@ -2920,7 +3098,9 @@ static u64 sys_query_attributes_file(u64 oa, u64 info) {
 
 static u64 sys_read_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 buf) {
     u64 ursp = g_syscall_user_rsp;
-    u64 len = *(volatile u64 *)(ursp + 0x38);
+    /* NtReadFile.Length is a 32-bit ULONG; the upper dword of the user stack
+     * slot is not initialized by the Win32 ReadFile wrapper. */
+    u64 len = (u32)*(volatile u64 *)(ursp + 0x38);
     u64 boff_ptr = *(volatile u64 *)(ursp + 0x40);
     fs_entry_t *e = fs_handle_get(handle);
     (void)ev; (void)apc; (void)ctx;
@@ -3043,6 +3223,11 @@ static u64 sys_write_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 bu
             }
             st = nt10_vfat_open_w(&g_vfat_vol, e->wvpath, e->wvpath_len, &fe);
             if (st) { fs_iosb(iosb, st, 0); return st; }
+            if (fe.attrs & 0x01u) {
+                fs_iosb(iosb, NT_STATUS_ACCESS_DENIED, 0);
+                kprintf("[vfat] WriteFile \"%s\" read-only -> ACCESS_DENIED\n", e->vpath);
+                return NT_STATUS_ACCESS_DENIED;
+            }
             if (ursp) {
                 u64 boff_ptr = *(volatile u64 *)(ursp + 0x40);
                 if (boff_ptr && user_ptr_ok(boff_ptr, 8)) {
@@ -4193,7 +4378,8 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     if (nr >= 0x1000 && nr < 0x2000)
         return reactos_desktop_syscall(nr, a1, a2, a3, a4, a5, a6);
     switch (nr) {
-    case 0x33: return sys_open_file(a1, a2, a3, a4, a5, a6);
+    case 0x33: return sys_open_file(a1, a2, a3, a4, (u32)a5, (u32)a6);
+    case 0x39: return sys_fs_control_file(a1, a2, a3, a4, a5, a6); /* NtFsControlFile */
     case 0x1f0: return sys_dyn_load_library_wide(a1);
     case 0x1f1: return sys_dyn_get_proc_address(a1, a2);
     case 0x1f2: { kprintf("[dynload] FreeLibrary(0x%llx) -> 1 (modules retained)\n", a1); return 1; }
@@ -4286,18 +4472,18 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x37: return sys_open_section(a1, a2, a3);
     case 0x35: { /* NtQueryDirectoryFile (arg7..arg11 from user stack) */
         u64 ursp = g_syscall_user_rsp;
-        u64 length = *(volatile u64 *)(ursp + 0x38);
-        u64 cls = *(volatile u64 *)(ursp + 0x40);
-        u64 single = *(volatile u64 *)(ursp + 0x48);
+        u64 length = (u32)*(volatile u64 *)(ursp + 0x38);
+        u64 cls = (u32)*(volatile u64 *)(ursp + 0x40);
+        u64 single = (u8)*(volatile u64 *)(ursp + 0x48);
         u64 fname = *(volatile u64 *)(ursp + 0x50);
-        u64 restart = *(volatile u64 *)(ursp + 0x58);
+        u64 restart = (u8)*(volatile u64 *)(ursp + 0x58);
         return sys_query_directory_file(a1, a5, a6, length, cls, single, fname, restart);
     }
     case 0x143: { /* NtQueryDirectoryFileEx(handle,event,apc,ctx,iosb,info,len,class,flags,fname) */
         u64 ursp = g_syscall_user_rsp;
-        u64 length = *(volatile u64 *)(ursp + 0x38);
-        u64 cls = *(volatile u64 *)(ursp + 0x40);
-        u64 flags = *(volatile u64 *)(ursp + 0x48);
+        u64 length = (u32)*(volatile u64 *)(ursp + 0x38);
+        u64 cls = (u32)*(volatile u64 *)(ursp + 0x40);
+        u64 flags = (u32)*(volatile u64 *)(ursp + 0x48);
         u64 fname = *(volatile u64 *)(ursp + 0x50);
         return sys_query_directory_file(a1, a5, a6, length, cls, (flags & 2) ? 1 : 0, fname, (flags & 1) ? 1 : 0);
     }

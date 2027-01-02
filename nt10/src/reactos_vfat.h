@@ -32,6 +32,9 @@ typedef struct nt10_vfat_entry {
     u64 slot_off;        /* absolute byte offset of the SFN directory entry */
     u64 slot_offs[21];   /* LFN entry slots followed by the SFN slot */
     u32 slot_count;
+    u64 create_ft;       /* FILETIME derived from the FAT date/time fields */
+    u64 access_ft;
+    u64 write_ft;
 } nt10_vfat_entry;
 
 #define NT10_VFAT_NO_MORE_FILES 0x80000006u
@@ -46,6 +49,9 @@ typedef struct nt10_vfat_dirent {
     u64 slot_off;        /* absolute byte offset of the SFN entry */
     u8 attrs;
     u8 is_dir;
+    u64 create_ft;
+    u64 access_ft;
+    u64 write_ft;
 } nt10_vfat_dirent;
 
 u32 nt10_vfat_mount(const void *image, u64 size, nt10_vfat_vol *vol);
@@ -72,6 +78,16 @@ u32 nt10_vfat_write(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
                     u64 offset, const void *buf, u32 len, u32 *out_len);
 u32 nt10_vfat_truncate(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
                        u64 new_size);
+u32 nt10_vfat_set_attrs(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
+                        u32 attrs);
+#define NT10_VFAT_TIME_CREATE 1u
+#define NT10_VFAT_TIME_ACCESS 2u
+#define NT10_VFAT_TIME_WRITE  4u
+u32 nt10_vfat_set_times(const nt10_vfat_vol *vol, const WCHAR *path, u32 path_len,
+                        u32 mask, u64 create_ft, u64 access_ft, u64 write_ft);
+u64 nt10_vfat_now_filetime(void);
+u64 nt10_vfat_dos_to_filetime(u16 date, u16 time);
+void nt10_vfat_filetime_to_dos(u64 ft, u16 *date, u16 *time);
 
 int reactos_vfat_selftest(void);
 
