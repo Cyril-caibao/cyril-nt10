@@ -346,7 +346,9 @@ u64 vmm_user_reserve(u64 hint, u64 size) {
     for (i = 0; i < MAX_USER_RESV; i++) if (!g_user_resv[i].size) { slot = i; break; }
     if (slot < 0) return 0;
     if (hint) {
-        base = hint & ~0xFFFULL;
+        /* Windows allocation granularity is 64 KiB: reservation hints are
+         * rounded down to a 64 KiB boundary, and returned bases align there. */
+        base = hint & ~0xFFFFULL;
         if (base < 0x10000ULL || base + size > (1ULL << 47)) return 0;
         if (range_has_mapped_user(base, size)) return 0;
         for (i = 0; i < MAX_USER_RESV; i++)
@@ -432,15 +434,20 @@ u64 vmm_user_alloc_pages(u64 hint, u64 pages, u64 flags) {
     u64 base, i, j;
     if (pages == 0 || pages > 0x10000ULL) return 0;
     if (hint) {
+        /* Exact page-granular internal mappings (TEB/PEB/KUSER/DLL images).
+         * The NtAllocateVirtualMemory path rounds user hints to 64 KiB before
+         * calling here; kernel-internal fixed mappings must stay exact. */
         if (hint & 0xFFFULL) return 0;
-        if (hint + pages * 0x1000ULL > (1ULL << 39)) return 0;
+        if (hint < 0x10000ULL || hint + pages * 0x1000ULL > (1ULL << 39)) return 0;
         for (i = 0; i < pages; i++) {
             if (vmm_user_is_mapped(hint + i * 0x1000ULL)) return 0;
         }
         base = hint;
     } else {
+        u64 start_base;
         if (cursor < 0x50000000ULL || cursor >= 0x5F000000ULL) cursor = 0x50000000ULL;
-        base = (cursor + 0xFFFULL) & ~0xFFFULL;
+        base = (cursor + 0xFFFFULL) & ~0xFFFFULL;
+        start_base = base;
         for (;;) {
             int free_run = 1;
             if (base + pages * 0x1000ULL > 0x5F000000ULL) {
@@ -455,9 +462,9 @@ u64 vmm_user_alloc_pages(u64 hint, u64 pages, u64 flags) {
                     if (g_user_resv[ri].size && resv_overlap(base, pages * 0x1000ULL, g_user_resv[ri].base, g_user_resv[ri].size)) { free_run = 0; break; }
             }
             if (free_run) break;
-            base += pages * 0x1000ULL;
+            base = (base + pages * 0x1000ULL + 0xFFFFULL) & ~0xFFFFULL;
             if (base >= 0x5F000000ULL) base = 0x50000000ULL;
-            if (base == ((cursor + 0xFFFULL) & ~0xFFFULL)) return 0;
+            if (base == start_base) return 0;
         }
         cursor = base + pages * 0x1000ULL;
     }

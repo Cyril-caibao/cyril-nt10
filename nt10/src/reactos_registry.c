@@ -266,6 +266,44 @@ void nt10_reg_init(void)
     k = reg_new_key(k, env, sizeof(env));
     reg_seed_str(k, os, osval);
     reg_seed_dword(k, cb, 19045);
+    /* Round 40: seed host identity keys consumed by KernelBase GetComputerNameExW
+     * (Tcpip\Parameters\Hostname) and the ComputerName control keys. */
+    {
+        static const WCHAR services[] = {'S','e','r','v','i','c','e','s'};
+        static const WCHAR tcpip[] = {'T','c','p','i','p'};
+        static const WCHAR params[] = {'P','a','r','a','m','e','t','e','r','s'};
+        static const WCHAR hostname[] = {'H','o','s','t','n','a','m','e',0};
+        static const WCHAR nvhostname[] = {'N','V',' ','H','o','s','t','n','a','m','e',0};
+        static const WCHAR domain[] = {'D','o','m','a','i','n',0};
+        static const WCHAR nvdomain[] = {'N','V',' ','D','o','m','a','i','n',0};
+        static const WCHAR hostval[] = {'N','T','1','0',0};
+        static const WCHAR domval[] = {'W','O','R','K','G','R','O','U','P',0};
+        static const WCHAR compname[] = {'C','o','m','p','u','t','e','r','N','a','m','e'};
+        static const WCHAR active[] = {'A','c','t','i','v','e','C','o','m','p','u','t','e','r','N','a','m','e'};
+        static const WCHAR cnamev[] = {'C','o','m','p','u','t','e','r','N','a','m','e',0};
+        reg_key_t *mach_k = reg_find_child(g_reg_root, machine, sizeof(machine), 1);
+        reg_key_t *sys_k = mach_k ? reg_find_child(mach_k, system, sizeof(system), 1) : NULL;
+        reg_key_t *ccs_k = sys_k ? reg_find_child(sys_k, ccs, sizeof(ccs), 1) : NULL;
+        reg_key_t *srv = ccs_k ? reg_find_child(ccs_k, services, sizeof(services), 1) : NULL;
+        if (!srv && ccs_k) srv = reg_new_key(ccs_k, services, sizeof(services));
+        if (srv) {
+            reg_key_t *tk = reg_new_key(srv, tcpip, sizeof(tcpip));
+            reg_key_t *pk = tk ? reg_new_key(tk, params, sizeof(params)) : NULL;
+            if (pk) {
+                reg_seed_str(pk, hostname, hostval);
+                reg_seed_str(pk, nvhostname, hostval);
+                reg_seed_str(pk, domain, domval);
+                reg_seed_str(pk, nvdomain, domval);
+            }
+        }
+        {
+            reg_key_t *ctrl = reg_find_child(ccs_k, control, sizeof(control), 1);
+            reg_key_t *cn = ctrl ? reg_new_key(ctrl, compname, sizeof(compname)) : NULL;
+            reg_key_t *ac = ctrl ? reg_new_key(ctrl, active, sizeof(active)) : NULL;
+            if (cn) reg_seed_str(cn, cnamev, hostval);
+            if (ac) reg_seed_str(ac, cnamev, hostval);
+        }
+    }
 }
 NT10_REG_KEY *nt10_reg_root(void) { if (!g_reg_init) nt10_reg_init(); return (NT10_REG_KEY *)g_reg_root; }
 NT10_REG_KEY *nt10_reg_lookup(NT10_REG_KEY *base, const WCHAR *path, u32 path_bytes, u8 ci)

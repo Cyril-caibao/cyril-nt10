@@ -469,7 +469,7 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
     flags = protect_to_pte(protect);
     if (flags == 0) flags = 0x7ULL;
     if ((alloc_type & 0x2000ULL) && !(alloc_type & 0x1000ULL)) {
-        u64 hint = base & ~0xFFFULL;
+        u64 hint = base & ~0xFFFFULL;
         u64 req = aligned_size;
         /* NT10 page tables currently cover PML4[0] (<512 GiB).  Chromium
          * picks random 64-bit hint addresses across the full 128 TiB Windows
@@ -493,9 +493,11 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
                 alloc_type, protect, va, aligned_size);
         return NT_STATUS_SUCCESS;
     }
-    if ((alloc_type & 0x1000ULL) && !(alloc_type & 0x2000ULL)) {
+    /* ntdll RtlAllocateHeap large-block path issues MEM_COMMIT with
+     * BaseAddress == 0 (Windows treats this as a fresh committed region).
+     * Fall through to the combined reserve+commit path instead of failing. */
+    if ((alloc_type & 0x1000ULL) && !(alloc_type & 0x2000ULL) && base != 0) {
         u64 hint = base & ~0xFFFULL;
-        if (!hint) return NT_STATUS_INVALID_PARAMETER;
         if (!vmm_user_commit(hint, aligned_size, flags)) {
             kprintf("[syscall] NtAllocateVirtualMemory commit FAIL base=0x%llx size=0x%llx pte=0x%llx mapped=%d\n",
                     hint, aligned_size, vmm_user_get_pte(hint), vmm_user_is_mapped(hint));
@@ -509,7 +511,7 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
         return NT_STATUS_SUCCESS;
     }
     {
-        u64 hint = base & ~0xFFFULL;
+        u64 hint = base & ~0xFFFFULL;
         va = 0;
         /* Fast path for <=256 MiB combined allocations in the low arena. */
         if (aligned_size <= 0x10000000ULL)
@@ -760,7 +762,8 @@ static u64 sys_query_performance_counter(u64 counter_ptr, u64 freq_ptr) {
 
 static u64 sys_query_system_time(u64 out_ptr) {
     if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
-    *(volatile u64 *)out_ptr = (u64)g_ticks * 100000ULL; /* 100 Hz PIT -> 100ns units */
+    /* Round 40: NtQuerySystemTime returns absolute FILETIME (100ns since 1601). */
+    *(volatile u64 *)out_ptr = 0x01DD9A4C35B18000ULL + g_ticks * 100000ULL;
     return NT_STATUS_SUCCESS;
 }
 
@@ -2501,6 +2504,7 @@ static u64 sys_fs_control_file(u64 handle, u64 event, u64 apc, u64 ctx,
 
 static u64 sys_query_volume_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64 cls64) {
     u32 cls = (u32)cls64;
+    kprintf("[NtQueryVolumeInformationFile] handle=0x%llx iosb=0x%llx info=0x%llx len=%llu cls=%u\n", handle, iosb, info, len, cls);
     if (io_handle_is_new(handle)) {
         void *fo = nt10_io_file_from_handle(handle);
         if (!fo) return NT_STATUS_INVALID_HANDLE;
@@ -3947,6 +3951,7 @@ static void print_user_stack_trace(void) {
         u64 v;
         if (!user_ptr_ok(rsp + off, 8)) break;
         v = *(volatile u64 *)(rsp + off);
+        if (g_python_mode) kprintf("    [raw rsp+0x%llx] 0x%llx\n", off, v);
         if (v < 0x180000000ULL || v >= 0x202000000ULL) continue;
         for (u32 i = 0; i < pe_module_count(); i++) {
             const char *nm = 0; u64 base = 0, sz = 0, ent = 0;
@@ -3964,8 +3969,8 @@ static void sys_terminate_process(u64 handle, u64 exit_status) {
     u64 ticks_during_ring3 = g_ticks - g_r3_entry_ticks;
     (void)nt10_kobj_abandon_thread((u32)sched_current_tid());
     if (g_python_mode) {
-        kprintf("[python] original python.exe called NtTerminateProcess: handle=0x%llx exit_status=%llu, ticks_while_CPL3=%llu\n",
-                handle, exit_status, ticks_during_ring3);
+        kprintf("[python] original python.exe called NtTerminateProcess: handle=0x%llx exit_status=%llu, ticks_while_CPL3=%llu user_rip=0x%llx\n",
+                handle, exit_status, ticks_during_ring3, g_syscall_user_rip);
         {
             u64 *rv = (u64 *)0x70030800ULL;
             kprintf("  dllmain ret: kb=%llx ucrt=%llx bcrypt=%llx vcrt=%llx vcrt1=%llx py=%llx\n",
@@ -4648,6 +4653,41 @@ void python_attempt(void) {
             kprintf("[python] RtlCreateHeap stub bytes=%llu\n", p);
         } else {
             kprintf("[python] RtlCreateHeap not resolved\n");
+        }
+    }
+    /* Round 40: move ProcessParameters->Environment into a real process-heap
+     * block.  ps.c placed the environment inside the static ProcessParameters
+     * page; RtlSetEnvironmentVariable calls RtlSizeHeap(ProcessHeap, 0, Env)
+     * and RtlReAllocateHeap, which treats a non-heap pointer as heap corruption
+     * (STATUS_HEAP_CORRUPTION 0xC0000374) on SetEnvironmentVariableW. */
+    {
+        u64 ntdll = pe_find_module("ntdll.dll");
+        u64 alloc_heap = 0;
+        if (ntdll && pe_lookup_export(ntdll, "RtlAllocateHeap", &alloc_heap) && alloc_heap) {
+            code[p++] = 0x53;                               /* push rbx */
+            code[p++] = 0x56;                               /* push rsi */
+            code[p++] = 0x57;                               /* push rdi */
+            code[p++] = 0xFC;                               /* cld */
+            code[p++] = 0x48; code[p++] = 0xB8; *(u64 *)(code + p) = 0x7FFC0030ULL; p += 8; /* mov rax,PEB+0x30 */
+            code[p++] = 0x48; code[p++] = 0x8B; code[p++] = 0x08; /* mov rcx,[rax] = Heap */
+            code[p++] = 0x49; code[p++] = 0xBB; *(u64 *)(code + p) = 0x7FF90000ULL; p += 8; /* mov r11,PP */
+            code[p++] = 0x49; code[p++] = 0x8B; code[p++] = 0xB3; *(u32 *)(code + p) = 0x80; p += 4; /* mov rsi,[r11+0x80] old env */
+            code[p++] = 0x41; code[p++] = 0x8B; code[p++] = 0x9B; *(u32 *)(code + p) = 0x3F0; p += 4; /* mov ebx,[r11+0x3F0] */
+            code[p++] = 0x31; code[p++] = 0xD2;             /* xor edx,edx */
+            code[p++] = 0x41; code[p++] = 0x89; code[p++] = 0xD8; /* mov r8d,ebx */
+            code[p++] = 0x48; code[p++] = 0xB8; *(u64 *)(code + p) = alloc_heap; p += 8;
+            code[p++] = 0xFF; code[p++] = 0xD0;             /* call rax */
+            code[p++] = 0x48; code[p++] = 0x85; code[p++] = 0xC0; /* test rax,rax */
+            u32 jeslot = p; code[p++] = 0x74; code[p++] = 0; /* je skip */
+            code[p++] = 0x48; code[p++] = 0x89; code[p++] = 0xC7; /* mov rdi,rax */
+            code[p++] = 0x89; code[p++] = 0xD9;             /* mov ecx,ebx */
+            code[p++] = 0xF3; code[p++] = 0xA4;             /* rep movsb */
+            code[p++] = 0x49; code[p++] = 0xBB; *(u64 *)(code + p) = 0x7FF90000ULL; p += 8;
+            code[p++] = 0x49; code[p++] = 0x89; code[p++] = 0x83; *(u32 *)(code + p) = 0x80; p += 4; /* mov [r11+0x80],rax */
+            code[jeslot + 1] = (u8)(p - (jeslot + 2));
+            code[p++] = 0x5F;                               /* pop rdi */
+            code[p++] = 0x5E;                               /* pop rsi */
+            code[p++] = 0x5B;                               /* pop rbx */
         }
     }
     /* NLS bootstrap: PEB Ansi/Oem NLS pointers are not loaded yet; select UTF-8

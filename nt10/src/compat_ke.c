@@ -58,7 +58,8 @@ EXPORT u64 KeQueryPerformanceCounter(u64 *freq)
 }
 u64 KeQuerySystemTime(u64 *out)
 {
-    u64 v = 133500000000000000ULL + ke_now_100ns();
+    /* Round 40: absolute system time (2027-01-02 00:00:00 UTC base + elapsed). */
+    u64 v = 0x01DD9A4C35B18000ULL + (g_ticks * 100000ULL);
     if (out) *out = v;
     return v;
 }

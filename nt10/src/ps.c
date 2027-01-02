@@ -33,6 +33,7 @@ void ps_set_cmdline_blob(u64 blob, u64 size) {
 static u64 g_teb_va;
 static u64 g_peb_va = NT10_PEB_VA;
 static u64 g_kuser_va = NT10_KUSER_VA;
+static volatile int g_kuser_ready;
 
 static void wr16(u64 addr, u16 v) { *(volatile u16 *)addr = v; }
 static void wr32(u64 addr, u32 v) { *(volatile u32 *)addr = v; }
@@ -517,10 +518,30 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
 
     /* --- KUSER_SHARED_DATA (0x7FFE0000) --- */
     wr32(kuser + 0x004, 0x0FA00000u);  /* TickCountMultiplier */
-    wr32(kuser + 0x008, (u32)g_ticks);           /* InterruptTime.LowPart */
-    wr32(kuser + 0x00C, (u32)(g_ticks >> 32));   /* InterruptTime.High1Time */
-    wr32(kuser + 0x014, (u32)g_ticks);           /* SystemTime.LowPart */
-    wr32(kuser + 0x018, (u32)(g_ticks >> 32));   /* SystemTime.High1Time */
+    {
+        /* Round 40: absolute Windows FILETIME time base (2027-01-02 00:00:00 UTC),
+         * QPC calibration (0x340..0x369) and TickCountQuad (0x320).  Windows
+         * user-mode time APIs (GetSystemTimeAsFileTime, RtlGetSystemTimePrecise,
+         * GetTickCount64) read these fields directly; they must contain real
+         * FILETIME and QPC scaling data, not a boot-relative counter. */
+        u64 qpc0 = g_ticks * 100000ULL; /* 100 Hz PIT -> 100ns units */
+        u64 sys0 = 0x01DD9A4C35B18000ULL + qpc0;
+        wr32(kuser + 0x008, (u32)qpc0);              /* InterruptTime.LowPart */
+        wr32(kuser + 0x00C, (u32)(qpc0 >> 32));      /* InterruptTime.High1Time */
+        wr32(kuser + 0x010, (u32)(qpc0 >> 32));      /* InterruptTime.High2Time */
+        wr32(kuser + 0x014, (u32)sys0);              /* SystemTime.LowPart */
+        wr32(kuser + 0x018, (u32)(sys0 >> 32));      /* SystemTime.High1Time */
+        wr32(kuser + 0x01C, (u32)(sys0 >> 32));      /* SystemTime.High2Time */
+        wr64(kuser + 0x320, (g_ticks * 64ULL) / 100ULL); /* TickCountQuad */
+        wr32(kuser + 0x340, 0);                      /* QPC/SystemTime seqlock */
+        wr32(kuser + 0x344, 0);
+        wr64(kuser + 0x348, qpc0);                   /* SystemTime QPC snapshot */
+        wr64(kuser + 0x350, qpc0);                   /* InterruptTime QPC snapshot */
+        wr64(kuser + 0x358, 0xFFFFFFFFFFFFFFFFULL);  /* QPC->100ns scale (10MHz) */
+        wr64(kuser + 0x360, 0xFFFFFFFFFFFFFFFFULL);
+        *(volatile u8 *)(kuser + 0x368) = 0;         /* shift */
+        *(volatile u8 *)(kuser + 0x369) = 0;
+    }
     {
         static const char root[] = "C:\\Windows";
         u64 n = sizeof(root); /* includes NUL */
@@ -535,11 +556,6 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
     wr32(kuser + 0x3A8, (u32)pmm_total_pages()); /* NumberOfPhysicalPages */
     wr32(kuser + 0x04, 0x0FA00000);    /* TickCountMultiplier */
     wr64(kuser + 0x300, 10000000ULL);  /* QpcFrequency (10 MHz) */
-    {
-        u64 qpc = g_ticks * 100000ULL;
-        wr32(kuser + 0x08, (u32)qpc); wr32(kuser + 0x0C, (u32)(qpc >> 32)); wr32(kuser + 0x10, (u32)(qpc >> 32));
-        wr32(kuser + 0x14, (u32)qpc); wr32(kuser + 0x18, (u32)(qpc >> 32)); wr32(kuser + 0x1C, (u32)(qpc >> 32));
-    }
     {   /* NtSystemRoot = L"C:\\Windows" */
         static const u16 root[] = {'C',':','\\','W','i','n','d','o','w','s',0};
         u32 ri;
@@ -738,8 +754,10 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
         }
     }
 
-    /* KUSER_SHARED_DATA is read-only for user mode after initialization. */
-    vmm_user_set_flags(kuser, 0x5ULL | (1ULL << 63));
+    /* Round 40: KUSER_SHARED_DATA time fields are refreshed from IRQ0 via the
+     * kernel mapping, so keep the page writable; NX still applies to user. */
+    vmm_user_set_flags(kuser, 0x7ULL | (1ULL << 63));
+    g_kuser_ready = 1;
 
     g_teb_va = teb;
     kprintf("[ps] user env ready: TEB=0x%llx PEB=0x%llx KUSER=0x%llx image_base=0x%llx stack=0x%llx..0x%llx\n",
@@ -751,4 +769,31 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
 
 u64 ps_get_teb(void) { return g_teb_va; }
 u64 ps_get_peb(void) { return g_peb_va; }
+/* Round 40: keep KUSER_SHARED_DATA time fields current on every PIT tick.
+ * RtlGetSystemTimePrecise/RtlGetInterruptTimePrecise use the 0x340 seqlock and
+ * QPC snapshots 0x348/0x350 to interpolate; GetSystemTimeAsFileTime reads
+ * 0x14/0x18 directly.  Called from IRQ0 context with interrupts disabled. */
+void ps_kuser_tick_update(void)
+{
+    static const u64 base_ft = 0x01DD9A4C35B18000ULL;
+    u64 kuser = NT10_KUSER_VA;
+    u64 qpc;
+    if (!g_kuser_ready) return;
+    qpc = g_ticks * 100000ULL;
+    u64 sys = base_ft + qpc;
+    volatile u32 *seq = (volatile u32 *)(kuser + 0x340);
+    u32 s = *seq;
+    *seq = s + 1;
+    *(volatile u32 *)(kuser + 0x008) = (u32)qpc;
+    *(volatile u32 *)(kuser + 0x00C) = (u32)(qpc >> 32);
+    *(volatile u32 *)(kuser + 0x010) = (u32)(qpc >> 32);
+    *(volatile u32 *)(kuser + 0x014) = (u32)sys;
+    *(volatile u32 *)(kuser + 0x018) = (u32)(sys >> 32);
+    *(volatile u32 *)(kuser + 0x01C) = (u32)(sys >> 32);
+    *(volatile u64 *)(kuser + 0x320) = (g_ticks * 64ULL) / 100ULL;
+    *(volatile u64 *)(kuser + 0x348) = qpc;
+    *(volatile u64 *)(kuser + 0x350) = qpc;
+    *seq = s + 2;
+}
+
 u64 ps_get_kuser_shared_data(void) { return g_kuser_va; }

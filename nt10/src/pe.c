@@ -623,11 +623,19 @@ int pe_load_dynamic_module(const char *name, u64 *out_base) {
     }
     base_name[n] = 0;
     if (!n) return -1;
-    /* API-set contract names are not real DLL files.  If a runtime probes
-     * them via LoadLibrary, fail so callers take their documented fallback
-     * path (real Windows resolves them through the loader's ApiSet schema). */
+    /* API-set contract names are not real DLL files; real Windows resolves
+     * them through the loader's ApiSet schema and returns the host module
+     * handle (KernelBase/ucrtbase or a dedicated registered WinRT stub).
+     * Mirror that resolution for dynamic LoadLibraryW calls instead of
+     * failing and forcing Chromium/Edge off its normal path. */
     if (pe_starts_ci(base_name, "api-ms-win-") || pe_starts_ci(base_name, "ext-ms-")) {
-        kprintf("[dynload] %s : API-SET contract -> NOT a loadable file\n", base_name);
+        already = pe_find_module(base_name);
+        if (already) {
+            kprintf("[dynload] %s : API-SET -> host 0x%llx\n", base_name, already);
+            if (out_base) *out_base = already;
+            return 0;
+        }
+        kprintf("[dynload] %s : API-SET contract unresolved\n", base_name);
         return -1;
     }
     already = pe_find_module(base_name);

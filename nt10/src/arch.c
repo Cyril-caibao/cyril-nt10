@@ -208,6 +208,7 @@ void isr_dispatch(void *frame_ptr) {
     u32 vec = (u32)f->vec;
     if (vec == 32) {
         g_ticks++;
+        { extern void ps_kuser_tick_update(void); ps_kuser_tick_update(); }
         pic_eoi(0);       /* EOI must happen before a possible context switch */
         { extern void reactos_ke_tick(void); reactos_ke_tick(); }
         sched_tick();     /* preemptive round-robin scheduler */
