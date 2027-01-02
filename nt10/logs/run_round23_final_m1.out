@@ -1,0 +1,84 @@
+qemu exit=1 (isa-debug-exit success code 0 -> qemu rc=1)
+--------------- serial log (tail) ---------------
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 39/39 resolved
+[imports]   api-ms-win-crt-time-l1-1-0.dll [loaded -> ucrtbase.dll] : 9/9 resolved
+[imports]   api-ms-win-crt-process-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-conio-l1-1-0.dll [loaded -> ucrtbase.dll] : 8/8 resolved
+[imports]   api-ms-win-crt-filesystem-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports] python312.dll SUMMARY: dlls=19 present=19 missing=0 | funcs=361 resolved=361 missing=0
+[imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[dll] loader hooks provided by pe.c dynamic trampolines (merged)
+[rootfs] mapped 0x16936000/14381888 entries=27
+[dynload] msedge_elf.dll : mapped @0x240000000 image=0x3cd000 relocs=6330
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 226/226 resolved
+[imports]   ntdll.dll [loaded -> ntdll.dll] : 12/12 resolved
+[imports]     missing api-ms-win-core-winrt-error-l1-1-1.dll!RoOriginateLanguageException
+[imports]   api-ms-win-core-winrt-error-l1-1-1.dll [loaded -> KernelBase.dll] : 1/1 resolved
+[imports] msedge_elf.dll SUMMARY: dlls=3 present=3 missing=0 | funcs=239 resolved=239 missing=0
+[imports] msedge_elf.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports]   delay ADVAPI32.dll -> ADVAPI32.dll : target=found
+[imports]   delay dbghelp.dll -> dbghelp.dll : target=missing
+[imports]   delay ole32.dll -> ole32.dll : target=found
+[imports]   delay VERSION.dll -> VERSION.dll : target=found
+[imports]   delay api-ms-win-core-winrt-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay USER32.dll -> USER32.dll : target=found
+[imports]   delay api-ms-win-core-winrt-string-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay WINMM.dll -> WINMM.dll : target=missing
+[imports]   delay SHELL32.dll -> SHELL32.dll : target=missing
+[imports]   delay SHLWAPI.dll -> SHLWAPI.dll : target=missing
+[imports]   delay OLEAUT32.dll -> OLEAUT32.dll : target=found
+[imports]   delay api-ms-win-core-synch-l1-2-0.dll -> KernelBase.dll : target=found
+[imports]   delay USERENV.dll -> USERENV.dll : target=missing
+[imports] msedge_elf.dll DELAY_IMPORTS: total=109 resolved=70 stub=39
+[edge-dll] real msedge_elf.dll (3800904 B) mapped @0x240000000, PE exports bound : PASS
+[fs] python312.zip=0x14936000/23227178 python312._pth=0x1e9e1000/80 tree=0x0/0 (io/ramfs payload updated)
+[ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
+[ps] cmdline.txt absent -> built-in python command
+
+[result] kernel selftest failures=0 total_ticks=175
+
+[r3] launching native ring3 syscall test (Windows 19045 syscall numbers)...
+[r3] PE64 test mapped @0x60000000 entry=0x60001000 image=0x5000 sections=4 relocs=4 (preferred=0x140000000)
+[r3] user stack 0x40002000..0x40007000 (U=1), RSP=0x40006000
+[ps] ntdll LdrpImageEntry=0x7ffd0100 (python.exe)
+[ps] RtlPcToFileHeader ranges: count=35 first=180000000 size=1a000
+[ps] ntdll LdrpHashTable@0x20016c140 initialized (35 entries inserted)
+[ps] PEB.Ldr=0x7ffd0000 (35 modules, LDR_DATA_TABLE_ENTRY)
+[ps] PEB.ApiSetMap=0x7ffb0000 (entries=276, hashFactor=65599, v6)
+[ps] KernelBase seStaticServerData -> 0x7ff70000 (zeroed)
+[ps] TLS[0] python312.dll idxva=0x1905ed08c raw=24 zero=0 block=0x7e000000
+[ps] TLS[1] KernelBase.dll idxva=0x2005b7ba8 raw=8 zero=0 block=0x7e001000
+[ps] TLS[2] msvcrt.dll idxva=0x200e94d30 raw=8 zero=0 block=0x7e002000
+[ps] TLS[3] msedge_elf.dll idxva=0x24036dbe8 raw=704 zero=0 block=0x7e003000
+[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (4 static TLS modules)
+[ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
+[ps] heap manager globals: lock=0x20016ace0 processHeaps=0x20016ad40
+[ps] environment block @0x7ff92400 (1014 bytes)
+[ps] CommandLine len=440 text="C:\Python312\python.exe" -c "import re, collections, functools; print('stdlib-ok', re.sub('NT10','kernel','hello NT10'), collections.Counter('abracadabra').most_common(2), functools.reduce(lambda a,b:a+b, range(1,11)))"
+[ps] KernelBase GetCommandLineW=0x7ff90c00 A=0x7ff91400
+[ps] ProcessParameters=0x7ff90000 (image=46 cmd=50 curdir=24)
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x60000000 stack=0x40002000..0x40007000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[r3] entering CPL3: CS=0x23 SS=0x1B RSP=0x40006000, IF=1; timer IRQ may preempt ring3
+[r3] NT10-R3: hello from ring3 via Windows syscall ABI (NtDisplayString=0xDC)!
+[syscall] NtDisplayString (#0xDC) handled: ustr=0x60002018 len=148
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x50000000 size=0x4000
+[syscall] NtQueryVirtualMemory (#0x23): base=0x50000000 state=0x1000 protect=0x4 region=0x4000
+[syscall] NtProtectVirtualMemory (#0x50): base=0x50000000 size=0x4000 new=0x4 old=0x4
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50000000 size=0x4000 type=0x8000
+[atom] add ptr=0x60002008 len=16 out=0x40005f78 st=0x0
+[atom] find ptr=0x60002008 len=16 out=0x40005f7a st=0x0
+[atom] query atom=0xc001 cls=0 buf=0x40005f90 len=64 ret=0x40005f7c
+[atom] delete atom=0xc001 idx=0 used=1
+[atom] find ptr=0x60002008 len=16 out=0x40005f7a st=0x0
+[uuid] alloc t=0x40005fa0 r=0x40005fa8 s=0x40005fac seed=0x40005fb0
+[sign] compare 3 vs 2
+[sign] compare 1 vs 2
+[r3] NT10-R3: NtAllocate/Query/Protect/FreeVirtualMemory PASS
+[syscall] NtDisplayString (#0xDC) handled: ustr=0x600020bc len=114
+[syscall] NtTerminateProcess (#0x2C): handle=0x0 exit_status=0, r3 DisplayString calls=2, PIT ticks while CPL3=375
+[syscall] ring3 memory syscalls: alloc=1 protect=1 query=1 free=1
+NT10_R3_SYSCALL_PASS
+NT10_SELFTEST_PASS
+-------------------------------------------------
+QEMU_M1_PASS

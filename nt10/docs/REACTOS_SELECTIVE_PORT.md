@@ -324,3 +324,13 @@ QEMU 自测 / 回归证据：
 - **验证**：导出 3,332（无新导出）、33 节、66 重定位块/10,230 项、GFIDS 3,973；QEMU M1 `kernel selftest failures=0`、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`；Python `stdlib-ok ... 55`/exit 0；sqlmap `1.10.12.501#dev`/exit 0；Edge 仍 `msedge_elf.dll+0x290b34` vector=13、无截图；Nmap 仍 `UNSUPPORTED_MACHINE`。
 - 最终产物：`dist/nt10krnl.exe` 1,116,816 B SHA-256 `2073cdec43f39982291175a8e01dceaf53d64d5da14460d8e0dd22a6f2808816`。
 - 边界：消息队列仅内核全局队列，无每线程输入队列/键鼠驱动/explorer/显示驱动/合成；用户态 user32/gdi32/win32u 与 NtUser/NtGdi syscall 桥未实装；字体文本未实现；WoW64/i386、MSI/COM/SCM/WMI、AFD/Winsock/TLS、virtio-net、完整 CMLIB/regf、FAT/VFAT 仍缺；无 Edge 界面截图。
+
+## 16. 第二十三轮（2027-01-02，当前最新）：内核 AFD 端点层、软件显示表面与桌面合成
+
+本轮继续在自研 NT10 PE10 内核上做可独立验证的定向移植：
+
+- **AFD 端点层**（`src/reactos_afd.c`，语义参考 ReactOS `drivers/network/afd/`）：在已编入的 lwIP 2.2.0 上实现 16 端点表、状态机与等待标志、TCP stream（bind/listen/accept/connect/send/recv/EOF/would-block）与 UDP datagram（bind/sendto/recv/peer）；`nt10_afd_pump` 驱动 `netif_poll_all()`+`sys_check_timeouts()`。自测 TCP 127.0.0.1:24711 ping/pong/EOF 与 UDP 127.0.0.1:24712 全部 PASS。
+- **软件显示表面/合成**（`src/win32k_display.c`，语义参考 ReactOS `win32ss/drv/eng` 与 `ntuser/desktop.c`）：32/24/16bpp DIB primary surface，绘制桌面背景/任务栏/开始按钮，枚举可见顶层与子窗口（子窗口按父矩形裁剪）并输出边框；新增 `w32k_window_rect`/`w32k_set_window_rect`。自测像素断言全部 PASS。
+- **验证**：导出 3,332、33 节、66 重定位块/10,230 项、GFIDS 4,009；QEMU M1 `failures=0`、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`，`[reactos-afd] PASS`、`[win32k-display] PASS`；Python `stdlib-ok ... 55`/exit 0；sqlmap `1.10.12.501#dev`/exit 0；Edge 仍 `msedge_elf.dll+0x290b34` vector=13、无截图；Nmap 仍 `UNSUPPORTED_MACHINE`。
+- 最终产物：`dist/nt10krnl.exe` 1,128,080 B SHA-256 `520816783a363c6af4dec2deb75a2b945c502e8cac55ad05c92a282e073829c4`。
+- 边界：AFD 仅内核 API，无用户态 Winsock/TLS/virtio-net；显示层仅软件 DIB 合成，无 GOP/framebuffer 输出/显示驱动/输入/explorer/每线程消息队列/字体文本/用户态 user32/gdi32/win32u syscall 桥；WoW64/i386、MSI/COM/SCM/WMI、完整 CMLIB/regf、FAT/VFAT 仍缺；无 Edge 界面截图。

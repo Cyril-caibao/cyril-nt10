@@ -170,6 +170,30 @@ int w32k_window_info(u64 hwnd, const char **cls, const char **title, u64 *parent
     return 1;
 }
 
+int w32k_window_rect(u64 hwnd, i32 *left, i32 *top, i32 *right, i32 *bottom)
+{
+    u32 i;
+    if (!w32k_win_idx(hwnd, &i) || !g_w32k_win[i].in_use) return 0;
+    if (left) *left = g_w32k_win[i].left;
+    if (top) *top = g_w32k_win[i].top;
+    if (right) *right = g_w32k_win[i].right;
+    if (bottom) *bottom = g_w32k_win[i].bottom;
+    return 1;
+}
+
+int w32k_set_window_rect(u64 hwnd, i32 left, i32 top, i32 right, i32 bottom)
+{
+    u32 i;
+    if (!w32k_win_idx(hwnd, &i) || !g_w32k_win[i].in_use) return 0;
+    if (right < left) right = left;
+    if (bottom < top) bottom = top;
+    g_w32k_win[i].left = left;
+    g_w32k_win[i].top = top;
+    g_w32k_win[i].right = right;
+    g_w32k_win[i].bottom = bottom;
+    return 1;
+}
+
 int w32k_destroy_window(u64 hwnd)
 {
     u32 i;
