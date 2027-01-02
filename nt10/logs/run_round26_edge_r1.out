@@ -1,0 +1,81 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[imports] sechost.dll SUMMARY: dlls=30 present=30 missing=0 | funcs=328 resolved=328 missing=0
+[imports] sechost.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] sechost.dll DELAY_IMPORTS: total=26 resolved=10 stub=16
+[imports] msvcrt.dll SUMMARY: dlls=23 present=23 missing=0 | funcs=154 resolved=154 missing=0
+[imports] msvcrt.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] VCRUNTIME140.dll SUMMARY: dlls=6 present=6 missing=0 | funcs=45 resolved=45 missing=0
+[imports] VCRUNTIME140.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] VCRUNTIME140_1.dll SUMMARY: dlls=5 present=5 missing=0 | funcs=39 resolved=39 missing=0
+[imports] VCRUNTIME140_1.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] msedge_elf.dll SUMMARY: dlls=3 present=3 missing=0 | funcs=239 resolved=239 missing=0
+[imports] msedge_elf.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] dlgtrace tag=msedge_elf.dll dll=USER32.dll fn=RegisterClassExW ok=1 va=0x200901330 slot=0x20156dab8
+[imports] msedge_elf.dll DELAY_IMPORTS: total=109 resolved=96 stub=13
+[imports] version.dll : no import directory
+[imports] dbghelp.dll : no import directory
+[imports] winmm.dll : no import directory
+[imports] shell32.dll SUMMARY: dlls=1 present=1 missing=0 | funcs=1 resolved=1 missing=0
+[imports] shell32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] shlwapi.dll : no import directory
+[imports] userenv.dll : no import directory
+[imports] api-ms-win-core-winrt-error-l1-1-1.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] api-ms-win-core-winrt-error-l1-1-1.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] delay api-ms-win-core-winrt-error-l1-1-1.dll!TermsrvGetPreSetValue -> STATUS_NOT_SUPPORTED stub
+[imports] api-ms-win-core-winrt-error-l1-1-1.dll DELAY_IMPORTS: total=184 resolved=34 stub=150
+[imports] api-ms-win-core-winrt-l1-1-0.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] api-ms-win-core-winrt-l1-1-0.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] delay api-ms-win-core-winrt-l1-1-0.dll!TermsrvGetPreSetValue -> STATUS_NOT_SUPPORTED stub
+[imports] api-ms-win-core-winrt-l1-1-0.dll DELAY_IMPORTS: total=184 resolved=34 stub=150
+[imports] api-ms-win-core-winrt-string-l1-1-0.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] api-ms-win-core-winrt-string-l1-1-0.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] delay api-ms-win-core-winrt-string-l1-1-0.dll!TermsrvGetPreSetValue -> STATUS_NOT_SUPPORTED stub
+[imports] api-ms-win-core-winrt-string-l1-1-0.dll DELAY_IMPORTS: total=184 resolved=34 stub=150
+[imports] api-ms-win-core-synch-l1-2-0.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] api-ms-win-core-synch-l1-2-0.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] delay api-ms-win-core-synch-l1-2-0.dll!TermsrvGetPreSetValue -> STATUS_NOT_SUPPORTED stub
+[imports] api-ms-win-core-synch-l1-2-0.dll DELAY_IMPORTS: total=184 resolved=34 stub=150
+[imports] bcryptprimitives.dll : no import directory
+[imports] CFGMGR32.dll : no import directory
+[bind] msedge.dll!GetModuleHandleExW IAT=0x216f02588 -> dynapi=0x7ff500c0
+[imports] msedge.dll SUMMARY: dlls=9 present=6 missing=3 | funcs=613 resolved=529 missing=84
+[imports] msedge.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] dlgtrace tag=msedge.dll dll=USER32.dll fn=MessageBoxW ok=1 va=0x200905360 slot=0x217c93150
+[imports] dlgtrace tag=msedge.dll dll=USER32.dll fn=RegisterClassExW ok=1 va=0x200901330 slot=0x217c93208
+[imports] msedge.dll DELAY_IMPORTS: total=991 resolved=529 stub=462
+[imports] comctl32.dll : no import directory
+[imports] cryptbase.dll : no import directory
+[imports] msvcp_win.dll : no import directory
+[imports] gdi32full.dll SUMMARY: dlls=46 present=46 missing=0 | funcs=683 resolved=683 missing=0
+[imports] gdi32full.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] gdi32full.dll DELAY_IMPORTS: total=29 resolved=0 stub=29
+[imports] BIND_ALL: attempted 32 additional modules (quiet mode)
+[imports]   msedge_elf.dll [loaded -> msedge_elf.dll] : 7/7 resolved
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 259/259 resolved
+[imports]   ntdll.dll [loaded -> ntdll.dll] : 3/3 resolved
+[imports] python.exe SUMMARY: dlls=3 present=3 missing=0 | funcs=269 resolved=269 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports]   delay ADVAPI32.dll -> ADVAPI32.dll : target=found
+[imports]   delay dbghelp.dll -> dbghelp.dll : target=found
+[imports]   delay SHELL32.dll -> SHELL32.dll : target=found
+[imports]   delay wer.dll -> wer.dll : target=missing
+[imports] dlgtrace tag=python.exe dll=USER32.dll fn=RegisterClassExW ok=1 va=0x200901330 slot=0x18043abf0
+[imports]   delay USER32.dll -> USER32.dll : target=found
+[imports]   delay api-ms-win-core-winrt-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay api-ms-win-shcore-scaling-l1-1-1.dll -> KernelBase.dll : target=found
+[imports]   delay api-ms-win-core-winrt-string-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay ole32.dll -> ole32.dll : target=missing
+[imports]   delay WINMM.dll -> WINMM.dll : target=found
+[imports]   delay USERENV.dll -> USERENV.dll : target=found
+[imports]   delay SHLWAPI.dll -> SHLWAPI.dll : target=found
+[imports]   delay VERSION.dll -> VERSION.dll : target=found
+[imports]   delay WINHTTP.dll -> WINHTTP.dll : target=missing
+[imports]   delay api-ms-win-core-synch-l1-2-0.dll -> KernelBase.dll : target=found
+[imports]   delay api-ms-win-power-base-l1-1-0.dll -> KernelBase.dll : target=found
+[imports] python.exe DELAY_IMPORTS: total=158 resolved=124 stub=34
+[imports] python312.dll : NOT_REGISTERED
+[dll] loader hooks provided by pe.c dynamic trampolines (merged)
+[ps] custom cmdline override (95 bytes): "C:\compat\msedge.exe" --no-sandbox --single-process --disable-gpu --in-process-gpu about:blank
+[ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
+[ps] cmdline.txt blob=0x1efc8000/95 text="C:\compat\msedge.exe" --no-sandbox --single-process --disable-gpu --in-process-gpu about:blank
+[python] boot flag set: attempting original python.exe entry

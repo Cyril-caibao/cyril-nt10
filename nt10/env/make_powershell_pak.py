@@ -45,6 +45,7 @@ TREE_FILES = [
     'pwsh.runtimeconfig.json', 'pwsh.deps.json', 'pwsh.dll',
     'Microsoft.PowerShell.ConsoleHost.dll',
     'System.Private.CoreLib.dll',
+    'hostfxr.dll', 'hostpolicy.dll', 'coreclr.dll', 'clrjit.dll',
 ]
 ROOTFS_FILES = [
     'System.Management.Automation.dll',
@@ -77,7 +78,7 @@ def pack_tree(out, files):
         if not os.path.exists(p):
             raise SystemExit('missing PowerShell payload: ' + fn)
         data = open(p, 'rb').read()
-        entries.append(('compat\\' + fn, data))
+        entries.append(('python312\\' + fn, data))
     blob = bytearray(b'NT10TR01' + struct.pack('<II', len(entries), 0))
     for rel, data in entries:
         rb = rel.encode('ascii')

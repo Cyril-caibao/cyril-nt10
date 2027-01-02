@@ -1,9 +1,76 @@
-# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round36 最终）
+# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round37 最终）
 
 > 接手对象：Agent-DesktopUser（桌面与部分用户态、Win32k USER/GDI 方向）
 > 仓库：`/home/user/Doubao/chats/38463205363599362/nt10`（分支 `cyril-nt10`，本轮在 `nt10/nt10/` 工作）
 > 原则：保留自研 NT10 私有 PE10 内核，**严禁 Wine / 任何兼容层 / ReactOS 整包替换**；只定向参考 ReactOS 源码并按 NT10 ABI 改造；不越界修改共享文件或他人文件。
-> 本轮 round35/36 在 round34 已推送 GitHub `cyril-nt10`（提交 `5b3f01fe`）之后继续推进：在桌面允许范围内补齐 Edge 用户态 API-set 解析器 / AppModel 策略导出 / KERNEL32 加载器 IAT 桥，并用 REA 静态逆向定位 `exit_status=13` 的根因（`0x78be1` 的启动路径名比较）在用户态桥中修掉；中文交接见下方 **0F round35/36**。历史已推送基线：round34 `5b3f01fe`、round33 `ef75611e`、round32 `da1bfe9c`、round30 `16b833c3`；round34 及之前记录保留为历史留档。
+> 本轮 round37 在 round35/36（提交 `4f548dc4`）之后继续推进：在桌面 / 部分用户态允许范围内把真实 PowerShell 7.4.6 / CoreCLR 探针推进到 **`coreclr_initialize` 返回 S_OK**，新增用户态 PE 映像映射器、CoreCLR 启动所需 IAT 桥与 `NtRaiseException` 第二机会终止垫片；中文交接见下方 **0G round37**。历史已推送基线：round36 `4f548dc4`、round34 `5b3f01fe`、round33 `ef75611e`、round32 `da1bfe9c`、round30 `16b833c3`；round36 及之前记录保留为历史留档。
+
+---
+
+## 0G. round37 本轮增量（最终交付，2027-01-02）：真实 PowerShell 7.4.6 / CoreCLR 探针到达 `coreclr_initialize` = S_OK
+
+用户要求：继续在职责边界内完善，重点推进 PowerShell 7.4.6 / CoreCLR 探针；保留自研 NT10 私有 PE10 内核与启动链，严禁 Wine / 任何兼容层，不修改共享 `syscall.c` / `pe.c` / `uefi_loader.c` 等文件，改用 REA / 反汇编分析原版并按 ABI 在用户态桥补齐。
+
+### 0G.1 本轮改了什么
+
+1. **恢复并补齐 `src/usermode_desktop/user32_edge.c` 被误截断的实现**
+   - 重新补回 `Nt10EdgeTlsAlloc/TlsGetValue/TlsSetValue/TlsFree`（TLS 位图 `g_edge_tls_mask`，索引从 8 起；读写 `gs:0x30` TEB + `idx*8+0x1480`）、`Nt10EdgeVirtualAlloc`（syscall 0x18 保留/提交，打印 `VALLOC_IN/OK/FAIL`）、`Nt10EdgeHeapAlloc`（从 KernelBase 延迟解析真实 `HeapAlloc` 并包装日志）。
+   - 补回 `Nt10EdgeCoreClrInit` 中丢失的 `edge_patch_coreclr()` 调用——之前所有 CoreCLR hook 实际未安装，`CLRINIT_HR=80004005` 是未 patch 状态；恢复后 hook 才真正生效。
+   - `env/build_usermode_desktop.sh` 的 `nt10_user32.dll` 导出列表新增 11 项（`GetFullPathNameW`/`GetFileAttributesExW`/`GetModuleHandleExW`/`GetModuleHandleW`/`GetProcAddress`、Tls 四件套、`VirtualAlloc`、`HeapAlloc`），导出数 273 → **284**。
+2. **CoreCLR 启动所需用户态 IAT 桥（REA / objdump 逆向定位，`user32_edge.c` + `src/reactos_edge_loader.c`）**
+   - `CreateMutexW`/`ReleaseMutex`：coreclr IAT `0x3be428`/`0x3be418` 接用户态实现（返回伪句柄 `0x60000001` / 成功 1）。此前 KernelBase `CreateMutexW` 调未实现的 `NtCreateMutant`(0xb4) → GetLastError=1 → `COMPlusThrowWin32Error(VHRException 0x80070001)`。
+   - `CreateThread`/`ResumeThread`：coreclr IAT `0x3be1a0`/`0x3be258` 接伪造线程句柄（`0x60000010+`，记录 start/callbase/param/tid），绕过共享 syscall 未实现的 `NtCreateThreadEx`(0xc2)；ResumeThread 返回 1。
+   - `AddVectoredExceptionHandler`：coreclr IAT `0x3be0e8` 接包装 `Nt10VehWrap`，转发 ntdll `RtlAddVectoredExceptionHandler`(RVA 0x81780) 并记录 `VEH_IN/VEH_RET`（观察到 C++ 异常 `0xe06d7363` 与托管异常 `0xe0434352` 都进入 coreclr VEH `0x201663c00`）。
+   - `GetSystemInfo` IAT 桥接、`EnableWriteXorExecute=0`、ntdll `RtlDefaultNpAcl` RVA 0xd6a90 的 12 字节跳转补丁。
+   - **动态函数表全局初始化**：对 ntdll 回放 `LdrInitializeThunk`(RVA 0x74c10) 内的初始化写入（`[nt+0x1812b8]=nt+0x1812b8`、`[nt+0x1812c0]=nt+0x1812b8`、`[nt+0x1812c8]=0`、`[nt+0x1812d0]=0`、`[nt+0x1812b0]=0`、`[nt+0x1812a8]=0`、`[nt+0x16b450]=0`，日志 `INIT_DFT`）。根因是探针直接跳 `pwsh.exe` 入口未经过 `ntdll!LdrInitializeThunk`，`RtlInstallFunctionTableCallback`(0x68410) 因链表头为 0 在 `cmp [rax],rdx` 崩溃；初始化后 `coreclr_initialize` 返回 S_OK。
+   - `src/reactos_edge_loader.c` 的 `edge_patch_module_iat` 由 5 个 hook 扩到 16 个并自动识别 PowerShell pack（存在 hostfxr/hostpolicy/coreclr/clrjit）：主镜像 `python.exe(pwsh.exe)` 与 hostfxr/hostpolicy/coreclr/clrjit 走 16 槽重定向；`ucrtbase.dll` 的 `api-ms-win-core-libraryloader-*` 槽也重定向；Edge pack 仍只启用到前 10 槽并保持原路径。
+3. **用户态 PE 映像映射器 `edge_map_image_from_file`（`user32_edge.c`）**
+   - 通过动态解析 KernelBase `CreateFileW/ReadFile/GetFileSize/CloseHandle` 从 NT10 RAMFS（tree/rootfs）读文件；解析 DOS/PE 头，`NtAllocateVirtualMemory`(0x18) 保留/提交映像，复制头和节，应用 `.reloc` 重定位（DIR64 类型 10、HIGHLOW 类型 3，delta = 实际基址 − 首选 `0x180000000`），按节 Characteristics 调 `NtProtectVirtualMemory`(0x50) 设置 RX/RW/R，最后释放临时文件缓冲并打印 `MAP_IMG_OK <base> <size> <delta>`。
+   - `Nt10EdgeLoadLibraryW/ExW` 在动态加载 syscall 0x1F0 失败后回退调用该映射器。实测成功映射 `System.Private.CoreLib.dll` → `0x52600000`(0xc8d000)、`pwsh.dll` → `0x53f00000`(0x24000)。
+4. **`ntdll!NtRaiseException`(syscall 0x167) 用户态垫片（`user32_edge.c`）**
+   - 共享 `src/syscall.c` 未实现 0x167（职责外不可改），此前未处理异常时 `RtlRaiseException` 走 `NtRaiseException` 返回 `STATUS_NOT_IMPLEMENTED` → `RtlRaiseStatus` 递归 → 栈溢出（重复 `NT10_USER_EXCEPTION rip=0x200051116`）。
+   - 在 `edge_patch_coreclr()` 把 ntdll RVA `0x9fd20` 的 12 字节 syscall stub 改为 `mov rax, imm64; jmp rax` 指向 `Nt10NtRaiseException`：记录 `NTRAISE <code> <firstChance> <flags>`、`NTRAISE_RIP <rip>`，按 Windows 第二机会未处理异常语义调用 `NtTerminateProcess(-1, ExceptionCode)` 干净终止进程（本次退出码 `0xE0434352`），不再递归栈溢出。
+5. **PowerShell pack 与运行脚本**
+   - `env/make_powershell_pak.py`：TREE_FILES 9 文件（`pwsh.runtimeconfig.json`、`pwsh.deps.json`、`pwsh.dll`、`Microsoft.PowerShell.ConsoleHost.dll`、`System.Private.CoreLib.dll`、`hostfxr.dll`、`hostpolicy.dll`、`coreclr.dll`、`clrjit.dll`），路径 `python312\`；ROOTFS 仍只有 `System.Management.Automation.dll`。
+   - `env/run_qemu_powershell.sh` 末尾新增 CoreCLR 里程碑摘要（`HOOK_NTRAISE/INIT_DFT/MAP_IMG_OK/CLRINIT_HR/RAISE_EXC/VEH_IN/VEH_RET/NTRAISE/PYTHON_ATTEMPT_EXIT`）。
+
+### 0G.2 本轮实测结果（2027-01-02）
+
+- `./env/build_usermode_desktop.sh`：**EXIT=0，0 warnings**；`nt10_user32.dll` **53,248 B、exports=284**、sha256 `ddb200a19156ed8d084197a2e93b1f47143d755c325dbb95e243d9938fde321f`；win32u(1316)/gdi32(102)/shell32(9)/shlwapi(14)/oleaut32(31)/ole32(24)。
+- `./env/build_nt10.sh > logs/build_round37_full.log 2>&1`：**EXIT=0**；`dist/nt10krnl.exe` **4,113,552 B**、sha256 `03c610795e99daa0459d35b2fe2257a0f46ae411ae689886735655cbf444b2cd`；PDB sha256 `30655845…`；`BOOTX64.EFI` sha256 `3fbd7404…`；`nt10krnl-esp.img` sha256 `1b8c2144…`；PE10 对比：sections **33**、exports **3335**、reloc_entries **12354**、exception_functions **4276**，同原版对齐检查项全部 true。
+- PowerShell 探针（`./env/run_qemu_powershell.sh > logs/run_round37_ps_final.out 2>&1`，完整串口日志 `logs/qemu_ps_serial_round37_final.log`）：
+  - `HOOK_NTRAISE 200000000 20009fd20 200d0a970`、`INIT_DFT 200000000 2001812b8 2001812b8`；
+  - `MAP_IMG_OK 52600000 c8d000 fffffffed2600000`（System.Private.CoreLib.dll）；
+  - **`CLRINIT_HR 0 50426e30 1`** —— 真实 CoreCLR `coreclr_initialize` 返回 **S_OK**，成功创建 AppDomain 句柄 `0x50426e30`、domain id 1；
+  - `MAP_IMG_OK 53f00000 24000 fffffffed3f00000`（pwsh.dll），随后 CoreCLR 尝试 `LoadLibraryW("C:\Python312\System.Runtime.dll")` 失败（payload tree 只含 9 个文件）；
+  - 抛出托管异常 `e0434352`（args[0]=0x80070002），`VEH_IN e0434352` → coreclr VEH 返回 0；`NTRAISE e0434352 0 1`（`NTRAISE_RIP 20032cf19`）→ 干净终止：`PYTHON_ATTEMPT_EXIT status=3762504530`（**0xE0434352**），**无 `NT10_USER_EXCEPTION`、无栈溢出递归**。
+- `./env/run_qemu_m1.sh > logs/run_round37_m1.out 2>&1`：**QEMU_M1_PASS / NT10_SELFTEST_PASS**，kernel selftest failures=0；`[win32k-user] PASS (fail=0)`、`[agent-desktop] fail=0`、`NT10_R3_SYSCALL_PASS`。
+- `./env/build_usermode_desktop_r3.sh` + `./src/usermode_desktop/run_win32u_r3.sh > logs/run_round37_r3.out 2>&1`：**R3_USER32_PASS / WIN32U_R3_PASS**，`PYTHON_ATTEMPT_EXIT status=0`。
+- `./src/usermode_desktop/run_desktop_shot.sh > logs/run_round37_shot.out 2>&1`：**DESKTOP_SHOT_PASS**；生成 `artifacts/nt10_desktop_round37_{1,2,3}.png`，因本轮只改用户态探针桥未改桌面绘制像素，三张图 sha256 与 round36 相同：`e0df48d6…` / `8775860d…` / `d6a5fc74…`。
+- Edge 探针：`python3 env/make_edge_pak.py` 后 `./env/run_qemu_edge.sh > logs/run_round37_edge.out 2>&1`：`API-set bridge PASS (Edge pack, slots=22, resolver=0x200907c10)`（原 8 槽扩到 22 槽，含 ucrtbase 5 槽），仍输出 `exit_status=7`，相对 round36 无回归。
+
+### 0G.3 诚实边界（未完成，不隐瞒）
+
+- **PowerShell 仍未完整启动**：本轮只证明真实 `pwsh.exe` → hostfxr/hostpolicy → CoreCLR 的初始化链在 NT10 上走到 `coreclr_initialize = S_OK`；随后执行 `pwsh.dll` 需要其全部托管依赖，用 dnfile 对 payload 做 AssemblyRef 传递闭包统计为 **128 个托管程序集、约 83.5 MB**（含 System.Private.Xml 8.0 MB、Linq.Expressions 3.7 MB、SMA 20 MB、CoreLib 13.2 MB 等），而共享 `src/uefi_loader.c` 固定 `tree.pak` / `rootfs.pak` 各 24 MiB 上限、共享 `src/pe.c` 限定 rootfs 最多 64 项——本职责范围不能改共享文件，也不能用假程序集/兼容层伪造成功，所以第一个缺失的 `System.Runtime.dll`(43 KB) 之后还有大量依赖无法装入；要真正运行 PowerShell 需要内核/loader 侧放宽 pack 上限或提供多 pack/磁盘挂载通道（超出本 agent 可改范围）。
+- `NtCreateThreadEx`/`NtCreateMutant` 目前是用户态伪造句柄，CoreCLR 创建的终结器线程（start RVA 0xf3090）与第二线程（0xdd840）并未真实运行；后续若进入托管执行/GC 仍需共享内核补真实线程和系统调用。
+- `NtRaiseException`(0x167) 仅在 PowerShell 探针路径用 ntdll stub 补丁绕过，通用路径仍需共享 `src/syscall.c` 实现；`NtCreateNamedPipeFile`(0xb5)、`NtCreateWaitCompletionPacket`(0xca)、`NtOpenProcessToken`(0x129)、`NtQueryInformationJobObject`(0x14b)、`NtMapViewOfSection`(0x28) 等系统调用仍未实现。
+- Edge 完整启动仍受 365 MB `msedge.dll` 与共享 pack/loader 上限限制；桌面视觉像素本轮未变，ReactOS 完整 USER/GDI 启动链受共享内核桩限制与之前相同。
+
+### 0G.4 本轮复现命令
+
+```bash
+cd /home/user/Doubao/chats/38463205363599362/nt10/nt10
+./env/build_usermode_desktop.sh > logs/build_usermode_round38s.log 2>&1
+./env/build_nt10.sh > logs/build_round37_full.log 2>&1
+./env/run_qemu_powershell.sh > logs/run_round37_ps_final.out 2>&1
+cp logs/qemu_ps_serial.log logs/qemu_ps_serial_round37_final.log
+./env/run_qemu_m1.sh > logs/run_round37_m1.out 2>&1
+./env/build_usermode_desktop_r3.sh > logs/build_r3_round37.log 2>&1
+./src/usermode_desktop/run_win32u_r3.sh > logs/run_round37_r3.out 2>&1
+./src/usermode_desktop/run_desktop_shot.sh > logs/run_round37_shot.out 2>&1
+python3 src/usermode_desktop/snap_to_png.py logs/qemu_desktop_shot_serial.log artifacts/nt10_desktop_round37
+python3 env/make_edge_pak.py && ./env/run_qemu_edge.sh > logs/run_round37_edge.out 2>&1
+```
 
 ---
 

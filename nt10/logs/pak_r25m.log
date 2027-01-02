@@ -1,0 +1,3 @@
+/home/user/Doubao/chats/38462684163848450/cyril-nt10/nt10/env/make_edge_pak.py:5: SyntaxWarning: invalid escape sequence '\c'
+  \compat\python.exe on the probe ESP so the existing user-mode bootstrap maps it."""
+wrote build/compat/edge_modules_full.pak (398294032 bytes, 35 modules)

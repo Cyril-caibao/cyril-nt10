@@ -1,0 +1,84 @@
+/home/user/Doubao/chats/38462684163848450/cyril-nt10/nt10/build/compat/powershell_modules.pak: 17987984 bytes, 20 modules
+/home/user/Doubao/chats/38462684163848450/cyril-nt10/nt10/build/compat/powershell_tree.pak: 14038869 bytes, 5 files
+/home/user/Doubao/chats/38462684163848450/cyril-nt10/nt10/build/compat/powershell_rootfs.pak: 19961984 bytes, 1 entries
+QEMU exit=1 (isa-debug-exit status=0)
+[imports] rpcrt4.dll SUMMARY: dlls=29 present=29 missing=0 | funcs=331 resolved=331 missing=0
+[imports] rpcrt4.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] rpcrt4.dll DELAY_IMPORTS: total=72 resolved=3 stub=69
+[imports] sechost.dll SUMMARY: dlls=30 present=30 missing=0 | funcs=328 resolved=328 missing=0
+[imports] sechost.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] sechost.dll DELAY_IMPORTS: total=26 resolved=5 stub=21
+[imports] msvcrt.dll SUMMARY: dlls=23 present=23 missing=0 | funcs=154 resolved=154 missing=0
+[imports] msvcrt.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] USER32.dll : no import directory
+[imports] win32u.dll : no import directory
+[imports] GDI32.dll : no import directory
+[imports] ole32.dll : no import directory
+[imports] oleaut32.dll : no import directory
+[imports] shell32.dll SUMMARY: dlls=1 present=1 missing=0 | funcs=1 resolved=1 missing=0
+[imports] shell32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] shlwapi.dll : no import directory
+[imports] hostfxr.dll SUMMARY: dlls=11 present=11 missing=0 | funcs=129 resolved=129 missing=0
+[imports] hostfxr.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] hostpolicy.dll SUMMARY: dlls=11 present=11 missing=0 | funcs=145 resolved=145 missing=0
+[imports] hostpolicy.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] coreclr.dll SUMMARY: dlls=14 present=14 missing=0 | funcs=369 resolved=369 missing=0
+[imports] coreclr.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] coreclr.dll DELAY_IMPORTS: total=5 resolved=0 stub=5
+[imports] clrjit.dll SUMMARY: dlls=7 present=7 missing=0 | funcs=135 resolved=135 missing=0
+[imports] clrjit.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] BIND_ALL: attempted 20 additional modules (quiet mode)
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 54/54 resolved
+[imports]   USER32.dll [loaded -> USER32.dll] : 1/1 resolved
+[imports]   SHELL32.dll [loaded -> SHELL32.dll] : 1/1 resolved
+[imports]   ADVAPI32.dll [loaded -> ADVAPI32.dll] : 6/6 resolved
+[imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 21/21 resolved
+[imports]   api-ms-win-crt-stdio-l1-1-0.dll [loaded -> ucrtbase.dll] : 11/11 resolved
+[imports]   api-ms-win-crt-heap-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-string-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-convert-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports]   api-ms-win-crt-time-l1-1-0.dll [loaded -> ucrtbase.dll] : 3/3 resolved
+[imports]   api-ms-win-crt-locale-l1-1-0.dll [loaded -> ucrtbase.dll] : 8/8 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports] python.exe SUMMARY: dlls=12 present=12 missing=0 | funcs=118 resolved=118 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] python312.dll : NOT_REGISTERED
+[dll] loader hooks provided by pe.c dynamic trampolines (merged)
+[python] boot flag set: attempting original python.exe entry
+[python] calling ntdll RtlCreateHeap @ 0x20000a8b0
+[python] RtlCreateHeap stub bytes=127
+[python] seeded KernelBase gAnsiCodePage/gOemCodePage = 65001
+[python] seeded ntdll FLS list head @0x20016d338
+[python] init KernelBase.dll: DllMain @ 0x2003167b0 (base 0x200300000)
+[python] init ucrtbase.dll: DllMain @ 0x200616110 (base 0x200600000)
+[python] init bcrypt.dll: DllMain @ 0x200808690 (base 0x200800000)
+[python] init module missing: VCRUNTIME140.dll
+[python] init module missing: VCRUNTIME140_1.dll
+[python] init module missing: python312.dll
+[python] post-init rpcrt4.dll: DllMain @ 0x20095def0 (base 0x200900000)
+[python] post-init sechost.dll: DllMain @ 0x200b1ce70 (base 0x200b00000)
+[python] post-init ADVAPI32.dll: DllMain @ 0x2007156c0 (base 0x200700000)
+[python] patched BCryptGenRandom IAT -> RNG stub @0x70030e00 (slots=0)
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x180011240
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") ptr=0x2006ca660 rip=0x7ff5000a ret=0x200649e31
+[dynload] api-ms-win-core-synch-l1-2-0 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") FAILED
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") ptr=0x2006ca4a0 rip=0x7ff5000a ret=0x200649e31
+[dynload] api-ms-win-core-fibers-l1-1-1 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") FAILED
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") ptr=0x2006ca4a0 rip=0x7ff5000a ret=0x20061c050
+[dynload] api-ms-win-core-fibers-l1-1-1 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") FAILED
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") ptr=0x2006ca660 rip=0x7ff5000a ret=0x20061c050
+[dynload] api-ms-win-core-synch-l1-2-0 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") FAILED
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") ptr=0x180019948 rip=0x7ff5000a ret=0x180014bc7
+[dynload] api-ms-win-core-synch-l1-2-0 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") FAILED
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") ptr=0x180019908 rip=0x7ff5000a ret=0x180014bc7
+[dynload] api-ms-win-core-fibers-l1-1-1 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") FAILED
+[dynload] LoadLibraryW("api-ms-win-appmodel-runtime-l1-1-2") ptr=0x2006ca8f0 rip=0x7ff5000a ret=0x20061c050
+[dynload] api-ms-win-appmodel-runtime-l1-1-2 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-appmodel-runtime-l1-1-2") FAILED
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=2147516549, ticks_while_CPL3=10 rip=0x20009d5e4 ret=0x20005da24

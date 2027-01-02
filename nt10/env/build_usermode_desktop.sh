@@ -109,7 +109,9 @@ user32_extra = ['RegisterClassExW', 'UnregisterClassW', 'GetClassInfoExW',
                 # round35: Edge API-set loader bridge + native AppModel policy exports
                 'Nt10EdgeLoadLibraryW', 'Nt10EdgeLoadLibraryExW',
                 'Nt10EdgeLoadLibraryA', 'Nt10EdgeLoadLibraryExA',
-                'Nt10EdgeGetModuleFileNameW',
+                'Nt10EdgeGetModuleFileNameW', 'Nt10EdgeGetFullPathNameW', 'Nt10EdgeGetFileAttributesExW',
+                'Nt10EdgeGetModuleHandleExW', 'Nt10EdgeGetModuleHandleW', 'Nt10EdgeGetProcAddress',
+                'Nt10EdgeTlsAlloc', 'Nt10EdgeTlsGetValue', 'Nt10EdgeTlsSetValue', 'Nt10EdgeTlsFree', 'Nt10EdgeVirtualAlloc', 'Nt10EdgeHeapAlloc',
                 'AppPolicyGetProcessTerminationMethod', 'AppPolicyGetThreadInitializationType',
                 'AppPolicyGetShowDeveloperDiagnostic', 'AppPolicyGetWindowingModel',
                 'AppPolicyGetMediaFoundationCodecLoading']
