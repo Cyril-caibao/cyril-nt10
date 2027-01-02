@@ -383,9 +383,451 @@ IPHLPAPI = ''.join('X long long %s(void) { return %s; }\n' % (n, r)
 VERSION = ''.join('X long long %s(void) { return 0; }\n' % n for n in [
     'GetFileVersionInfoSizeW','GetFileVersionInfoW','VerQueryValueW'])
 
-OLE32 = 'X long long ProgIDFromCLSID(void) { return 0; }\n'
-OLEAUT32 = '\n'.join('X long long %s(void) { return 0; }' % n for n in [
-    'SysStringLen','SysFreeString','GetErrorInfo','SysAllocStringLen']) + '\n'
+
+COM_CORE = r"""
+typedef unsigned char u8;
+typedef unsigned int u32;
+typedef unsigned long long u64;
+typedef unsigned short u16;
+typedef int i32;
+typedef long long i64;
+typedef struct { u32 d1; u16 d2; u16 d3; u8 d4[8]; } GUID;
+typedef struct { u32 d1; u16 d2; u16 d3; u8 d4[8]; } GUID_T;
+#define S_OK 0
+#define S_FALSE 1
+#define E_INVALIDARG ((i32)0x80070057)
+#define E_POINTER ((i32)0x80004003)
+#define E_NOINTERFACE ((i32)0x80004002)
+#define E_OUTOFMEMORY ((i32)0x8007000E)
+#define E_NOTIMPL ((i32)0x80004001)
+#define CLASS_E_CLASSNOTAVAILABLE ((i32)0x80040111)
+#define REGDB_E_CLASSNOTREG ((i32)0x80040154)
+static u64 __attribute__((noinline)) com_sys(u64 op, u64 *args) {
+    u64 ret;
+    register u64 r10 __asm__("r10") = op;
+    register u64 rdx __asm__("rdx") = (u64)args;
+    __asm__ __volatile__("syscall" : "=a"(ret) : "a"(0x1e1ULL), "r"(r10), "r"(rdx) : "rcx", "r11", "r8", "r9", "memory");
+    return ret;
+}
+static u64 __attribute__((noinline)) com_call(u64 op, u64 a0, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6, u64 a7) {
+    u64 a[8];
+    a[0] = a0; a[1] = a1; a[2] = a2; a[3] = a3; a[4] = a4; a[5] = a5; a[6] = a6; a[7] = a7;
+    return com_sys(op, a);
+}
+static u8 com_heap[262144];
+static u32 com_heap_pos;
+static u64 com_alloc(u64 n) {
+    u64 p;
+    if (!n) n = 1;
+    p = ((u64)com_heap_pos + 15ULL) & ~15ULL;
+    if (p + n > sizeof(com_heap)) return 0;
+    com_heap_pos = (u32)(p + n);
+    return (u64)(com_heap + p);
+}
+static void com_copy(char *d, const char *s, u32 cap) {
+    u32 i = 0;
+    if (!d || !cap) return;
+    if (s) { while (s[i] && i + 1 < cap) { d[i] = s[i]; i++; } }
+    d[i] = 0;
+}
+static int com_strlen(const char *s) { int n = 0; if (!s) return 0; while (s[n]) n++; return n; }
+static int com_hex(int c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+static int com_parse_guid_ascii(const char *s, GUID *g) {
+    int i; u32 d1 = 0, d2 = 0, d3 = 0; u8 tail[8];
+    if (!s || !g) return 0;
+    while (*s == ' ' || *s == '\t') s++;
+    if (*s == '{') s++;
+    for (i = 0; i < 8; i++) { int h = com_hex(s[i]); if (h < 0) return 0; d1 = (d1 << 4) | (u32)h; }
+    if (s[8] != '-') return 0;
+    for (i = 0; i < 4; i++) { int h = com_hex(s[9+i]); if (h < 0) return 0; d2 = (d2 << 4) | (u32)h; }
+    if (s[13] != '-') return 0;
+    for (i = 0; i < 4; i++) { int h = com_hex(s[14+i]); if (h < 0) return 0; d3 = (d3 << 4) | (u32)h; }
+    if (s[18] != '-') return 0;
+    /* parse positions 19..22 as 4 hex digits */
+    {
+        int a = com_hex(s[19]), b = com_hex(s[20]), c = com_hex(s[21]), d = com_hex(s[22]);
+        if (a < 0 || b < 0 || c < 0 || d < 0 || s[23] != '-') return 0;
+        tail[0] = (u8)((a << 4) | b); tail[1] = (u8)((c << 4) | d);
+    }
+    for (i = 0; i < 6; i++) {
+        int a = com_hex(s[24 + i*2]), b = com_hex(s[25 + i*2]);
+        if (a < 0 || b < 0) return 0;
+        tail[2 + i] = (u8)((a << 4) | b);
+    }
+    if (s[36] != '}' && s[36] != 0) return 0;
+    g->d1 = d1; g->d2 = (u16)d2; g->d3 = (u16)d3;
+    for (i = 0; i < 8; i++) g->d4[i] = tail[i];
+    return 1;
+}
+static int com_parse_guid_wstr(const u16 *s, GUID *g) {
+    char tmp[64]; int i = 0;
+    if (!s || !g) return 0;
+    while (s[i] && i < 63) { tmp[i] = (char)(s[i] & 0xff); i++; }
+    tmp[i] = 0;
+    return com_parse_guid_ascii(tmp, g);
+}
+static void com_fmt_hex(char *d, u32 v, int digits) {
+    static const char hx[] = "0123456789ABCDEF";
+    int i;
+    for (i = digits - 1; i >= 0; i--) { d[i] = hx[v & 0xf]; v >>= 4; }
+}
+static void com_format_guid_ascii(const GUID *g, char *out) {
+    int i;
+    out[0] = '{';
+    com_fmt_hex(out + 1, g->d1, 8); out[9] = '-';
+    com_fmt_hex(out + 10, g->d2, 4); out[14] = '-';
+    com_fmt_hex(out + 15, g->d3, 4); out[19] = '-';
+    com_fmt_hex(out + 20, g->d4[0], 2);
+    com_fmt_hex(out + 22, g->d4[1], 2); out[24] = '-';
+    for (i = 0; i < 6; i++) com_fmt_hex(out + 25 + i*2, g->d4[2+i], 2);
+    out[37] = '}'; out[38] = 0;
+}
+static void com_format_guid_w(const GUID *g, u16 *out) {
+    char tmp[40]; int i;
+    com_format_guid_ascii(g, tmp);
+    for (i = 0; i < 39; i++) out[i] = (u16)(u8)tmp[i];
+}
+static int com_streq_ci(const char *a, const char *b) {
+    if (!a || !b) return 0;
+    while (*a && *b) {
+        int ca = *a++, cb = *b++;
+        if (ca >= 'a' && ca <= 'z') ca -= 32;
+        if (cb >= 'a' && cb <= 'z') cb -= 32;
+        if (ca != cb) return 0;
+    }
+    return *a == 0 && *b == 0;
+}
+static int com_wstr_to_ascii(const u16 *w, char *out, u32 cap) {
+    u32 i = 0;
+    if (!w || !out || !cap) return 0;
+    while (w[i] && i + 1 < cap) { out[i] = (char)(w[i] & 0xff); i++; }
+    out[i] = 0;
+    return w[i] == 0;
+}
+static const GUID com_iid_iclassfactory = {1u, 0u, 0u, {0xC0,0,0,0,0,0,0,0x46}};
+static i32 com_map_missing(i32 st) {
+    if ((u32)st == (u32)CLASS_E_CLASSNOTAVAILABLE) return REGDB_E_CLASSNOTREG;
+    return st;
+}
+static int com_guid_equal(const GUID *a, const GUID *b) {
+    int i;
+    if (!a || !b) return 0;
+    if (a->d1 != b->d1 || a->d2 != b->d2 || a->d3 != b->d3) return 0;
+    for (i = 0; i < 8; i++) if (a->d4[i] != b->d4[i]) return 0;
+    return 1;
+}
+"""
+
+COM_OLE32 = COM_CORE + r"""
+static int com_init_refs;
+X i32 CoInitializeEx(void *reserved, u32 coinit) {
+    (void)reserved; (void)coinit;
+    com_init_refs++;
+    return com_init_refs == 1 ? S_OK : S_FALSE;
+}
+X void CoUninitialize(void) { if (com_init_refs > 0) com_init_refs--; }
+X void *CoTaskMemAlloc(u64 size) {
+    return (void *)com_alloc(size);
+}
+X void CoTaskMemFree(void *p) { (void)p; }
+X void *CoTaskMemRealloc(void *p, u64 size) {
+    u64 q = com_alloc(size);
+    if (!q) return 0;
+    if (p) {
+        u8 *d = (u8 *)q; const u8 *s = (const u8 *)p;
+        u64 i;
+        for (i = 0; i < size; i++) d[i] = s[i];
+    }
+    return (void *)q;
+}
+X i32 StringFromGUID2(const GUID *g, u16 *buf, i32 cch) {
+    if (!g || !buf || cch < 39) return 0;
+    com_format_guid_w(g, buf);
+    return 39;
+}
+X i32 StringFromCLSID(const GUID *clsid, u16 **out) {
+    u64 p;
+    if (!clsid || !out) return E_INVALIDARG;
+    *out = 0;
+    p = com_alloc(80);
+    if (!p) return E_OUTOFMEMORY;
+    com_format_guid_w(clsid, (u16 *)p);
+    *out = (u16 *)p;
+    return S_OK;
+}
+X i32 CLSIDFromString(const u16 *s, GUID *clsid) {
+    if (!clsid) return E_INVALIDARG;
+    if (!com_parse_guid_wstr(s, clsid)) return E_INVALIDARG;
+    return S_OK;
+}
+X i32 IIDFromString(const u16 *s, GUID *iid) { return CLSIDFromString(s, iid); }
+X i32 CoCreateGuid(GUID *g) {
+    static u64 counter = 0x123456789ABCDEFULL;
+    u64 v;
+    if (!g) return E_INVALIDARG;
+    counter += 0x9E3779B97F4A7C15ULL;
+    v = counter ^ (counter >> 29);
+    g->d1 = (u32)v;
+    g->d2 = (u16)(v >> 32);
+    g->d3 = (u16)((v >> 48) | 0x4000);
+    for (int i = 0; i < 8; i++) g->d4[i] = (u8)(v >> ((i * 5) & 31));
+    g->d4[0] = (u8)((g->d4[0] & 0x3f) | 0x80);
+    return S_OK;
+}
+X i32 CLSIDFromProgID(const u16 *progid, GUID *clsid) {
+    char ab[128];
+    if (!progid || !clsid) return E_INVALIDARG;
+    if (!com_wstr_to_ascii(progid, ab, sizeof(ab))) return REGDB_E_CLASSNOTREG;
+    return com_map_missing((i32)(u32)com_call(3, (u64)ab, (u64)clsid, 0,0,0,0,0,0));
+}
+X i32 ProgIDFromCLSID(const GUID *clsid, char **out) {
+    char buf[128];
+    u64 st;
+    if (!clsid || !out) return E_INVALIDARG;
+    *out = 0;
+    st = com_call(4, (u64)clsid, (u64)buf, sizeof(buf), 0,0,0,0,0);
+    if ((u32)st != 0) return com_map_missing((i32)(u32)st);
+    {
+        u64 p = com_alloc((u64)com_strlen(buf) + 1);
+        if (!p) return E_OUTOFMEMORY;
+        com_copy((char *)p, buf, 128);
+        *out = (char *)p;
+    }
+    return S_OK;
+}
+X i32 CoRegisterInitializeSpy(void *spy, u32 *cookie) {
+    (void)spy;
+    if (cookie) *cookie = 1;
+    return S_OK;
+}
+X i32 CoRevokeInitializeSpy(u32 cookie) { (void)cookie; return S_OK; }
+X i32 CoWaitForMultipleHandles(u32 flags, u32 timeout, u32 count, void *handles, u32 *index) {
+    (void)flags; (void)timeout; (void)count; (void)handles;
+    if (index) *index = 0;
+    return S_OK;
+}
+X i32 CoCreateFreeThreadedMarshaler(void *outer, void **ppunk) {
+    (void)outer;
+    if (ppunk) *ppunk = 0;
+    return E_NOINTERFACE;
+}
+X i32 CoRegisterClassObject(const GUID *clsid, void *unk, u32 ctx, u32 flags, u32 *cookie) {
+    (void)ctx; (void)flags;
+    if (!clsid || !unk || !cookie) return E_INVALIDARG;
+    return (i32)(u32)com_call(1, (u64)clsid, (u64)"", (u64)unk, (u64)cookie, 0,0,0,0);
+}
+X i32 CoRevokeClassObject(u32 cookie) {
+    return (i32)(u32)com_call(2, (u64)cookie, 0,0,0,0,0,0,0);
+}
+X i32 CoGetClassObject(const GUID *clsid, u32 ctx, void *server_info, const GUID *iid, void **ppv) {
+    u64 factory = 0, st;
+    (void)ctx; (void)server_info;
+    if (!clsid || !iid || !ppv) return E_INVALIDARG;
+    *ppv = 0;
+    st = com_call(5, (u64)clsid, (u64)iid, (u64)&factory, 0,0,0,0,0);
+    if ((u32)st != 0) return com_map_missing((i32)(u32)st);
+    if (!factory) return REGDB_E_CLASSNOTREG;
+    if (com_guid_equal(iid, &com_iid_iclassfactory)) { *ppv = (void *)factory; return S_OK; }
+    {
+        typedef i32 (*qi_fn)(void *, const GUID *, void **);
+        void **vt = *(void ***)factory;
+        qi_fn qi;
+        if (!vt) return E_NOINTERFACE;
+        qi = (qi_fn)vt[0];
+        if (!qi) return E_NOINTERFACE;
+        return qi((void *)factory, iid, ppv);
+    }
+}
+X i32 Nt10TestCreateInstance(void *t, void *outer, const GUID *iid, void **ppv) {
+    (void)t; (void)outer; (void)iid;
+    if (ppv) *ppv = (void *)0x12345678ULL;
+    return S_OK;
+}
+X i32 Nt10TestQueryInterface(void *t, const GUID *iid, void **ppv) {
+    (void)t; (void)iid;
+    if (ppv) *ppv = (void *)0x22334455ULL;
+    return S_OK;
+}
+X i32 CoCreateInstance(const GUID *clsid, void *outer, u32 ctx, const GUID *iid, void **ppv) {
+    u64 factory = 0, st;
+    (void)ctx;
+    if (!clsid || !iid || !ppv) return E_INVALIDARG;
+    *ppv = 0;
+    st = com_call(5, (u64)clsid, (u64)iid, (u64)&factory, 0,0,0,0,0);
+    if ((u32)st != 0) return com_map_missing((i32)(u32)st);
+    if (!factory) return REGDB_E_CLASSNOTREG;
+    {
+        typedef i32 (*ci_fn)(void *, void *, const GUID *, void **);
+        void **vt = *(void ***)factory;
+        ci_fn ci;
+        if (!vt) return E_NOINTERFACE;
+        ci = (ci_fn)vt[3];
+        if (!ci) return E_NOINTERFACE;
+        return ci((void *)factory, outer, iid, ppv);
+    }
+}
+"""
+
+COM_OLEAUT32 = COM_CORE + r"""
+X void *SysAllocStringLen(const u16 *src, u32 len) {
+    u64 raw = com_alloc(4 + (u64)len * 2 + 2);
+    u32 i;
+    if (!raw) return 0;
+    *(u32 *)raw = len * 2;
+    {
+        u16 *dst = (u16 *)(raw + 4);
+        for (i = 0; i < len; i++) dst[i] = src ? src[i] : 0;
+        dst[len] = 0;
+        return dst;
+    }
+}
+X void *SysAllocString(const u16 *src) {
+    u32 n = 0;
+    if (src) while (src[n]) n++;
+    return SysAllocStringLen(src, n);
+}
+X void *SysAllocStringByteLen(const char *src, u32 len) {
+    u32 chars = len / 2, i;
+    u64 raw = com_alloc(4 + (u64)chars * 2 + 2);
+    if (!raw) return 0;
+    *(u32 *)raw = chars * 2;
+    {
+        u16 *dst = (u16 *)(raw + 4);
+        for (i = 0; i < chars; i++) dst[i] = src ? (u16)((u8)src[i*2] | ((u16)(u8)src[i*2+1] << 8)) : 0;
+        dst[chars] = 0;
+        return dst;
+    }
+}
+X u32 SysStringLen(void *bstr) {
+    if (!bstr) return 0;
+    return *(u32 *)((u8 *)bstr - 4) / 2;
+}
+X void SysFreeString(void *bstr) { (void)bstr; }
+X i32 GetErrorInfo(u32 reserved, void **perrinfo) {
+    (void)reserved;
+    if (perrinfo) *perrinfo = 0;
+    return S_FALSE;
+}
+X i32 SetErrorInfo(u32 reserved, void *perrinfo) {
+    (void)reserved; (void)perrinfo;
+    return S_OK;
+}
+"""
+
+HSTRING_CODE = r"""
+/* Round 26: stateless HSTRING encoding shared by winrt-l1 and winrt-string stubs.
+ * Handle = buffer_ptr | (len << 48); NT10 user VAs are < 2^48. */
+static u16 hs_empty[1] = {0};
+static const u16 *hs_get(void *h, u32 *out_len) {
+    u64 v = (u64)h;
+    u32 len;
+    const u16 *src;
+    if (!v) { if (out_len) *out_len = 0; return hs_empty; }
+    len = (u32)(v >> 48);
+    src = (const u16 *)(v & 0x0000FFFFFFFFFFFFULL);
+    if (!src) { if (out_len) *out_len = 0; return hs_empty; }
+    if (out_len) *out_len = len;
+    return src;
+}
+X i32 WindowsCreateString(const u16 *src, u32 len, void **out) {
+    u64 p;
+    u32 i;
+    if (!out) return E_POINTER;
+    *out = 0;
+    if (!src && len) return E_INVALIDARG;
+    if (len > 0xffff) return E_OUTOFMEMORY;
+    p = com_alloc((u64)len * 2 + 2);
+    if (!p) return E_OUTOFMEMORY;
+    for (i = 0; i < len; i++) ((u16 *)p)[i] = src[i];
+    ((u16 *)p)[len] = 0;
+    *out = (void *)(p | ((u64)len << 48));
+    return S_OK;
+}
+X i32 WindowsCreateStringReference(const u16 *src, u32 len, void *header, void **out) {
+    (void)header;
+    if (!out) return E_POINTER;
+    *out = 0;
+    if (!src && len) return E_INVALIDARG;
+    if (len > 0xffff) return E_OUTOFMEMORY;
+    if (!src) src = hs_empty;
+    *out = (void *)((u64)src | ((u64)len << 48));
+    return S_OK;
+}
+X const u16 *WindowsGetStringRawBuffer(void *h, u32 *len) {
+    return hs_get(h, len);
+}
+X i32 WindowsDeleteString(void *h) {
+    (void)h;
+    return S_OK;
+}
+X i32 WindowsCompareStringOrdinal(void *s1, void *s2, u8 ignore_case, i32 *result) {
+    u32 l1 = 0, l2 = 0, n, i;
+    const u16 *p1 = hs_get(s1, &l1);
+    const u16 *p2 = hs_get(s2, &l2);
+    if (!result) return E_POINTER;
+    n = l1 < l2 ? l1 : l2;
+    for (i = 0; i < n; i++) {
+        u16 a = p1[i], b = p2[i];
+        if (ignore_case) {
+            if (a >= 'A' && a <= 'Z') a = (u16)(a + 32);
+            if (b >= 'A' && b <= 'Z') b = (u16)(b + 32);
+        }
+        if (a != b) { *result = a < b ? -1 : 1; return S_OK; }
+    }
+    *result = (l1 < l2) ? -1 : (l1 > l2 ? 1 : 0);
+    return S_OK;
+}
+"""
+
+COM_WINRT = COM_CORE + HSTRING_CODE + r"""
+static int ro_refs;
+X i32 RoInitialize(u32 init_type) {
+    i32 st;
+    (void)init_type;
+    st = (i32)(u32)com_call(6, 0,0,0,0,0,0,0,0);
+    if (st < 0) return st;
+    ro_refs++;
+    return ro_refs == 1 ? S_OK : S_FALSE;
+}
+X void RoUninitialize(void) {
+    if (ro_refs > 0) ro_refs--;
+    (void)com_call(7, 0,0,0,0,0,0,0,0);
+}
+X i32 RoOriginateLanguageException(i32 hr, void *message, void *error) {
+    (void)hr; (void)message; (void)error;
+    return 0;
+}
+X i32 RoGetActivationFactory(void *hstring, const GUID *iid, void **factory) {
+    char name[128];
+    u32 len = 0;
+    const u16 *w;
+    u64 fac = 0, st;
+    if (!hstring || !iid || !factory) return E_INVALIDARG;
+    *factory = 0;
+    w = hs_get(hstring, &len);
+    if (!w || len >= sizeof(name)) return E_INVALIDARG;
+    if (!com_wstr_to_ascii(w, name, sizeof(name))) return E_INVALIDARG;
+    st = com_call(9, (u64)name, (u64)iid, (u64)&fac, 0,0,0,0,0);
+    if ((u32)st == 0x80040111u) return REGDB_E_CLASSNOTREG;
+    if ((u32)st != 0) return (i32)(u32)st;
+    *factory = (void *)fac;
+    return S_OK;
+}
+X i32 RoRegisterActivatableClassForTest(const u16 *class_name, void *factory) {
+    char name[128];
+    if (!class_name || !factory) return E_INVALIDARG;
+    if (!com_wstr_to_ascii(class_name, name, sizeof(name))) return E_INVALIDARG;
+    return (i32)(u32)com_call(8, (u64)name, (u64)factory, 0,0,0,0,0,0);
+}
+"""
+
+OLE32 = COM_OLE32
+OLEAUT32 = COM_OLEAUT32
 
 TARGETS = {
     'ws2_32.dll': WS2,
@@ -416,9 +858,16 @@ ORDERS = {
         'ConvertInterfaceLuidToNameW','FreeMibTable','GetIfTable2Ex','if_indextoname','if_nametoindex'])},
     'version.dll': {n:i+1 for i,n in enumerate([
         'GetFileVersionInfoSizeW','GetFileVersionInfoW','VerQueryValueW'])},
-    'ole32.dll': {'ProgIDFromCLSID': 1},
+    'ole32.dll': {n:i+1 for i,n in enumerate([
+        'ProgIDFromCLSID','CLSIDFromProgID','CoInitializeEx','CoUninitialize',
+        'CoCreateInstance','CoGetClassObject','CoRegisterClassObject','CoRevokeClassObject',
+        'CoTaskMemAlloc','CoTaskMemFree','CoTaskMemRealloc','StringFromCLSID',
+        'StringFromGUID2','CLSIDFromString','IIDFromString','CoCreateGuid',
+        'CoRegisterInitializeSpy','CoRevokeInitializeSpy','CoWaitForMultipleHandles',
+        'CoCreateFreeThreadedMarshaler','Nt10TestCreateInstance','Nt10TestQueryInterface'])},
     'oleaut32.dll': {n:i+1 for i,n in enumerate([
-        'SysStringLen','SysFreeString','GetErrorInfo','SysAllocStringLen'])},
+        'SysStringLen','SysFreeString','GetErrorInfo','SysAllocStringLen',
+        'SysAllocString','SysAllocStringByteLen','SetErrorInfo'])},
 }
 
 # --- Edge launch probe stubs (Round 5): satisfy direct imports of msedge.exe/msedge_elf.dll ---
@@ -426,9 +875,6 @@ EDGE_FUNCS = {
     'api-ms-win-core-winrt-error-l1-1-1.dll': ['RoOriginateLanguageException'],
     'dbghelp.dll': ['SymCleanup','SymFromAddr','SymGetLineFromAddr64','SymGetModuleInfo64',
                     'SymGetSearchPathW','SymInitialize','SymSetOptions','SymSetSearchPathW'],
-    'api-ms-win-core-winrt-l1-1-0.dll': ['RoGetActivationFactory','RoInitialize','RoUninitialize'],
-    'api-ms-win-core-winrt-string-l1-1-0.dll': ['WindowsCompareStringOrdinal','WindowsCreateString',
-                    'WindowsCreateStringReference','WindowsDeleteString','WindowsGetStringRawBuffer'],
     'winmm.dll': ['timeBeginPeriod','timeEndPeriod','timeGetTime'],
     'shell32.dll': ['CommandLineToArgvW','SHGetFolderPathW','SHGetKnownFolderPath','ShellExecuteExW'],
     'shlwapi.dll': ['PathMatchSpecW'],
@@ -449,6 +895,17 @@ ORDERS['bcryptprimitives.dll'] = {'ProcessPrng': 1, 'SystemPrng': 2}
 for _n, _fns in EDGE_FUNCS.items():
     TARGETS[_n] = ''.join('X long long %s(void) { return 0; }\n' % f for f in _fns)
     ORDERS[_n] = {f: i + 1 for i, f in enumerate(_fns)}
+
+# Round 26: COM/WinRT user-mode bridge -> custom syscall 0x1e1 -> kernel reactos_com
+TARGETS['api-ms-win-core-winrt-l1-1-0.dll'] = COM_WINRT
+ORDERS['api-ms-win-core-winrt-l1-1-0.dll'] = {
+    'RoGetActivationFactory': 1, 'RoInitialize': 2, 'RoUninitialize': 3,
+    'RoOriginateLanguageException': 4, 'RoRegisterActivatableClassForTest': 5,
+}
+TARGETS['api-ms-win-core-winrt-string-l1-1-0.dll'] = COM_CORE + HSTRING_CODE
+ORDERS['api-ms-win-core-winrt-string-l1-1-0.dll'] = {n:i+1 for i,n in enumerate([
+    'WindowsCompareStringOrdinal','WindowsCreateString','WindowsCreateStringReference',
+    'WindowsDeleteString','WindowsGetStringRawBuffer'])}
 
 def build(name, body):
     cpath = os.path.join(OUT, name + '.c')

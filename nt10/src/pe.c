@@ -252,13 +252,21 @@ int pe_register_module(const char *name, u64 base) {
 
 u64 pe_find_module(const char *name) {
     char alias[64], ext[64];
-    u32 i;
+    u32 i, j;
     int has_dot = 0;
     if (!name) return 0;
+    /* Round 26: prefer an exact module match before API-set aliasing.  The
+     * pack now registers dedicated api-ms-win-core-winrt-* / synch stubs; the
+     * old alias-first loop returned KernelBase.dll first, so Edge's delay
+     * imports silently fell back to zero-return stubs instead of our COM/WinRT
+     * user bridge.  Exact modules win; unknown contracts still alias to
+     * KernelBase below. */
+    for (i = 0; i < PE_MAX_MODULES; i++)
+        if (g_pe_modules[i].used && pe_ieq(g_pe_modules[i].name, name))
+            return g_pe_modules[i].base;
     pe_alias_dll(name, alias, sizeof(alias));
     for (i = 0; i < PE_MAX_MODULES; i++) {
-        if (g_pe_modules[i].used &&
-            (pe_ieq(g_pe_modules[i].name, name) || pe_ieq(g_pe_modules[i].name, alias)))
+        if (g_pe_modules[i].used && pe_ieq(g_pe_modules[i].name, alias))
             return g_pe_modules[i].base;
     }
     /* Accept extension-less DLL names such as "kernel32" (LoadLibraryW maps
@@ -270,11 +278,13 @@ u64 pe_find_module(const char *name) {
         for (i = 0; i < n; i++) if (ext[i] == '.') has_dot = 1;
         if (!has_dot && n + 5 < sizeof(ext)) {
             ext[n] = '.'; ext[n+1] = 'd'; ext[n+2] = 'l'; ext[n+3] = 'l'; ext[n+4] = 0;
+            for (j = 0; j < PE_MAX_MODULES; j++)
+                if (g_pe_modules[j].used && pe_ieq(g_pe_modules[j].name, ext))
+                    return g_pe_modules[j].base;
             pe_alias_dll(ext, alias, sizeof(alias));
-            for (i = 0; i < PE_MAX_MODULES; i++) {
-                if (g_pe_modules[i].used &&
-                    (pe_ieq(g_pe_modules[i].name, ext) || pe_ieq(g_pe_modules[i].name, alias)))
-                    return g_pe_modules[i].base;
+            for (j = 0; j < PE_MAX_MODULES; j++) {
+                if (g_pe_modules[j].used && pe_ieq(g_pe_modules[j].name, alias))
+                    return g_pe_modules[j].base;
             }
         }
     }

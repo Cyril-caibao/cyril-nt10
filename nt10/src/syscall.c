@@ -5,6 +5,7 @@
 #include "reactos_registry.h"
 #include "reactos_desktop.h"
 #include "reactos_ws2.h"
+#include "reactos_com.h"
 #ifndef NULL
 #define NULL ((void *)0)
 #endif
@@ -615,6 +616,75 @@ static u64 sys_query_virtual_memory(u64 process, u64 base, u64 info_class,
     kprintf("[syscall] NtQueryVirtualMemory (#0x23): base=0x%llx state=0x%llx protect=0x%llx region=0x%llx\n",
             base, (u64)mbi.State, (u64)mbi.Protect, mbi.RegionSize);
     return NT_STATUS_SUCCESS;
+}
+
+/* NT10 custom syscall 0x1e1: user-mode ole32/combase/winrt stubs ->
+ * kernel reactos_com user bridge table. */
+static u64 sys_com_user(u64 op, u64 *args) {
+    GUID g, iid;
+    char buf[128];
+    unsigned int cookie = 0;
+    u64 fac = 0;
+    int st = COM_E_INVALIDARG;
+    if (!args) return (u64)(u32)COM_E_INVALIDARG;
+    switch ((unsigned int)op) {
+    case COM_USER_OP_REGISTER_CLASS:
+        if (!args[0] || !args[1] || !args[3] ||
+            !user_ptr_ok(args[0], sizeof(GUID)) || !user_ptr_ok(args[1], 1) ||
+            !user_ptr_ok(args[3], 4)) return (u64)(u32)COM_E_INVALIDARG;
+        memcpy(&g, (const void *)args[0], sizeof(GUID));
+        if (!sys_read_user_cstr(args[1], buf, sizeof(buf))) return (u64)(u32)COM_E_INVALIDARG;
+        st = com_user_register_class(&g, buf, args[2], &cookie);
+        if (st == S_OK) *(volatile u32 *)args[3] = cookie;
+        return (u64)(u32)st;
+    case COM_USER_OP_REVOKE_CLASS:
+        return (u64)(u32)com_user_revoke_class((unsigned int)args[0]);
+    case COM_USER_OP_CLSID_FROM_PROGID:
+        if (!args[0] || !args[1] || !user_ptr_ok(args[0], 1) ||
+            !user_ptr_ok(args[1], sizeof(GUID))) return (u64)(u32)COM_E_INVALIDARG;
+        if (!sys_read_user_cstr(args[0], buf, sizeof(buf))) return (u64)(u32)COM_E_INVALIDARG;
+        st = com_user_clsid_from_progid(buf, &g);
+        if (st == S_OK) memcpy((void *)args[1], &g, sizeof(GUID));
+        return (u64)(u32)st;
+    case COM_USER_OP_PROGID_FROM_CLSID:
+        if (!args[0] || !args[1] || !user_ptr_ok(args[0], sizeof(GUID)) ||
+            !user_ptr_ok(args[1], 1)) return (u64)(u32)COM_E_INVALIDARG;
+        memcpy(&g, (const void *)args[0], sizeof(GUID));
+        st = com_user_progid_from_clsid(&g, buf, sizeof(buf));
+        if (st == S_OK) {
+            u64 n = 0;
+            while (buf[n]) n++;
+            if (!user_ptr_ok(args[1], n + 1)) return (u64)(u32)COM_E_INVALIDARG;
+            for (u64 i = 0; i <= n; i++) ((volatile char *)args[1])[i] = buf[i];
+        }
+        return (u64)(u32)st;
+    case COM_USER_OP_GET_CLASS_OBJECT:
+        if (!args[0] || !args[2] || !user_ptr_ok(args[0], sizeof(GUID)) ||
+            !user_ptr_ok(args[2], 8)) return (u64)(u32)COM_E_INVALIDARG;
+        memcpy(&g, (const void *)args[0], sizeof(GUID));
+        (void)iid;
+        st = com_user_get_class_object(&g, &fac);
+        if (st == S_OK) *(volatile u64 *)args[2] = fac;
+        return (u64)(u32)st;
+    case COM_USER_OP_WINRT_INIT:
+        return (u64)(u32)com_winrt_initialize();
+    case COM_USER_OP_WINRT_UNINIT:
+        return (u64)(u32)com_winrt_uninitialize();
+    case COM_USER_OP_WINRT_REGISTER:
+        if (!args[0] || !user_ptr_ok(args[0], 1)) return (u64)(u32)COM_E_INVALIDARG;
+        if (!sys_read_user_cstr(args[0], buf, sizeof(buf))) return (u64)(u32)COM_E_INVALIDARG;
+        return (u64)(u32)com_user_winrt_register(buf, args[1]);
+    case COM_USER_OP_WINRT_GET_FACTORY:
+        if (!args[0] || !args[2] || !user_ptr_ok(args[0], 1) ||
+            !user_ptr_ok(args[2], 8)) return (u64)(u32)COM_E_INVALIDARG;
+        if (!sys_read_user_cstr(args[0], buf, sizeof(buf))) return (u64)(u32)COM_E_INVALIDARG;
+        (void)iid;
+        st = com_user_winrt_get_factory(buf, &fac);
+        if (st == S_OK) *(volatile u64 *)args[2] = fac;
+        return (u64)(u32)st;
+    default:
+        return (u64)(u32)COM_E_INVALIDARG;
+    }
 }
 
 static u64 sys_query_performance_counter(u64 counter_ptr, u64 freq_ptr) {
@@ -2621,6 +2691,13 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
         if (!a2 || !user_ptr_ok(a2, sizeof(wargs))) return (u64)-1;
         for (wi = 0; wi < 8; wi++) wargs[wi] = *(volatile u64 *)(a2 + (u64)wi * 8);
         return reactos_ws2_dispatch((unsigned int)a1, wargs);
+    }
+    case 0x1e1: { /* NT10 custom: ole32/combase/winrt -> kernel COM bridge */
+        u64 wargs[8];
+        int wi;
+        if (!a2 || !user_ptr_ok(a2, sizeof(wargs))) return (u64)(u32)COM_E_INVALIDARG;
+        for (wi = 0; wi < 8; wi++) wargs[wi] = *(volatile u64 *)(a2 + (u64)wi * 8);
+        return sys_com_user((unsigned int)a1, wargs);
     }
     case 0x1d0: /* NtVdmControl */ return NT_STATUS_NOT_IMPLEMENTED;
     case 0xf0: /* NtFreezeTransactions */ return NT_STATUS_NOT_IMPLEMENTED;

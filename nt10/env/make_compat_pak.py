@@ -36,6 +36,10 @@ MODULES = [
     ('CRYPT32.dll', 'build/compat/stubs/crypt32.dll'),
     ('IPHLPAPI.dll', 'build/compat/stubs/iphlpapi.dll'),
     ('VERSION.dll', 'build/compat/stubs/version.dll'),
+    ('api-ms-win-core-winrt-l1-1-0.dll', 'build/compat/stubs/api-ms-win-core-winrt-l1-1-0.dll'),
+    ('api-ms-win-core-winrt-string-l1-1-0.dll', 'build/compat/stubs/api-ms-win-core-winrt-string-l1-1-0.dll'),
+    ('combase.dll', 'build/compat/stubs/api-ms-win-core-winrt-l1-1-0.dll'),
+    ('winrtstring.dll', 'build/compat/stubs/api-ms-win-core-winrt-string-l1-1-0.dll'),
 ]
 
 def main():

@@ -39,6 +39,29 @@ int com_register_activatable_class(const char *class_name,
                                    com_create_instance_fn create, void *ctx);
 int com_get_activation_factory(const char *class_name, const GUID *iid, void **out);
 
+/* User-mode bridge table (ole32/combase/winrt stubs <-> kernel COM core).
+ * Stores opaque user-mode class-factory pointers (IClassFactory vtable in
+ * user memory) registered by CoRegisterClassObject / RoGetActivationFactory. */
+#define COM_USER_OP_REGISTER_CLASS   1
+#define COM_USER_OP_REVOKE_CLASS     2
+#define COM_USER_OP_CLSID_FROM_PROGID 3
+#define COM_USER_OP_PROGID_FROM_CLSID 4
+#define COM_USER_OP_GET_CLASS_OBJECT 5
+#define COM_USER_OP_WINRT_INIT       6
+#define COM_USER_OP_WINRT_UNINIT     7
+#define COM_USER_OP_WINRT_REGISTER   8
+#define COM_USER_OP_WINRT_GET_FACTORY 9
+
+int com_user_register_class(const GUID *clsid, const char *progid, u64 factory,
+                            unsigned int *cookie_out);
+int com_user_revoke_class(unsigned int cookie);
+int com_user_clsid_from_progid(const char *progid, GUID *clsid);
+int com_user_progid_from_clsid(const GUID *clsid, char *buf, unsigned int len);
+int com_user_get_class_object(const GUID *clsid, u64 *factory_out);
+int com_user_winrt_register(const char *class_name, u64 factory);
+int com_user_winrt_get_factory(const char *class_name, u64 *factory_out);
+unsigned int com_user_class_count(void);
+
 int reactos_com_selftest(void);
 
 #endif

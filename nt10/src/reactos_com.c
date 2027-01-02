@@ -284,6 +284,159 @@ int com_get_activation_factory(const char *class_name, const GUID *iid, void **o
     return e->create(0, iid, out, e->ctx);
 }
 
+/* --- user-mode bridge table (opaque user IClassFactory / WinRT factory ptrs) --- */
+#define COM_USER_MAX 32
+typedef struct com_user_entry {
+    int in_use;
+    int is_winrt;
+    GUID clsid;
+    char progid[COM_PROGID_MAX];
+    u64 factory;
+    unsigned int cookie;
+} com_user_entry;
+
+static com_user_entry g_user_classes[COM_USER_MAX];
+static unsigned int g_user_next_cookie = 0x4000;
+
+static int com_user_streq(const char *a, const char *b) { return com_streq(a, b); }
+static void com_user_zero_guid(GUID *g)
+{
+    unsigned int i;
+    for (i = 0; i < sizeof(*g); i++) ((unsigned char *)g)[i] = 0;
+}
+static com_user_entry *com_user_find_clsid(const GUID *clsid)
+{
+    unsigned int i;
+    for (i = 0; i < COM_USER_MAX; i++)
+        if (g_user_classes[i].in_use && !g_user_classes[i].is_winrt &&
+            com_guid_equal(&g_user_classes[i].clsid, clsid))
+            return &g_user_classes[i];
+    return 0;
+}
+static com_user_entry *com_user_find_name(const char *name, int is_winrt)
+{
+    unsigned int i;
+    for (i = 0; i < COM_USER_MAX; i++)
+        if (g_user_classes[i].in_use && g_user_classes[i].is_winrt == is_winrt &&
+            g_user_classes[i].progid[0] && com_user_streq(g_user_classes[i].progid, name))
+            return &g_user_classes[i];
+    return 0;
+}
+int com_user_register_class(const GUID *clsid, const char *progid, u64 factory,
+                            unsigned int *cookie_out)
+{
+    unsigned int i;
+    com_user_entry *slot = 0;
+    if (!clsid || !factory) return COM_E_INVALIDARG;
+    for (i = 0; i < COM_USER_MAX; i++) {
+        if (g_user_classes[i].in_use && !g_user_classes[i].is_winrt &&
+            com_guid_equal(&g_user_classes[i].clsid, clsid)) {
+            slot = &g_user_classes[i];
+            break;
+        }
+    }
+    if (!slot) {
+        for (i = 0; i < COM_USER_MAX; i++)
+            if (!g_user_classes[i].in_use) { slot = &g_user_classes[i]; break; }
+    }
+    if (!slot) return COM_E_OUTOFMEMORY;
+    slot->in_use = 1;
+    slot->is_winrt = 0;
+    slot->clsid = *clsid;
+    com_strcpy(slot->progid, progid ? progid : "", COM_PROGID_MAX);
+    slot->factory = factory;
+    if (!slot->cookie) slot->cookie = g_user_next_cookie++;
+    if (cookie_out) *cookie_out = slot->cookie;
+    return S_OK;
+}
+int com_user_revoke_class(unsigned int cookie)
+{
+    unsigned int i;
+    if (!cookie) return COM_E_INVALIDARG;
+    for (i = 0; i < COM_USER_MAX; i++) {
+        if (g_user_classes[i].in_use && g_user_classes[i].cookie == cookie) {
+            g_user_classes[i].in_use = 0;
+            g_user_classes[i].cookie = 0;
+            g_user_classes[i].factory = 0;
+            return S_OK;
+        }
+    }
+    return COM_E_INVALIDARG;
+}
+int com_user_clsid_from_progid(const char *progid, GUID *clsid)
+{
+    com_user_entry *e;
+    int st;
+    if (!progid || !clsid) return COM_E_INVALIDARG;
+    st = com_clsid_from_progid(progid, clsid);
+    if (st == S_OK) return S_OK;
+    e = com_user_find_name(progid, 0);
+    if (!e) return COM_CLASS_E_CLASSNOTAVAILABLE;
+    *clsid = e->clsid;
+    return S_OK;
+}
+int com_user_progid_from_clsid(const GUID *clsid, char *buf, unsigned int len)
+{
+    com_user_entry *e;
+    int st;
+    if (!clsid || !buf || !len) return COM_E_INVALIDARG;
+    st = com_progid_from_clsid(clsid, buf, len);
+    if (st == S_OK) return S_OK;
+    e = com_user_find_clsid(clsid);
+    if (!e || !e->progid[0]) return COM_CLASS_E_CLASSNOTAVAILABLE;
+    com_strcpy(buf, e->progid, len);
+    return S_OK;
+}
+int com_user_get_class_object(const GUID *clsid, u64 *factory_out)
+{
+    com_user_entry *e;
+    if (!clsid || !factory_out) return COM_E_INVALIDARG;
+    *factory_out = 0;
+    e = com_user_find_clsid(clsid);
+    if (!e) return COM_CLASS_E_CLASSNOTAVAILABLE;
+    *factory_out = e->factory;
+    return S_OK;
+}
+int com_user_winrt_register(const char *class_name, u64 factory)
+{
+    unsigned int i;
+    com_user_entry *slot;
+    if (!class_name || !class_name[0] || !factory) return COM_E_INVALIDARG;
+    slot = com_user_find_name(class_name, 1);
+    if (slot) { slot->factory = factory; return S_OK; }
+    for (i = 0; i < COM_USER_MAX; i++) {
+        if (!g_user_classes[i].in_use) {
+            slot = &g_user_classes[i];
+            slot->in_use = 1;
+            slot->is_winrt = 1;
+            com_user_zero_guid(&slot->clsid);
+            com_strcpy(slot->progid, class_name, COM_PROGID_MAX);
+            slot->factory = factory;
+            slot->cookie = g_user_next_cookie++;
+            return S_OK;
+        }
+    }
+    return COM_E_OUTOFMEMORY;
+}
+int com_user_winrt_get_factory(const char *class_name, u64 *factory_out)
+{
+    com_user_entry *e;
+    if (!class_name || !factory_out) return COM_E_INVALIDARG;
+    *factory_out = 0;
+    if (!com_winrt_is_initialized()) return COM_E_UNEXPECTED;
+    e = com_user_find_name(class_name, 1);
+    if (!e) return COM_CLASS_E_CLASSNOTAVAILABLE;
+    *factory_out = e->factory;
+    return S_OK;
+}
+unsigned int com_user_class_count(void)
+{
+    unsigned int i, n = 0;
+    for (i = 0; i < COM_USER_MAX; i++)
+        if (g_user_classes[i].in_use) n++;
+    return n;
+}
+
 /* --- selftest --- */
 static int g_test_object;
 static int g_test_winrt_factory;
@@ -347,7 +500,36 @@ int reactos_com_selftest(void)
     if (com_winrt_uninitialize() != S_OK || com_winrt_is_initialized()) ok = 0;
     if (com_get_activation_factory("NT10.Test.Runtime", &iid_good, &obj) != COM_E_UNEXPECTED) ok = 0;
 
-    kprintf("[reactos-port] COM/WinRT activation core (GUID text, COM class registry/ProgID/CoCreateInstance, WinRT RoInitialize/RoGetActivationFactory) : %s\n",
+    /* User-mode bridge table: opaque user factory pointers + ProgID + WinRT */
+    {
+        unsigned int ucookie = 0;
+        u64 ufac = 0;
+        GUID ug = g1;
+        if (com_user_register_class(&ug, "NT10.User.Test", 0x123456789ULL, &ucookie) != S_OK) ok = 0;
+        if (ucookie == 0 || com_user_class_count() != 1) ok = 0;
+        if (com_user_clsid_from_progid("nt10.user.test", &g2) != S_OK || !com_guid_equal(&ug, &g2)) ok = 0;
+        if (com_user_progid_from_clsid(&ug, str, sizeof(str)) != S_OK || !com_streq(str, "NT10.User.Test")) ok = 0;
+        if (com_user_get_class_object(&ug, &ufac) != S_OK || ufac != 0x123456789ULL) ok = 0;
+        if (com_user_revoke_class(ucookie) != S_OK || com_user_class_count() != 0) ok = 0;
+        if (com_user_register_class(&ug, "NT10.User.Test", 0x123456789ULL, &ucookie) != S_OK) ok = 0;
+        if (com_user_revoke_class(ucookie) != S_OK) ok = 0;
+        if (com_winrt_initialize() != S_OK) ok = 0;
+        if (com_user_winrt_register("NT10.User.Runtime", 0xABCDEFULL) != S_OK) ok = 0;
+        if (com_user_winrt_get_factory("nt10.user.runtime", &ufac) != S_OK || ufac != 0xABCDEFULL) ok = 0;
+        if (com_user_winrt_get_factory("NT10.User.Missing", &ufac) != COM_CLASS_E_CLASSNOTAVAILABLE) ok = 0;
+        if (com_winrt_uninitialize() != S_OK) ok = 0;
+        if (com_user_winrt_get_factory("NT10.User.Runtime", &ufac) != COM_E_UNEXPECTED) ok = 0;
+        /* clear the test winrt user entry to keep the table clean */
+        {
+            unsigned int ui;
+            for (ui = 0; ui < COM_USER_MAX; ui++)
+                if (g_user_classes[ui].in_use && g_user_classes[ui].is_winrt &&
+                    com_streq(g_user_classes[ui].progid, "NT10.User.Runtime"))
+                    g_user_classes[ui].in_use = 0;
+        }
+    }
+
+    kprintf("[reactos-port] COM/WinRT activation core + user bridge (GUID, COM registry/ProgID/CoCreateInstance, WinRT, opaque user factory table) : %s\n",
             ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }
