@@ -1241,6 +1241,9 @@ typedef struct {
     u64 dir_index;
     u32 attrs;
     char name[48];
+    u8 is_vfat;         /* path opened from D: VFAT volume */
+    u8 is_vfat_dir;     /* D: directory handle for QueryDirectoryFile */
+    char vpath[160];    /* path relative to VFAT root, backslash separated */
     u8 *heap_data;      /* owned copy (VFAT/D: files), freed on close */
 } fs_entry_t;
 typedef struct {
@@ -1248,6 +1251,9 @@ typedef struct {
     u64 size;
     u32 attrs;
     char name[48];
+    u8 is_vfat;
+    u8 is_vfat_dir;
+    char vpath[160];
     u8 *heap_data;      /* owned buffer handed to fs_handle_new */
 } fs_lookup_t;
 static fs_entry_t g_fs_entries[FS_MAX];
@@ -1446,34 +1452,82 @@ static int zip_find_path(const char *rel, const u8 **data, u64 *size, u32 *attrs
     return 0;
 }
 
-/* Map "\??\D:\..." / "D:\..." onto the mounted VFAT volume; returns 1 if handled. */
+/* Map "\??\D:\..." / "D:\..." onto the mounted VFAT volume.
+ * Returns 1 if found, -1 if this is a D: path that was not found, 0 if the
+ * path is not on D:.  Round 37 also exposes D:\ and subdirectories as
+ * directory handles so NtQueryDirectoryFile can enumerate the volume. */
 static int vfat_fs_lookup(const char *low, fs_lookup_t *r) {
     const char *p = low;
+    char rel[160];
+    u32 rn = 0;
+    nt10_vfat_entry ent;
+    u32 ost;
     if (!g_vfat_ready) return 0;
     if (p[0] == '\\' && p[1] == '?' && p[2] == '?' && p[3] == '\\') p += 4;
     else if (p[0] == '\\' && p[1] == '\\' && p[2] == '?' && p[3] == '\\') p += 4;
     if (!((p[0] == 'd' || p[0] == 'D') && p[1] == ':')) return 0;
     p += 2;
     while (*p == '\\' || *p == '/') p++;
-    if (!*p) return 0; /* root directory handle not exposed yet */
-    nt10_vfat_entry ent;
-    memset(&ent, 0, sizeof(ent));
-    if (nt10_vfat_open(&g_vfat_vol, p, &ent) != 0 || ent.is_dir) return 1;
-    u8 *buf = 0;
-    if (ent.size) {
-        buf = (u8 *)kmalloc(ent.size);
-        if (!buf) return 1;
-        u32 got = 0;
-        if (nt10_vfat_read(&g_vfat_vol, &ent, 0, buf, ent.size, &got) != 0 || got != ent.size) {
-            kfree(buf); return 1;
+    while (*p) {
+        char c = *p++;
+        if (c == '/' || c == '\\') {
+            if (rn > 0 && rel[rn - 1] != '\\') {
+                if (rn + 1 >= sizeof(rel)) return -1;
+                rel[rn++] = '\\';
+            }
+        } else {
+            if (rn + 1 >= sizeof(rel)) return -1;
+            rel[rn++] = c;
         }
     }
-    r->data = buf; r->size = ent.size; r->attrs = FILE_ATTRIBUTE_NORMAL; r->heap_data = buf;
-    /* basename */
-    const char *b = p; for (const char *q = p; *q; q++) if (*q == '\\' || *q == '/') b = q + 1;
-    unsigned n = 0; while (b[n] && n < 47) { char c = b[n]; if (c >= 'A' && c <= 'Z') c = (char)(c + 32); r->name[n] = c; n++; }
-    r->name[n] = 0;
-    kprintf("[vfat] D: open \"%s\" -> %s size=%u\n", p, r->name, ent.size);
+    while (rn > 0 && rel[rn - 1] == '\\') rn--;
+    rel[rn] = 0;
+
+    memset(&ent, 0, sizeof(ent));
+    ost = nt10_vfat_open(&g_vfat_vol, rel, &ent);
+    if (ost != 0) {
+        kprintf("[vfat] D: open \"%s\" -> status=0x%x\n", rel, ost);
+        return -1;
+    }
+    r->is_vfat = 1;
+    for (u32 i = 0; i < rn && i + 1 < sizeof(r->vpath); i++) r->vpath[i] = rel[i];
+    r->vpath[(rn < sizeof(r->vpath)) ? rn : sizeof(r->vpath) - 1] = 0;
+    if (ent.is_dir) {
+        r->data = 0; r->size = 0; r->heap_data = 0;
+        r->attrs = FILE_ATTRIBUTE_DIRECTORY;
+        r->is_vfat_dir = 1;
+        if (!rn) {
+            r->name[0] = 'd'; r->name[1] = ':'; r->name[2] = 0;
+        } else {
+            const char *b = rel;
+            for (const char *q = rel; *q; q++) if (*q == '\\' || *q == '/') b = q + 1;
+            unsigned n = 0;
+            while (b[n] && n < 47) { char c = b[n]; if (c >= 'A' && c <= 'Z') c = (char)(c + 32); r->name[n] = c; n++; }
+            r->name[n] = 0;
+        }
+        kprintf("[vfat] D: open dir \"%s\" -> \"%s\"\n", rel, r->name);
+        return 1;
+    }
+    r->attrs = FILE_ATTRIBUTE_NORMAL;
+    r->is_vfat_dir = 0;
+    if (ent.size) {
+        u8 *buf = (u8 *)kmalloc(ent.size);
+        u32 got = 0;
+        if (!buf) return -1;
+        if (nt10_vfat_read(&g_vfat_vol, &ent, 0, buf, ent.size, &got) != 0 || got != ent.size) {
+            kfree(buf); return -1;
+        }
+        r->heap_data = buf;
+        r->data = buf;
+    }
+    r->size = ent.size;
+    {
+        const char *b = rel;
+        for (const char *q = rel; *q; q++) if (*q == '\\' || *q == '/') b = q + 1;
+        unsigned n = 0; while (b[n] && n < 47) { char c = b[n]; if (c >= 'A' && c <= 'Z') c = (char)(c + 32); r->name[n] = c; n++; }
+        r->name[n] = 0;
+    }
+    kprintf("[vfat] D: open \"%s\" -> %s size=%u\n", rel, r->name, ent.size);
     return 1;
 }
 
@@ -1483,7 +1537,11 @@ static int fs_lookup(const char *low, fs_lookup_t *r) {
     unsigned bn = 0; while (base[bn] && bn < 47) bn++;
     memset(r, 0, sizeof(*r)); r->attrs = FILE_ATTRIBUTE_NORMAL;
     for (unsigned i = 0; i < bn; i++) r->name[i] = base[i];
-    if (g_vfat_ready && vfat_fs_lookup(low, r)) return r->data || r->size ? 1 : 0;
+    if (g_vfat_ready) {
+        int vr = vfat_fs_lookup(low, r);
+        if (vr > 0) return 1;
+        if (vr < 0) return 0;
+    }
     if (fs_has_suffix(low, "python312.zip") && g_fs_pyzip) {
         r->data = g_fs_pyzip; r->size = g_fs_pyzip_size; return 1;
     }
@@ -1542,6 +1600,14 @@ static u64 fs_handle_new(const fs_lookup_t *r) {
             g_fs_entries[i].pos = 0;
             g_fs_entries[i].dir_index = 0;
             g_fs_entries[i].attrs = r->attrs;
+            g_fs_entries[i].is_vfat = r->is_vfat;
+            g_fs_entries[i].is_vfat_dir = r->is_vfat_dir;
+            {
+                u32 k;
+                for (k = 0; k + 1 < sizeof(r->vpath) && r->vpath[k]; k++)
+                    g_fs_entries[i].vpath[k] = r->vpath[k];
+                g_fs_entries[i].vpath[k] = 0;
+            }
             g_fs_entries[i].heap_data = r->heap_data;
             for (u32 k = 0; k < 47 && k < sizeof(r->name); k++) g_fs_entries[i].name[k] = r->name[k];
             return FS_HANDLE_BASE + (u64)i * 4;
@@ -1719,10 +1785,15 @@ static u64 sys_query_information_file(u64 handle, u64 iosb, u64 info, u64 len, u
         n = 8; break;
     case 9: /* FileNameInformation */
         {
-            char full[80]; u32 p = 0; const char *pre = "\\Python312\\";
+            char full[200]; u32 p = 0;
+            const char *pre = e->is_vfat ? "\\??\\D:\\" : "\\Python312\\";
             u32 total; u32 chars = 0;
             while (pre[p]) { full[p] = pre[p]; p++; }
-            for (u32 i = 0; e->name[i] && p < 76; i++) full[p++] = e->name[i];
+            if (e->is_vfat) {
+                for (u32 i = 0; e->vpath[i] && p < 190; i++) full[p++] = e->vpath[i];
+            } else {
+                for (u32 i = 0; e->name[i] && p < 190; i++) full[p++] = e->name[i];
+            }
             full[p] = 0;
             total = 4 + (p + 1) * 2;
             if (len < 4) return NT_STATUS_INFO_LENGTH_MISMATCH;
@@ -1984,6 +2055,229 @@ static int fs_read_ustr_ascii(u64 ustr, char *out, unsigned cap) {
     if (cap) out[n] = 0;
     return (int)n;
 }
+/* Round 37: emit NtQueryDirectoryFile records for a mounted VFAT directory.
+ * The pure buffer builder is also called by the kernel selftest. */
+static u32 fs_vfat_win_attrs(const nt10_vfat_dirent *de) {
+    u32 a = (u32)de->attrs & 0x3Fu;
+    if (de->is_dir) a |= FILE_ATTRIBUTE_DIRECTORY;
+    else if (a == 0) a = FILE_ATTRIBUTE_NORMAL;
+    return a;
+}
+
+static u64 fs_vfat_query_dir(const nt10_vfat_vol *vol, fs_entry_t *e, u8 *outbuf,
+                             u32 length, u32 cls, int single, const char *pat,
+                             u64 *out_bytes) {
+    u32 name_off;
+    u64 off = 0, bytes = 0;
+    u32 entries = 0;
+    if (out_bytes) *out_bytes = 0;
+    if (!vol || !e || !outbuf) return NT_STATUS_INVALID_PARAMETER;
+    switch (cls) {
+    case 1: name_off = 64; break;   /* FileDirectoryInformation */
+    case 2: name_off = 68; break;   /* FileFullDirectoryInformation */
+    case 3: name_off = 94; break;   /* FileBothDirectoryInformation */
+    case 12: name_off = 12; break;  /* FileNamesInformation */
+    case 37: name_off = 104; break; /* FileIdBothDirectoryInformation */
+    case 38: name_off = 80; break;  /* FileIdFullDirectoryInformation */
+    default: return NT_STATUS_INVALID_INFO_CLASS;
+    }
+    for (;;) {
+        nt10_vfat_dirent de;
+        u32 idx = (e->dir_index > 0xFFFFFFFFULL) ? 0xFFFFFFFFu : (u32)e->dir_index;
+        u32 est = nt10_vfat_enum_dir(vol, e->vpath, idx, &de);
+        if (est == NT10_VFAT_NO_MORE_FILES) break;
+        if (est != 0) {
+            if (entries == 0) return (u64)est;
+            break;
+        }
+        if (pat && pat[0] && !fs_pattern_match(pat, de.name)) {
+            e->dir_index++;
+            continue;
+        }
+        {
+            u64 name_bytes = (u64)de.name_len * 2;
+            u64 rec_len = (name_off + name_bytes + 7ULL) & ~7ULL;
+            if (rec_len > length || off + rec_len > length || off + rec_len < off) {
+                if (entries == 0) return NT_STATUS_INFO_LENGTH_MISMATCH;
+                break;
+            }
+            u8 *p = outbuf + off;
+            u32 fattrs = fs_vfat_win_attrs(&de);
+            u64 alloc = (de.size + 4095ULL) & ~4095ULL;
+            memset(p, 0, rec_len);
+            *(volatile u32 *)(p + 0) = 0; /* NextEntryOffset patched below */
+            *(volatile u32 *)(p + 4) = idx + 1;
+            if (cls != 12) {
+                *(volatile u64 *)(p + 8) = 0x01D0000000000000ULL;
+                *(volatile u64 *)(p + 16) = 0x01D0000000000000ULL;
+                *(volatile u64 *)(p + 24) = 0x01D0000000000000ULL;
+                *(volatile u64 *)(p + 32) = 0x01D0000000000000ULL;
+                *(volatile u64 *)(p + 40) = de.size;
+                *(volatile u64 *)(p + 48) = alloc;
+                *(volatile u32 *)(p + 56) = fattrs;
+                *(volatile u32 *)(p + 60) = (u32)name_bytes;
+                if (cls == 2 || cls == 3) *(volatile u32 *)(p + 64) = 0;
+                if (cls == 3) *(volatile u8 *)(p + 68) = 0;
+                if (cls == 37) { *(volatile u8 *)(p + 68) = 0; *(volatile u64 *)(p + 96) = idx + 1; }
+                if (cls == 38) *(volatile u64 *)(p + 72) = idx + 1;
+            } else {
+                *(volatile u32 *)(p + 8) = (u32)name_bytes;
+            }
+            for (u32 k = 0; k < de.name_len; k++)
+                *(volatile u16 *)(p + name_off + (u64)k * 2) = (u16)(u8)de.name[k];
+            off += rec_len;
+            entries++;
+            e->dir_index++;
+            if (single) break;
+        }
+    }
+    if (entries == 0) return 0x80000006ULL; /* STATUS_NO_MORE_FILES */
+    {
+        u64 p = 0;
+        u32 n = 0;
+        while (n < entries) {
+            u32 nm = (cls == 12) ? (*(volatile u32 *)(outbuf + p + 8) / 2)
+                                 : (*(volatile u32 *)(outbuf + p + 60) / 2);
+            u64 rec_len = (name_off + (u64)nm * 2 + 7ULL) & ~7ULL;
+            *(volatile u32 *)(outbuf + p) = (n + 1 < entries) ? (u32)rec_len : 0;
+            p += rec_len;
+            n++;
+        }
+    }
+    bytes = off;
+    if (out_bytes) *out_bytes = bytes;
+    return NT_STATUS_SUCCESS;
+}
+
+/* Kernel selftest for the VFAT VFS query builder (synthetic FAT12 image). */
+static u16 vfs_t_r16(const u8 *p) { return (u16)((u16)p[0] | ((u16)p[1] << 8)); }
+static void vfs_t_w16(u8 *p, u16 v) { p[0] = (u8)v; p[1] = (u8)(v >> 8); }
+static void vfs_t_w32(u8 *p, u32 v) { p[0] = (u8)v; p[1] = (u8)(v >> 8); p[2] = (u8)(v >> 16); p[3] = (u8)(v >> 24); }
+static void vfs_t_fat12(u8 *fat, u32 cl, u32 val) {
+    u32 off = cl + (cl >> 1);
+    u16 w = vfs_t_r16(fat + off);
+    if (cl & 1u) w = (u16)((w & 0x000Fu) | ((val & 0xFFFu) << 4));
+    else w = (u16)((w & 0xF000u) | (val & 0xFFFu));
+    vfs_t_w16(fat + off, w);
+}
+static void vfs_t_entry(u8 *e, const char *base, const char *ext, u8 attr, u32 cl, u32 size) {
+    memset(e, 0, 32);
+    memset(e, ' ', 11);
+    for (u32 i = 0; i < 8 && base[i]; i++) e[i] = (u8)base[i];
+    for (u32 i = 0; i < 3 && ext[i]; i++) e[8 + i] = (u8)ext[i];
+    e[11] = attr;
+    vfs_t_w16(e + 26, (u16)cl);
+    vfs_t_w32(e + 28, size);
+}
+static int vfs_t_name_eq(const u8 *rec, u32 name_off, const char *want) {
+    u32 n = 0;
+    while (want[n]) n++;
+    for (u32 i = 0; i < n; i++) {
+        u16 c = (u16)(*(volatile u16 *)(rec + name_off + (u64)i * 2));
+        if (c != (u16)(u8)want[i]) return 0;
+    }
+    return 1;
+}
+
+int reactos_vfat_vfs_selftest(void) {
+    const u32 bps = 512, total_sec = 32, img_size = bps * total_sec;
+    u8 *img = (u8 *)kmalloc(img_size);
+    nt10_vfat_vol vol;
+    fs_entry_t e;
+    u8 buf[512];
+    u64 bytes = 0, st;
+    int ok = 1;
+    if (!img) return 1;
+    memset(img, 0, img_size);
+    img[0] = 0xEB; img[1] = 0x3C; img[2] = 0x90;
+    memcpy(img + 3, "NT10FAT ", 8);
+    vfs_t_w16(img + 11, (u16)bps);
+    img[13] = 1;
+    vfs_t_w16(img + 14, 1);
+    img[16] = 1;
+    vfs_t_w16(img + 17, 16);
+    vfs_t_w16(img + 19, (u16)total_sec);
+    img[21] = 0xF8;
+    vfs_t_w16(img + 22, 1);
+    vfs_t_w16(img + 24, 32);
+    vfs_t_w16(img + 26, 64);
+    img[510] = 0x55; img[511] = 0xAA;
+    {
+        u8 *fat = img + bps;
+        vfs_t_fat12(fat, 0, 0xFF8);
+        vfs_t_fat12(fat, 1, 0xFFF);
+        vfs_t_fat12(fat, 2, 0xFFF); /* SUBDIR */
+        vfs_t_fat12(fat, 3, 0xFFF); /* HELLO.TXT */
+        vfs_t_fat12(fat, 4, 0xFFF); /* SUBDIR/IN.TXT */
+    }
+    {
+        u8 *root = img + 2 * bps;
+        vfs_t_entry(root + 0, "HELLO", "TXT", 0x20, 3, 5);
+        vfs_t_entry(root + 32, "SUBDIR", "", 0x10, 2, 0);
+        u8 *dir = img + 3 * bps;
+        vfs_t_entry(dir + 0, ".", "", 0x10, 2, 0);
+        vfs_t_entry(dir + 32, "..", "", 0x10, 0, 0);
+        vfs_t_entry(dir + 64, "IN", "TXT", 0x20, 4, 5);
+    }
+    if (nt10_vfat_mount(img, img_size, &vol) != 0) ok = 0;
+    memset(&e, 0, sizeof(e));
+    e.attrs = FILE_ATTRIBUTE_DIRECTORY;
+    if (ok) {
+        st = fs_vfat_query_dir(&vol, &e, buf, sizeof(buf), 1, 0, "", &bytes);
+        if (st != 0 || bytes == 0 || e.dir_index != 2) ok = 0;
+        if (ok) {
+            u32 next = *(volatile u32 *)buf;
+            if (!next || next >= bytes ||
+                !vfs_t_name_eq(buf, 64, "HELLO.TXT") ||
+                *(volatile u64 *)(buf + 40) != 5 ||
+                *(volatile u32 *)(buf + 56) != 0x20) ok = 0;
+            if (ok) {
+                u8 *r2 = buf + next;
+                if (*(volatile u32 *)r2 != 0 ||
+                    !vfs_t_name_eq(r2, 64, "SUBDIR") ||
+                    *(volatile u32 *)(r2 + 56) != 0x10) ok = 0;
+            }
+        }
+        st = fs_vfat_query_dir(&vol, &e, buf, sizeof(buf), 1, 0, "", &bytes);
+        if (st != 0x80000006ULL) ok = 0;
+    }
+    if (ok) {
+        e.dir_index = 0;
+        st = fs_vfat_query_dir(&vol, &e, buf, sizeof(buf), 1, 1, "*.txt", &bytes);
+        if (st != 0 || e.dir_index != 1 || bytes == 0 ||
+            *(volatile u32 *)buf != 0 ||
+            !vfs_t_name_eq(buf, 64, "HELLO.TXT")) ok = 0;
+        e.dir_index = 0;
+        st = fs_vfat_query_dir(&vol, &e, buf, sizeof(buf), 1, 1, "", &bytes);
+        if (st != 0 || e.dir_index != 1 || !vfs_t_name_eq(buf, 64, "HELLO.TXT")) ok = 0;
+        st = fs_vfat_query_dir(&vol, &e, buf, sizeof(buf), 1, 0, "", &bytes);
+        if (st != 0 || e.dir_index != 2 || *(volatile u32 *)buf != 0 ||
+            !vfs_t_name_eq(buf, 64, "SUBDIR")) ok = 0;
+    }
+    if (ok) {
+        memset(&e, 0, sizeof(e));
+        e.attrs = FILE_ATTRIBUTE_DIRECTORY;
+        const char vp[] = "subdir";
+        for (u32 i = 0; i < sizeof(vp); i++) e.vpath[i] = vp[i];
+        st = fs_vfat_query_dir(&vol, &e, buf, sizeof(buf), 1, 0, "", &bytes);
+        if (st != 0 || e.dir_index != 1 || bytes == 0 ||
+            !vfs_t_name_eq(buf, 64, "IN.TXT")) ok = 0;
+        st = fs_vfat_query_dir(&vol, &e, buf, sizeof(buf), 1, 0, "", &bytes);
+        if (st != 0x80000006ULL) ok = 0;
+    }
+    if (ok) {
+        e.dir_index = 0; e.vpath[0] = 0;
+        st = fs_vfat_query_dir(&vol, &e, buf, sizeof(buf), 12, 0, "", &bytes);
+        if (st != 0 || bytes == 0 || *(volatile u32 *)(buf + 8) != 18) ok = 0;
+        st = fs_vfat_query_dir(&vol, &e, buf, sizeof(buf), 99, 0, "", &bytes);
+        if (st != NT_STATUS_INVALID_INFO_CLASS) ok = 0;
+    }
+    kfree(img);
+    kprintf("[reactos-port] VFAT VFS directory query (D:\\ root/subdir handles, FileDirectory/FileNames records, wildcard pattern, SingleEntry/restart, NextEntryOffset chain) : %s\n",
+            ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
 static u64 sys_query_directory_file_fs(u64 handle, u64 iosb, u64 info_buf, u64 length,
                                        u64 cls64, u64 single_entry, u64 fname_ustr, u64 restart) {
     static const char *fixed_names[] = {
@@ -2008,6 +2302,20 @@ static u64 sys_query_directory_file_fs(u64 handle, u64 iosb, u64 info_buf, u64 l
     if (fname_ustr) fs_read_ustr_ascii(fname_ustr, pat, sizeof(pat));
     kprintf("[fs] QueryDirectoryFile handle=0x%llx name=%s cls=%u len=%llu single=%llu restart=%llu pat=\"%s\" idx=%llu\n",
             handle, e->name, cls, length, single_entry, restart, pat, e->dir_index);
+    if (e->is_vfat_dir) {
+        u64 rbytes = 0, rst;
+        if (!info_buf || !length || length > 0x100000 ||
+            !user_ptr_ok(info_buf, (u32)length)) {
+            fs_iosb(iosb, NT_STATUS_ACCESS_VIOLATION, 0);
+            return NT_STATUS_ACCESS_VIOLATION;
+        }
+        rst = fs_vfat_query_dir(&g_vfat_vol, e, (u8 *)info_buf, (u32)length, cls,
+                                (int)single_entry, pat, &rbytes);
+        fs_iosb(iosb, (u64)(u32)rst, rst == NT_STATUS_SUCCESS ? rbytes : 0);
+        kprintf("[vfat] QueryDirectory \"D:\\%s\" class=%u pattern=\"%s\" -> status=0x%x bytes=%llu next_idx=%llu\n",
+                e->vpath, cls, pat, (u32)rst, rbytes, e->dir_index);
+        return rst;
+    }
     if (!fs_ci_eq(e->name, "python312")) {
         fs_iosb(iosb, NT_STATUS_NO_SUCH_FILE, 0);
         return NT_STATUS_NO_SUCH_FILE;

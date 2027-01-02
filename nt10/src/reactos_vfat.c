@@ -480,6 +480,141 @@ u32 nt10_vfat_read(const nt10_vfat_vol *v, const nt10_vfat_entry *entry,
     return 0;
 }
 
+/* ---------------- directory enumeration (Round 37) ---------------- */
+
+typedef struct vfat_enum_ctx {
+    const nt10_vfat_vol *v;
+    u32 want;
+    u32 seen;
+    nt10_vfat_dirent *out;
+} vfat_enum_ctx;
+
+static int vfat_enum_process(vfat_lfn_state *st, const u8 *e, vfat_enum_ctx *ctx)
+{
+    u8 attr;
+    char nm[256];
+    u32 n = 0, name_len = 0;
+    int use_lfn = 0;
+
+    if (e[0] == 0x00) return -1;
+    if (e[0] == 0xE5) { vfat_lfn_reset(st); return 0; }
+    attr = e[11];
+    if (attr == VFAT_ATTR_LFN) { vfat_lfn_entry(st, e); return 0; }
+    if (attr & VFAT_ATTR_VOLUME) { vfat_lfn_reset(st); return 0; }
+
+    if (st->active && st->count > 0 && st->count <= 20 &&
+        st->checksum == vfat_sfn_checksum(e)) {
+        u32 want_mask = (st->count == 20) ? 0xFFFFFu : ((1u << st->count) - 1u);
+        if (st->seen_mask == want_mask) {
+            use_lfn = 1;
+            while (name_len < 260 && st->name[name_len]) name_len++;
+            if (name_len == 0 || name_len > 255) use_lfn = 0;
+        }
+    }
+    if (use_lfn) {
+        for (u32 i = 0; i < name_len && n < 255; i++) {
+            WCHAR c = st->name[i];
+            nm[n++] = (c >= 32 && c < 127) ? (char)c : '?';
+        }
+    } else {
+        char sfn[16];
+        vfat_short_name(e, sfn, sizeof(sfn));
+        while (sfn[n] && n < 255) { nm[n] = sfn[n]; n++; }
+    }
+    vfat_lfn_reset(st);
+    if (n == 0) return 0;
+    if ((n == 1 && nm[0] == '.') ||
+        (n == 2 && nm[0] == '.' && nm[1] == '.')) return 0;
+
+    if (ctx->seen == ctx->want) {
+        memset(ctx->out, 0, sizeof(*ctx->out));
+        for (u32 i = 0; i < n; i++) ctx->out->name[i] = nm[i];
+        ctx->out->name[n] = 0;
+        ctx->out->name_len = n;
+        ctx->out->first_cluster = vf_r16(e + 26);
+        if (ctx->v->fat_type == 32)
+            ctx->out->first_cluster |= ((u32)vf_r16(e + 20) << 16);
+        ctx->out->size = vf_r32(e + 28);
+        ctx->out->attrs = attr;
+        ctx->out->is_dir = (attr & VFAT_ATTR_DIR) ? 1 : 0;
+        return 1;
+    }
+    ctx->seen++;
+    return 0;
+}
+
+static int vfat_enum_scan(vfat_lfn_state *st, const u8 *buf, u32 bytes,
+                          vfat_enum_ctx *ctx, int *stopped)
+{
+    *stopped = 0;
+    for (u32 off = 0; off + 32 <= bytes; off += 32) {
+        int r = vfat_enum_process(st, buf + off, ctx);
+        if (r < 0) { *stopped = 1; return 0; }
+        if (r > 0) return 1;
+    }
+    return 0;
+}
+
+/* Returns 1 found, 0 end-of-directory, -1 malformed chain. */
+static int vfat_enum_chain(const nt10_vfat_vol *v, u32 cluster,
+                           vfat_lfn_state *st, vfat_enum_ctx *ctx)
+{
+    u32 guard = 0;
+    u32 clus_bytes = vf_clus_bytes(v);
+    if (cluster < 2 || cluster >= v->nclusters + 2) return -1;
+    while (guard++ <= v->nclusters) {
+        u64 off = v->data_off + (u64)(cluster - 2) * clus_bytes;
+        int stopped = 0;
+        if (off + clus_bytes > v->size) return -1;
+        if (vfat_enum_scan(st, v->img + off, clus_bytes, ctx, &stopped)) return 1;
+        if (stopped) return 0;
+        {
+            u32 nxt = 0;
+            int r = vf_next_cluster(v, cluster, &nxt);
+            if (r == 1) return 0;
+            if (r != 0) return -1;
+            cluster = nxt;
+        }
+    }
+    return -1;
+}
+
+u32 nt10_vfat_enum_dir(const nt10_vfat_vol *v, const char *path, u32 index,
+                       nt10_vfat_dirent *out)
+{
+    nt10_vfat_entry rootent;
+    vfat_lfn_state st;
+    vfat_enum_ctx ctx;
+    const char *q;
+    int is_root = 1, found = 0;
+    u32 ostatus;
+
+    if (!v || !path || !out) return STATUS_INVALID_PARAMETER;
+    ostatus = nt10_vfat_open(v, path, &rootent);
+    if (ostatus != 0) return ostatus;
+    if (!rootent.is_dir) return STATUS_INVALID_PARAMETER;
+    for (q = path; *q; q++) {
+        if (*q != '/' && *q != '\\') { is_root = 0; break; }
+    }
+
+    memset(&st, 0, sizeof(st));
+    vfat_lfn_reset(&st);
+    ctx.v = v; ctx.want = index; ctx.seen = 0; ctx.out = out;
+    if (is_root && v->fat_type != 32) {
+        int stopped = 0;
+        if (!v->root_bytes || v->root_off + v->root_bytes > v->size)
+            return STATUS_INVALID_PARAMETER;
+        found = vfat_enum_scan(&st, v->img + v->root_off, v->root_bytes,
+                               &ctx, &stopped);
+    } else {
+        u32 cluster = is_root ? v->root_cluster : rootent.first_cluster;
+        int r = vfat_enum_chain(v, cluster, &st, &ctx);
+        if (r < 0) return STATUS_INVALID_PARAMETER;
+        found = r;
+    }
+    return found ? 0 : NT10_VFAT_NO_MORE_FILES;
+}
+
 /* ---------------- kernel selftest (synthetic FAT12 image) ---------------- */
 
 struct vfat_st_img {
@@ -574,6 +709,14 @@ static int vfat_st_fat32(void)
     if (ok) {
         st = nt10_vfat_read(&vol, &e, 0, out, sizeof(out), &got);
         if (st != 0 || got != 5 || !vf_mem_eq(out, (const u8 *)"F32OK", 5)) ok = 0;
+    }
+    if (ok) {
+        nt10_vfat_dirent de;
+        st = nt10_vfat_enum_dir(&vol, "", 0, &de);
+        if (st != 0 || !vfat_ascii_ci_eq(de.name, "FILE.TXT") ||
+            de.size != 5 || de.is_dir) ok = 0;
+        st = nt10_vfat_enum_dir(&vol, "", 1, &de);
+        if (st != NT10_VFAT_NO_MORE_FILES) ok = 0;
     }
     kfree(img);
     return ok ? 0 : 1;
@@ -701,6 +844,25 @@ int reactos_vfat_selftest(void)
         nt10_vfat_entry miss;
         if (nt10_vfat_open(&vol, "/NOPE.TXT", &miss) == 0) ok = 0;
     }
+    if (ok) {
+        nt10_vfat_dirent de;
+        st = nt10_vfat_enum_dir(&vol, "", 0, &de);
+        if (st != 0 || !vfat_ascii_ci_eq(de.name, "HELLO.TXT") ||
+            de.size != 600 || de.is_dir || de.attrs != VFAT_ATTR_ARCHIVE) ok = 0;
+        st = nt10_vfat_enum_dir(&vol, "", 1, &de);
+        if (st != 0 || !vfat_ascii_ci_eq(de.name, "Long File Name.txt") ||
+            de.size != 9 || de.is_dir) ok = 0;
+        st = nt10_vfat_enum_dir(&vol, "", 2, &de);
+        if (st != 0 || !vfat_ascii_ci_eq(de.name, "SUBDIR") ||
+            !de.is_dir || !(de.attrs & VFAT_ATTR_DIR)) ok = 0;
+        st = nt10_vfat_enum_dir(&vol, "", 3, &de);
+        if (st != NT10_VFAT_NO_MORE_FILES) ok = 0;
+        st = nt10_vfat_enum_dir(&vol, "/subdir", 0, &de);
+        if (st != 0 || !vfat_ascii_ci_eq(de.name, "IN.TXT") ||
+            de.size != 5 || de.is_dir) ok = 0;
+        st = nt10_vfat_enum_dir(&vol, "/subdir", 1, &de);
+        if (st != NT10_VFAT_NO_MORE_FILES) ok = 0;
+    }
     if (vfat_st_fat32() != 0) ok = 0;
     /* corrupt BPB/signature must be rejected */
     {
@@ -716,7 +878,7 @@ int reactos_vfat_selftest(void)
         img[510] = 0x55; img[511] = 0xAA;
     }
     kfree(img);
-    kprintf("[reactos-port] VFAT/FAT12/16/32 parser (BPB validation, FAT12/16/32 chains, fixed+cluster dirs, LFN checksum, case-insensitive path open, multi-cluster read, corruption reject) : %s\n",
+    kprintf("[reactos-port] VFAT/FAT12/16/32 parser (BPB validation, FAT12/16/32 chains, fixed+cluster dirs, LFN checksum, case-insensitive path open, multi-cluster read, directory enumeration incl. LFN/subdir/root, corruption reject) : %s\n",
             ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }

@@ -28,10 +28,23 @@ typedef struct nt10_vfat_entry {
     u8 is_dir;
 } nt10_vfat_entry;
 
+#define NT10_VFAT_NO_MORE_FILES 0x80000006u
+
+typedef struct nt10_vfat_dirent {
+    char name[256];
+    u32 name_len;
+    u32 size;
+    u32 first_cluster;
+    u8 attrs;
+    u8 is_dir;
+} nt10_vfat_dirent;
+
 u32 nt10_vfat_mount(const void *image, u64 size, nt10_vfat_vol *vol);
 u32 nt10_vfat_open(const nt10_vfat_vol *vol, const char *path, nt10_vfat_entry *out);
 u32 nt10_vfat_read(const nt10_vfat_vol *vol, const nt10_vfat_entry *entry,
                    u64 offset, void *buf, u32 len, u32 *out_len);
+u32 nt10_vfat_enum_dir(const nt10_vfat_vol *vol, const char *path, u32 index,
+                       nt10_vfat_dirent *out);
 int reactos_vfat_selftest(void);
 
 #endif
