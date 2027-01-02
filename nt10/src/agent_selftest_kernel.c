@@ -14,6 +14,9 @@ extern int reactos_dnslib_full_selftest(void);
 extern int reactos_inflib_full_selftest(void);
 extern int reactos_tzlib_full_selftest(void);
 extern int reactos_ioevent_full_selftest(void);
+extern int reactos_cdfslib_full_selftest(void);
+extern int reactos_vfatxlib_full_selftest(void);
+extern int reactos_ext2lib_full_selftest(void);
 
 int nt10_agent_selftest_kernel(void)
 {
@@ -29,5 +32,8 @@ int nt10_agent_selftest_kernel(void)
     fail += reactos_inflib_full_selftest();
     fail += reactos_tzlib_full_selftest();
     fail += reactos_ioevent_full_selftest();
+    fail += reactos_cdfslib_full_selftest();
+    fail += reactos_vfatxlib_full_selftest();
+    fail += reactos_ext2lib_full_selftest();
     return fail;
 }

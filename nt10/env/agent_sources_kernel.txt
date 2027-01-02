@@ -54,3 +54,18 @@ reactos_tzlib_full/tzlib
 # Batch 5: full ReactOS sdk/lib/ioevent migration (1 .c + psdk/ioevent.h header + adapter)
 reactos_ioevent_adapter
 reactos_ioevent_full/ioevent
+# Batch 6: full ReactOS sdk/lib/fslib tree copied (66 files); cdfslib + vfatxlib compiled
+reactos_fslib_adapter
+reactos_fslib_full/cdfslib/cdfslib
+reactos_fslib_full/vfatxlib/fatx
+reactos_fslib_full/vfatxlib/vfatxlib
+# Batch 6b: ext2lib (9 .c files) compiled with the shared fslib adapter
+reactos_fslib_full/ext2lib/Badblock
+reactos_fslib_full/ext2lib/Bitmap
+reactos_fslib_full/ext2lib/Disk
+reactos_fslib_full/ext2lib/Group
+reactos_fslib_full/ext2lib/Inode
+reactos_fslib_full/ext2lib/Memory
+reactos_fslib_full/ext2lib/Mke2fs
+reactos_fslib_full/ext2lib/Super
+reactos_fslib_full/ext2lib/Uuid
