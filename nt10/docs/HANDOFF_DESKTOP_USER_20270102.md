@@ -1,13 +1,81 @@
-# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round29 最终）
+# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round30 最终）
 
 > 接手对象：Agent-DesktopUser（桌面与部分用户态、Win32k USER/GDI 方向）
 > 仓库：`/home/user/Doubao/chats/38463205363599362/nt10`（分支 `cyril-nt10`，本轮在 `nt10/nt10/` 工作）
 > 原则：保留自研 NT10 私有 PE10 内核，**严禁 Wine / 任何兼容层 / ReactOS 整包替换**；只定向参考 ReactOS 源码并按 NT10 ABI 改造；不越界修改共享文件或他人文件。
-> 本轮 round29 已按用户“做完之后提交github”的明确授权提交并推送 GitHub `Cyril-caibao/cyril-nt10` 的 `cyril-nt10` 分支（提交信息：`NT10 desktop round29: Win10 RTM 24-bit LZSS hero wallpaper, 16x16 Start glyph, Win32k/GDI/USER compat APIs`，最终 SHA 见 `git log -1`）。本文件最前面的 round29 是最终状态，后面的 round28/27/26… 为历史留档。
+> 本轮 round30 **未 commit、未 push** GitHub（本轮没有新的明确 Git 写入批准，按用户偏好只给出待提交计划）；round29 及以前的历史提交仍在 `cyril-nt10` 分支上，最新已推送历史提交为 `f11371f7`。本文件最前面的 round30 是最终状态，后面的 round29/28/27/26… 为历史留档。
 
 ---
 
-## 0. round29 本轮增量（最终交付，2027-01-02）
+## 0. round30 本轮增量（最终交付，2027-01-02）
+
+用户要求：把自己职责边界（ring3 端到端测试，`nt10_win32u.dll` / `nt10_user32.dll` / `nt10_gdi32.dll` 在 ring3 实际执行）补完；继续对标原版 Windows 10 22H2 用户态、补齐 Edge 浏览器在本职责范围内的依赖；严禁任何兼容层，用 REA 反汇编原版并定向参考 ReactOS；交付桌面截图和中文交接文档。注意：Edge 完整启动仍被职责边界外的共享 loader/syscall 缺口卡住，本轮没有把它宣称为“已启动成功”。
+
+### 0.1 Edge 浏览器 USER32/GDI32 导出缺口闭合
+
+- 盘点来源：`analysis/edge_user_gdi_imports_r30.json`（记录 Edge 的 `msedge.exe` / `msedge_elf.dll` / `msedge.dll` 导入集合：USER32 需 251 个导出、GDI32 需 91 个导出；旧 `nt10_user32.dll` 90 个缺 173，旧 `nt10_gdi32.dll` 31 个缺 71）。
+- 新建 `src/usermode_desktop/user32_edge.c`（1471 行）：补齐全部 173 个缺失 USER32 导出，并额外提供 C 版 `GetMessageW` / `PeekMessageW` / `IsWindowVisible` / `FindWindowExW` / `RegisterWindowMessageW` / `SetCursor`；实现真实的矩形运算、`CharUpperW`/编码转换、显示器枚举与 `GetMonitorInfoW`（104B `MONITORINFOEXW`）、`DisplayConfigGetDeviceInfo`（x64 420B `TARGET_DEVICE_NAME`、84B `SOURCE_DEVICE_NAME`、276B `ADAPTER_NAME`）、`GetDisplayConfigBufferSizes`/`QueryDisplayConfig`、`EnumDisplaySettingsExW`（DEVMODEW 220B）、`PhysicalToLogicalPointForPerMonitorDPI`、窗口坐标换算、剪贴板、Raw Input 设备枚举、消息框/菜单/窗口站/桌面/hook 表等。DDE、打印、popup 菜单渲染、`LoadImageW` 文件加载、`LoadStringW` 资源读取、`PrivateExtractIconsW`、触控/笔输入等未实现能力**诚实返回失败/0**，不伪造成功。
+- 新建 `src/usermode_desktop/gdi32_edge.c`（408 行）：补齐全部 71 个缺失 GDI32 导出：路径 API 直连、`PolyBezierTo` 用 0x1F73 读取当前点并按 16 段整数三次贝塞尔采样接真实 `LineTo`、区域/裁剪/DC 状态/对象查询、DIB 与 blt 描述符桥、`CreateFontIndirectA/W`、`ExtCreatePen`（仅 PS_SOLID 真实实现）、`GetCharWidthW`、`GetTextFaceA`；EMF/元文件、打印、`GetFontData`、ICM、`GetOutlineTextMetricsW`、`EnumFontFamiliesEx*`、`SelectClipPath`、`ExtEscape`、`GdiComment` 诚实失败/返回 0。
+- `env/build_usermode_desktop.sh` 改为从 `analysis/edge_user_gdi_imports_r30.json` 自动计算缺失列表生成 `.def`，编译链接 `user32_edge.c` / `gdi32_edge.c`，并移除 `GetMessageW`/`PeekMessageW`/`IsWindowVisible`/`FindWindowExW` 旧 asm stub 改为 C 实现。
+- 构建产物（2027-01-02 15:16 最新）：
+  - `dist/usermode_desktop/nt10_win32u.dll` 64512 B，1316 exports，sha256 `413812b9eb71f7f18baa5a9fa90d4712426baeccae184d6de961d8b57ae7b149`；
+  - `dist/usermode_desktop/nt10_user32.dll` 37888 B，263 exports，sha256 `68149434c1ed3261f707c3b5dfc68c45f436703ba61e48bd02b10b8e8680d0e5`；
+  - `dist/usermode_desktop/nt10_gdi32.dll` 9728 B，102 exports，sha256 `405e768aaddeb355c5af2b8ffa81553e5d96623a31e6ec7ade2f810525e83bd7`。
+  - 静态核对（pefile 导出表 vs 导入清单）：USER32 need=251 / exports=263 / missing=0；GDI32 need=91 / exports=102 / missing=0。
+- `env/make_edge_pak.py` 已把模块包里的 `USER32.dll` / `GDI32.dll` 从原版 Win10 DLL 切换为 `dist/usermode_desktop/nt10_user32.dll` / `nt10_gdi32.dll`；重新生成 `build/compat/edge_modules.pak`（14,393,952 B，28 modules）。
+- Edge 探针实测 `logs/run_round30_edge_c.out`：`[pack] mapped USER32.dll @0x200900000`、`win32u.dll @0x200a00000`、`GDI32.dll @0x200b00000`，均来自 NT10 自研 DLL；`[imports] python.exe SUMMARY: dlls=3 present=3 missing=0 | funcs=269 resolved=269 missing=0`。但 `msedge.exe` 仍在进入原版入口后 `NtTerminateProcess exit_status=13`，`logs/qemu_edge_serial.log` 明确显示卡在共享 loader/共享 syscall 职责边界外：
+  - `LoadLibraryW("api-ms-win-downlevel-shell32-l1-1-0.dll")` → `API-SET contract -> NOT a loadable file`；
+  - `LoadLibraryW("api-ms-win-appmodel-runtime-l1-1-2")` 同样失败；
+  - 共享 syscall `0x164`、`0xca`、`0x2f` 返回 `STATUS_NOT_IMPLEMENTED`，`NtQueryInformationToken (#0x21)` 返回全零；
+  - 这属于共享 `src/pe.c` / `src/syscall.c` / token 等范围，本 Agent 未越界修改；本轮结论是“Edge 需要的 USER32/GDI32 导出与 win32u 桥在本职责内已补齐并完成加载解析”，不是“Edge 已完整启动”。
+
+### 0.2 ring3 端到端边界补齐（窗口创建/消息循环/GDI 绘制真实执行）
+
+- `src/usermode_desktop/win32u_r3_test.c` 在原有 round26 全套测试（ring3 真实加载 `nt10_user32.dll`/`nt10_gdi32.dll`/`nt10_win32u.dll`，`CreateWindowExW` → `IsWindow`/`SetWindowText` → `PostMessage`/`PeekMessage`/`GetMessage`/`DispatchMessageW` → ring3 WNDPROC 回调 → `SendMessageW`、`WM_NCHITTEST`、`WM_PAINT`→`BeginPaint`→GDI→`EndPaint`）基础上，新增 round30 测试块（fail 码 160–255），覆盖：DisplayConfig 缓冲区/查询/设备名（含 420B target 布局）、Monitor API、键盘布局、`GetCaretBlinkTime`、RawInput 设备、`GetLastInputInfo`、`GetCursor`/`SetCursor`、`RegisterWindowMessageW`、区域 API（`CreateRectRgnIndirect`/`EqualRgn`/`SetRectRgn`/`GetRgnBox`/`GetRegionData`）、兼容 DC/位图、`BeginPath`/`MoveToEx`/`PolyBezierTo`/`LineTo`/`CloseFigure`/`EndPath`/`StrokePath`、实心刷三角形 `FillPath` 像素校验、`StrokeAndFillPath` 像素校验、对象查询、`ExtCreatePen`、`CreateFontIndirectW`、世界变换、`GetCharWidthW`、`GetTextFaceA`、`CreateDCW("DISPLAY")`、`CreateWindowExW` + `GetGuiResources`、剪贴板全流程（Open/Empty/RegisterFormat/Set/IsAvailable/Get/Seq/Enum/GetFormatName/Close）、`DestroyWindow`。
+- 本轮通过 R3 测试真实抓出并修掉的内核 bug：
+  1. **路径记录错误**：`gdi_dc_move_to_ex` 未在路径模式下记录起点 op0，`gdi_dc_line_to` 又把每条线段两端都追加成 op0/op1，导致 `CloseFigure` 取到最后一段起点，三角形填充区域缺失，`GetPixel(gdc,30,10)` 失败（fail 214）。修复：`MoveToEx` 记录新 figure 起点 op0；`LineTo` 只追加终点 op1（路径为空时补起点 op0）；`CloseFigure` 回找最近一个 op0 作为当前 figure 起点并连线；`sx/sy` 正确更新。
+  2. **StrokePath 误填充**：`gdi_path_fill(di, stroke=1)` 原先也会执行扫描线填充；修复为只在 `!stroke` 时填充，`StrokePath` 只描边，`StrokeAndFillPath` 先填充再描边。
+  3. **路径消费语义**：对照 REA `analysis/rea_round30_win32kfull_NtGdiFillPath.json`（原版 `NtGdiFillPath` 调用 `EPATHOBJ::vCloseAllFigures` 后清 DC `hpath` 并清 `DCPATH_ACTIVE`）与 ReactOS `win32ss/gdi/ntgdi/path.c`（`NtGdiFillPath`/`NtGdiStrokePath`/`NtGdiStrokeAndFillPath` 均删除路径并 `hPath=0`），新增 `gdi_path_clear()`，三个 API 绘制后清空当前路径。
+  4. **PolyBezierTo 测试参数错误**：R3 测试原先 `bez6[6]` 只有 3 个 POINT（6 个 i32）却把 `count` 传成 6，导致按 POINT 数读 12 个 i32 越界；改为 Win32 语义 `count=3`（3 点=1 段三次贝塞尔），并复测通过。
+  5. **GetDisplayConfigBufferSizes 标志语义**：对照 REA `analysis/rea_round30_user32_GetDisplayConfigBufferSizes.json`（原版 `user32!GetDisplayConfigBufferSizes` 0x180028e00 在 `flags & 0x10` 时 `*numMode = *numPath * 3`，否则 `*numPath * 2`），在 `user32_edge.c` 中按此修正，并在 R3 测试中新增 `QDC_VIRTUAL_MODE_AWARE`（flags=0x10）期望 `numPath=1,numMode=3` 的断言。
+- 其他 round30 内核/用户态语义修正：
+  - `win32k_input.c`：`ShowCursor` 真实显示计数（>=0 可见，增减返回新计数）；`SetCursor`/`GetCursor` 状态与返回前一个句柄语义，默认 stock `IDC_ARROW=0x70007F00`；REA `analysis/rea_round30_win32kfull_NtUserSetCursor.json` 证实原版 `NtUserSetCursor` 返回旧光标句柄；`win32k_input_selftest` 增加 `GetCursor`/`SetCursor`/`ShowCursor` 计数断言。
+  - `win32k_gdi.c`：修正 `gdi_fx_to_f32` 定点转浮点移位错误（`msb>=23` 右移否则左移 `23-msb`）；`gdi_set_world_transform` 按 Win32 MWT 语义（1=IDENTITY，2/3=LEFT/RIGHTMULTIPLY 支持平移合成，4=SET；非单位线性矩阵诚实拒绝）；新增 `gdi_get_current_pos`（0x1F73 `GetCurrentPositionEx` 使用）；`GdiAlphaBlend`（0x1F62）slot10 改为按 by-value `BLENDFUNCTION`（u32）取地址传给实现，不再误当指针。
+  - `win32k_syscall.c`：新增 GDI private `0x1F73 GetCurrentPositionEx`；`0x1F62 GdiAlphaBlend` 按 by-value 解析；`ws_find_window` 改为真正解析 `PUNICODE_STRING`（`FindWindowW/FindWindowExW/FindWindowExA` 可用 UNICODE_STRING 参数，同时保留 ASCII NUL 旧路径）；USER private `0x1F40..0x1F4F`、GDI private `0x1F50..0x1F73` 及约 100 个 USER/GDI/private case（剪贴板、RawInput、HotKey、DisplayConfig、区域/路径/DC 状态/对象查询/DIB/blt/ABC 文本等）已在前面小步提交中实现，本轮补测通过。
+  - 静态审计：`src/usermode_desktop/*.c` 里 `nt_syscall6(0x...ull)` 使用的 131 个 syscall 号全部能在 `src/win32k_syscall.c` 的 278 个 `case` 中找到，缺失 0。
+- 最终验证结果（2027-01-02）：
+  - `logs/run_round30_r3_f.out` → `[r3] WIN32U_R3_PASS`、`exit_status=0`、`R3_USER32_PASS`（ring3 真实加载并执行三份 NT10 DLL；`bezier`/fill/path/DisplayConfig/GDCBS 全部通过）；
+  - `logs/run_round30_m1_final.out` → `NT10_SELFTEST_PASS`、`QEMU_M1_PASS`（内含 `win32k-input` 光标断言、`win32k-gdi`、`win32k-syscall` 全部 PASS）；
+  - `logs/run_round30_shot_final2.out` → `[r3] [shot] DESKTOP_SHOT_PASS`、`DESKTOP_SHOT_PASS`；
+  - 最新内核 `dist/nt10krnl.exe` 2,866,832 B，sha256 `37829493ff8eb50cd3d77f152760ce26663871928444554c7b055b104202095b`；`dist/nt10krnl-esp.img` 已同步更新；
+  - 新桌面截图：`artifacts/nt10_desktop_round30_final_1.png`（桌面+Notepad）、`_2.png`（开始菜单）、`_3.png`（File Explorer），均由真实内核 win32k 软件合成主表面经串口 RLE 导出 PNG，画面与 round29b 一致但使用最新内核/DLL 重新采集。
+- 本轮新增 REA 证据（串行执行，原始路径为离线提取的 Win10 19045 原版文件；JSON 为 `--detail complete --json`，`.err` 为 0 字节表示正常完成）：
+  - `analysis/rea_round30_user32_GetDisplayConfigBufferSizes.json`（原版 `user32.dll` 0x180028e00，确认 QDC_VIRTUAL_MODE_AWARE 3 倍 mode 计数与空指针 87 返回）；
+  - `analysis/rea_round30_win32kfull_NtGdiFillPath.json`（原版 `win32kfull.sys` NtGdiFillPath，确认关闭所有 figure、清 hpath/DCPATH_ACTIVE）；
+  - `analysis/rea_round30_win32kfull_NtUserSetCursor.json`（原版 `win32kfull.sys` NtUserSetCursor，确认返回旧 cursor 句柄）。
+  - 参考的 ReactOS 源码：`win32ss/gdi/ntgdi/path.c`（FillPath/StrokePath/StrokeAndFillPath 的路径删除与清空逻辑）。
+- 仍需诚实标注的边界/未完成项：
+  - `user32_edge.c` / `gdi32_edge.c` 的诚实失败项见 0.1；`user32_edge.c` 中菜单 popup 渲染、DDE 会话、资源字符串/图标加载仍是简化/返回失败，`GetClassInfoW` atom 路径为近似实现；
+  - `win32k_gdi.c` 世界变换非单位线性矩阵会拒绝（非近似假装成功）；GDI 裁剪区域仍是包围矩形近似；`gdi_set_dibits_to_device` 忽略 `ysrc`；路径容量上限 256 点、扫描线采样和奇偶填充规则适合演示/探针但非完整 GDI 区域引擎；路径描边用现有 1px 实线画线，不实现宽笔/虚线/端点连接；
+  - `win32k_input.c` RawInput/HotKey/TrackMouse 的 M1 自测覆盖仍偏少，本轮只新增光标计数/句柄断言，相关系统调用在 R3 中有覆盖；
+  - Edge 完整启动仍被共享 `src/pe.c`/`src/syscall.c`/token 的 API-SET contract、`0x164`/`0xca`/`0x2f` 未实现、`NtQueryInformationToken` 全零等卡住（职责外）；本轮未验证“OOM 已修复”后的 Edge 全流程，仅验证 USER32/GDI32/win32u 模块加载与 269/269 导入解析；
+  - GitHub 写入：本轮没有新的明确批准，**未 commit、未 push**；待用户批准后再提交本地改动并直推 GitHub `https://github.com/Cyril-caibao/cyril-nt10.git` 的 `cyril-nt10:cyril-nt10`。待提交文件清单：`nt10/src/win32k_{core,user,gdi,input,syscall}.c`、`nt10/src/usermode_desktop/{user32_edge.c,gdi32_edge.c,win32u_r3_test.c}`、`nt10/env/{build_usermode_desktop.sh,make_edge_pak.py}`、`nt10/dist/nt10krnl.exe`、`nt10/dist/usermode_desktop/{nt10_win32u.dll,nt10_user32.dll,nt10_gdi32.dll,*.lib,r3_user32_test.pak}`、`nt10/analysis/edge_*_r30.json`、`nt10/analysis/rea_round30_*`、`nt10/artifacts/nt10_desktop_round30_final_*.png`、`nt10/docs/HANDOFF_DESKTOP_USER_20270102.md`、`nt10/build/usermode_desktop/edge_*_exports.txt` 等。建议提交信息：`NT10 desktop round30: ring3 USER32/GDI32 end-to-end PASS, Edge USER32/GDI32 export gap closed (251+91 imports), GDI path/cursor/DisplayConfig REA-aligned fixes`。
+- 复现命令（round30 最终版）：
+```bash
+cd /home/user/Doubao/chats/38463205363599362/nt10/nt10
+./env/build_usermode_desktop.sh > logs/build_usermode_round30_z.log 2>&1
+./env/build_nt10.sh > logs/build_round30_aa.log 2>&1
+./env/run_qemu_m1.sh > logs/run_round30_m1_final.out 2>&1
+./env/build_usermode_desktop_r3.sh > logs/build_r3_round30_z.log 2>&1
+./src/usermode_desktop/run_win32u_r3.sh > logs/run_round30_r3_f.out 2>&1
+./src/usermode_desktop/run_desktop_shot.sh > logs/run_round30_shot_final2.out 2>&1
+python3 src/usermode_desktop/snap_to_png.py logs/qemu_desktop_shot_serial.log artifacts/nt10_desktop_round30_final
+rm -f build/compat/edge_modules.pak && python3 env/make_edge_pak.py && ./env/run_qemu_edge.sh > logs/run_round30_edge_c.out 2>&1
+```
+
+---
+
+## 0A. round29 本轮增量（历史留档，2027-01-02）
 
 用户对 round28 的反馈：① Windows 开始图标仍不像原版 Win10；② 壁纸与原版还有细微差距；③ 不但桌面，其他软件兼容方面也要逐步完善；④ 本轮工作满 40 分钟、持续打磨；⑤ 做完提交 GitHub。round29 全部落地并回归：
 

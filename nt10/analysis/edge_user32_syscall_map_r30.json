@@ -1,0 +1,1759 @@
+{
+ "AddClipboardFormatListener": [
+  "code",
+  "c744241052455355",
+  [
+   "AddClipboardFormatListener"
+  ]
+ ],
+ "AdjustWindowRectEx": [
+  "code",
+  "48895c240848896c",
+  [
+   "AdjustWindowRectEx"
+  ]
+ ],
+ "AllowSetForegroundWindow": [
+  "code",
+  "8bc9ba2e00000048",
+  [
+   "AllowSetForegroundWindow"
+  ]
+ ],
+ "AttachThreadInput": [
+  "win32u",
+  "NtUserAttachThreadInput",
+  [
+   "AttachThreadInput->win32u.dll!NtUserAttachThreadInput"
+  ]
+ ],
+ "BeginPaint": [
+  "win32u",
+  "NtUserBeginPaint",
+  [
+   "BeginPaint->win32u.dll!NtUserBeginPaint"
+  ]
+ ],
+ "BringWindowToTop": [
+  "code",
+  "4883ec48c7442430",
+  [
+   "BringWindowToTop"
+  ]
+ ],
+ "CallNextHookEx": [
+  "code",
+  "48895c240848896c",
+  [
+   "CallNextHookEx"
+  ]
+ ],
+ "CallWindowProcW": [
+  "code",
+  "48895c240848896c",
+  [
+   "CallWindowProcW"
+  ]
+ ],
+ "ChangeWindowMessageFilterEx": [
+  "win32u",
+  "NtUserChangeWindowMessageFilterEx",
+  [
+   "ChangeWindowMessageFilterEx->win32u.dll!NtUserChangeWindowMessageFilterEx"
+  ]
+ ],
+ "CharToOemBuffW": [
+  "code",
+  "4883ec484885c974",
+  [
+   "CharToOemBuffW"
+  ]
+ ],
+ "CharUpperW": [
+  "code",
+  "48ff2511990600cc",
+  [
+   "CharUpperW"
+  ]
+ ],
+ "ChildWindowFromPoint": [
+  "code",
+  "48895c2408488974",
+  [
+   "ChildWindowFromPoint"
+  ]
+ ],
+ "ChildWindowFromPointEx": [
+  "win32u",
+  "NtUserChildWindowFromPointEx",
+  [
+   "ChildWindowFromPointEx->win32u.dll!NtUserChildWindowFromPointEx"
+  ]
+ ],
+ "ClientToScreen": [
+  "code",
+  "48895c2410488974",
+  [
+   "ClientToScreen"
+  ]
+ ],
+ "ClipCursor": [
+  "win32u",
+  "NtUserClipCursor",
+  [
+   "ClipCursor->win32u.dll!NtUserClipCursor"
+  ]
+ ],
+ "CloseClipboard": [
+  "code",
+  "c744240852455355",
+  [
+   "CloseClipboard"
+  ]
+ ],
+ "CloseDesktop": [
+  "win32u",
+  "NtUserCloseDesktop",
+  [
+   "CloseDesktop->win32u.dll!NtUserCloseDesktop"
+  ]
+ ],
+ "CloseTouchInputHandle": [
+  "code",
+  "48895c2408574883",
+  [
+   "CloseTouchInputHandle"
+  ]
+ ],
+ "CloseWindowStation": [
+  "win32u",
+  "NtUserCloseWindowStation",
+  [
+   "CloseWindowStation->win32u.dll!NtUserCloseWindowStation"
+  ]
+ ],
+ "CreateDesktopW": [
+  "code",
+  "4883ec4848836424",
+  [
+   "CreateDesktopW"
+  ]
+ ],
+ "CreateIconIndirect": [
+  "code",
+  "48895c2410488974",
+  [
+   "CreateIconIndirect"
+  ]
+ ],
+ "CreatePopupMenu": [
+  "code",
+  "b90100000048ff25",
+  [
+   "CreatePopupMenu"
+  ]
+ ],
+ "CreateWindowExW": [
+  "code",
+  "4c8bdc4881ec8800",
+  [
+   "CreateWindowExW"
+  ]
+ ],
+ "CreateWindowStationW": [
+  "code",
+  "48895c2408488974",
+  [
+   "CreateWindowStationW"
+  ]
+ ],
+ "DdeAbandonTransaction": [
+  "code",
+  "48895c2408555657",
+  [
+   "DdeAbandonTransaction"
+  ]
+ ],
+ "DdeClientTransaction": [
+  "code",
+  "488bc44889580848",
+  [
+   "DdeClientTransaction"
+  ]
+ ],
+ "DdeConnect": [
+  "code",
+  "4c894c2420488954",
+  [
+   "DdeConnect"
+  ]
+ ],
+ "DdeCreateStringHandleW": [
+  "code",
+  "418bc041b8b00400",
+  [
+   "DdeCreateStringHandleW"
+  ]
+ ],
+ "DdeDisconnect": [
+  "code",
+  "48895c2408488974",
+  [
+   "DdeDisconnect"
+  ]
+ ],
+ "DdeFreeStringHandle": [
+  "code",
+  "48895c240848896c",
+  [
+   "DdeFreeStringHandle"
+  ]
+ ],
+ "DdeGetLastError": [
+  "code",
+  "40534883ec204863",
+  [
+   "DdeGetLastError"
+  ]
+ ],
+ "DdeInitializeW": [
+  "code",
+  "4585c9750b41b901",
+  [
+   "DdeInitializeW"
+  ]
+ ],
+ "DdeUninitialize": [
+  "code",
+  "48895c2408574883",
+  [
+   "DdeUninitialize"
+  ]
+ ],
+ "DefRawInputProc": [
+  "code",
+  "4183e81841f7d848",
+  [
+   "DefRawInputProc"
+  ]
+ ],
+ "DefWindowProcW": [
+  "forwarder",
+  "NTDLL.NtdllDefWindowProc_W",
+  [
+   "DefWindowProcW"
+  ]
+ ],
+ "DeregisterShellHookWindow": [
+  "code",
+  "ba5400000048ff25",
+  [
+   "DeregisterShellHookWindow"
+  ]
+ ],
+ "DestroyIcon": [
+  "code",
+  "ba0100000048ff25",
+  [
+   "DestroyIcon"
+  ]
+ ],
+ "DestroyMenu": [
+  "win32u",
+  "NtUserDestroyMenu",
+  [
+   "DestroyMenu->win32u.dll!NtUserDestroyMenu"
+  ]
+ ],
+ "DestroyWindow": [
+  "win32u",
+  "NtUserDestroyWindow",
+  [
+   "DestroyWindow->win32u.dll!NtUserDestroyWindow"
+  ]
+ ],
+ "DispatchMessageW": [
+  "code",
+  "33d2e909000000cc",
+  [
+   "DispatchMessageW"
+  ]
+ ],
+ "DisplayConfigGetDeviceInfo": [
+  "code",
+  "4883ec2848ff15b5",
+  [
+   "DisplayConfigGetDeviceInfo"
+  ]
+ ],
+ "DrawEdge": [
+  "code",
+  "48895c2418555657",
+  [
+   "DrawEdge"
+  ]
+ ],
+ "DrawFocusRect": [
+  "code",
+  "4883ec384c8b055d",
+  [
+   "DrawFocusRect"
+  ]
+ ],
+ "DrawFrameControl": [
+  "code",
+  "488bc44889580848",
+  [
+   "DrawFrameControl"
+  ]
+ ],
+ "DrawIconEx": [
+  "code",
+  "488bc44889580844",
+  [
+   "DrawIconEx"
+  ]
+ ],
+ "EmptyClipboard": [
+  "code",
+  "c744240852455355",
+  [
+   "EmptyClipboard"
+  ]
+ ],
+ "EnableMenuItem": [
+  "code",
+  "48895c2408488974",
+  [
+   "EnableMenuItem"
+  ]
+ ],
+ "EnableWindow": [
+  "code",
+  "4863d241b87d0000",
+  [
+   "EnableWindow"
+  ]
+ ],
+ "EndPaint": [
+  "win32u",
+  "NtUserEndPaint",
+  [
+   "EndPaint->win32u.dll!NtUserEndPaint"
+  ]
+ ],
+ "EnumChildWindows": [
+  "code",
+  "48896c2410488974",
+  [
+   "EnumChildWindows"
+  ]
+ ],
+ "EnumClipboardFormats": [
+  "code",
+  "40534883ec208bd9",
+  [
+   "EnumClipboardFormats"
+  ]
+ ],
+ "EnumDisplayDevicesW": [
+  "code",
+  "4053555657415641",
+  [
+   "EnumDisplayDevicesW"
+  ]
+ ],
+ "EnumDisplayMonitors": [
+  "win32u",
+  "NtUserEnumDisplayMonitors",
+  [
+   "EnumDisplayMonitors->win32u.dll!NtUserEnumDisplayMonitors"
+  ]
+ ],
+ "EnumDisplaySettingsExW": [
+  "code",
+  "488bc44889580848",
+  [
+   "EnumDisplaySettingsExW"
+  ]
+ ],
+ "EnumDisplaySettingsW": [
+  "code",
+  "4533c941c74044bc",
+  [
+   "EnumDisplaySettingsW"
+  ]
+ ],
+ "EnumThreadWindows": [
+  "code",
+  "4883ec48c7442430",
+  [
+   "EnumThreadWindows"
+  ]
+ ],
+ "EnumWindows": [
+  "code",
+  "4883ec48c7442430",
+  [
+   "EnumWindows"
+  ]
+ ],
+ "EqualRect": [
+  "code",
+  "33c04885c9741b48",
+  [
+   "EqualRect"
+  ]
+ ],
+ "FillRect": [
+  "code",
+  "4883ec584d8bd049",
+  [
+   "FillRect"
+  ]
+ ],
+ "FindWindowExA": [
+  "code",
+  "4883ec38e80f0000",
+  [
+   "FindWindowExA"
+  ]
+ ],
+ "FindWindowExW": [
+  "code",
+  "4883ec3883642420",
+  [
+   "FindWindowExW"
+  ]
+ ],
+ "FindWindowW": [
+  "code",
+  "48895c240848897c",
+  [
+   "FindWindowW"
+  ]
+ ],
+ "FlashWindowEx": [
+  "win32u",
+  "NtUserFlashWindowEx",
+  [
+   "FlashWindowEx->win32u.dll!NtUserFlashWindowEx"
+  ]
+ ],
+ "FrameRect": [
+  "code",
+  "4883ec38b8010000",
+  [
+   "FrameRect"
+  ]
+ ],
+ "GetActiveWindow": [
+  "code",
+  "b90100000048ff25",
+  [
+   "GetActiveWindow"
+  ]
+ ],
+ "GetAncestor": [
+  "win32u",
+  "NtUserGetAncestor",
+  [
+   "GetAncestor->win32u.dll!NtUserGetAncestor"
+  ]
+ ],
+ "GetAsyncKeyState": [
+  "code",
+  "48895c2408574883",
+  [
+   "GetAsyncKeyState"
+  ]
+ ],
+ "GetCapture": [
+  "code",
+  "488b055195080083",
+  [
+   "GetCapture"
+  ]
+ ],
+ "GetCaretBlinkTime": [
+  "win32u",
+  "NtUserGetCaretBlinkTime",
+  [
+   "GetCaretBlinkTime->win32u.dll!NtUserGetCaretBlinkTime"
+  ]
+ ],
+ "GetClassInfoExW": [
+  "code",
+  "48895c2420555657",
+  [
+   "GetClassInfoExW"
+  ]
+ ],
+ "GetClassInfoW": [
+  "code",
+  "40534883ec70498b",
+  [
+   "GetClassInfoW"
+  ]
+ ],
+ "GetClassLongPtrW": [
+  "code",
+  "40534883ec308bda",
+  [
+   "GetClassLongPtrW"
+  ]
+ ],
+ "GetClassNameW": [
+  "code",
+  "4883ec38664503c0",
+  [
+   "GetClassNameW"
+  ]
+ ],
+ "GetClientRect": [
+  "code",
+  "48895c2408488974",
+  [
+   "GetClientRect"
+  ]
+ ],
+ "GetClipboardData": [
+  "code",
+  "48895c2408555657",
+  [
+   "GetClipboardData"
+  ]
+ ],
+ "GetClipboardFormatNameW": [
+  "code",
+  "669048ff25274206",
+  [
+   "GetClipboardFormatNameW"
+  ]
+ ],
+ "GetClipboardSequenceNumber": [
+  "code",
+  "c744240852455355",
+  [
+   "GetClipboardSequenceNumber"
+  ]
+ ],
+ "GetCursorInfo": [
+  "win32u",
+  "NtUserGetCursorInfo",
+  [
+   "GetCursorInfo->win32u.dll!NtUserGetCursorInfo"
+  ]
+ ],
+ "GetCursorPos": [
+  "code",
+  "ba01000000448d42",
+  [
+   "GetCursorPos"
+  ]
+ ],
+ "GetDC": [
+  "code",
+  "833dc5a708000574",
+  [
+   "GetDC"
+  ]
+ ],
+ "GetDesktopWindow": [
+  "code",
+  "4883ec28e81b0000",
+  [
+   "GetDesktopWindow"
+  ]
+ ],
+ "GetDisplayConfigBufferSizes": [
+  "code",
+  "48895c2408488974",
+  [
+   "GetDisplayConfigBufferSizes"
+  ]
+ ],
+ "GetDoubleClickTime": [
+  "win32u",
+  "NtUserGetDoubleClickTime",
+  [
+   "GetDoubleClickTime->win32u.dll!NtUserGetDoubleClickTime"
+  ]
+ ],
+ "GetFocus": [
+  "code",
+  "33c948ff259fd606",
+  [
+   "GetFocus"
+  ]
+ ],
+ "GetForegroundWindow": [
+  "win32u",
+  "NtUserGetForegroundWindow",
+  [
+   "GetForegroundWindow->win32u.dll!NtUserGetForegroundWindow"
+  ]
+ ],
+ "GetGuiResources": [
+  "win32u",
+  "NtUserGetGuiResources",
+  [
+   "GetGuiResources->win32u.dll!NtUserGetGuiResources"
+  ]
+ ],
+ "GetIconInfo": [
+  "code",
+  "40534883ec308364",
+  [
+   "GetIconInfo"
+  ]
+ ],
+ "GetKeyState": [
+  "code",
+  "40534883ec206548",
+  [
+   "GetKeyState"
+  ]
+ ],
+ "GetKeyboardLayout": [
+  "code",
+  "48895c2408574883",
+  [
+   "GetKeyboardLayout"
+  ]
+ ],
+ "GetKeyboardLayoutList": [
+  "win32u",
+  "NtUserGetKeyboardLayoutList",
+  [
+   "GetKeyboardLayoutList->win32u.dll!NtUserGetKeyboardLayoutList"
+  ]
+ ],
+ "GetKeyboardLayoutNameW": [
+  "code",
+  "4883ec38b8120000",
+  [
+   "GetKeyboardLayoutNameW"
+  ]
+ ],
+ "GetKeyboardState": [
+  "win32u",
+  "NtUserGetKeyboardState",
+  [
+   "GetKeyboardState->win32u.dll!NtUserGetKeyboardState"
+  ]
+ ],
+ "GetLastActivePopup": [
+  "code",
+  "4883ec38e84fc1ff",
+  [
+   "GetLastActivePopup"
+  ]
+ ],
+ "GetLastInputInfo": [
+  "code",
+  "4883ec2883390848",
+  [
+   "GetLastInputInfo"
+  ]
+ ],
+ "GetLayeredWindowAttributes": [
+  "win32u",
+  "NtUserGetLayeredWindowAttributes",
+  [
+   "GetLayeredWindowAttributes->win32u.dll!NtUserGetLayeredWindowAttributes"
+  ]
+ ],
+ "GetMenuInfo": [
+  "code",
+  "48895c2408574883",
+  [
+   "GetMenuInfo"
+  ]
+ ],
+ "GetMenuItemCount": [
+  "code",
+  "4883ec38b202e865",
+  [
+   "GetMenuItemCount"
+  ]
+ ],
+ "GetMenuItemInfoW": [
+  "code",
+  "488bc44889580848",
+  [
+   "GetMenuItemInfoW"
+  ]
+ ],
+ "GetMessageExtraInfo": [
+  "code",
+  "b90700000048ff25",
+  [
+   "GetMessageExtraInfo"
+  ]
+ ],
+ "GetMessagePos": [
+  "code",
+  "b90c00000048ff25",
+  [
+   "GetMessagePos"
+  ]
+ ],
+ "GetMessageTime": [
+  "code",
+  "b90900000048ff25",
+  [
+   "GetMessageTime"
+  ]
+ ],
+ "GetMessageW": [
+  "code",
+  "40534883ec50418b",
+  [
+   "GetMessageW"
+  ]
+ ],
+ "GetMonitorInfoA": [
+  "code",
+  "48895c2418555657",
+  [
+   "GetMonitorInfoA"
+  ]
+ ],
+ "GetMonitorInfoW": [
+  "code",
+  "48896c2420564883",
+  [
+   "GetMonitorInfoW"
+  ]
+ ],
+ "GetParent": [
+  "code",
+  "48895c2408574883",
+  [
+   "GetParent"
+  ]
+ ],
+ "GetPointerDevice": [
+  "win32u",
+  "NtUserGetPointerDevice",
+  [
+   "GetPointerDevice->win32u.dll!NtUserGetPointerDevice"
+  ]
+ ],
+ "GetPointerDevices": [
+  "win32u",
+  "NtUserGetPointerDevices",
+  [
+   "GetPointerDevices->win32u.dll!NtUserGetPointerDevices"
+  ]
+ ],
+ "GetPointerInfo": [
+  "code",
+  "4c8bdc4883ec4849",
+  [
+   "GetPointerInfo"
+  ]
+ ],
+ "GetPointerPenInfo": [
+  "code",
+  "4c8bdc4883ec4849",
+  [
+   "GetPointerPenInfo"
+  ]
+ ],
+ "GetPointerType": [
+  "win32u",
+  "NtUserGetPointerType",
+  [
+   "GetPointerType->win32u.dll!NtUserGetPointerType"
+  ]
+ ],
+ "GetProcessWindowStation": [
+  "win32u",
+  "NtUserGetProcessWindowStation",
+  [
+   "GetProcessWindowStation->win32u.dll!NtUserGetProcessWindowStation"
+  ]
+ ],
+ "GetPropW": [
+  "code",
+  "48895c2408488974",
+  [
+   "GetPropW"
+  ]
+ ],
+ "GetQueueStatus": [
+  "code",
+  "4883ec2865488b04",
+  [
+   "GetQueueStatus"
+  ]
+ ],
+ "GetRawInputData": [
+  "win32u",
+  "NtUserGetRawInputData",
+  [
+   "GetRawInputData->win32u.dll!NtUserGetRawInputData"
+  ]
+ ],
+ "GetRawInputDeviceInfoW": [
+  "code",
+  "48ff2519ea0500cc",
+  [
+   "GetRawInputDeviceInfoW"
+  ]
+ ],
+ "GetRawInputDeviceList": [
+  "win32u",
+  "NtUserGetRawInputDeviceList",
+  [
+   "GetRawInputDeviceList->win32u.dll!NtUserGetRawInputDeviceList"
+  ]
+ ],
+ "GetShellWindow": [
+  "code",
+  "4883ec2865488b04",
+  [
+   "GetShellWindow"
+  ]
+ ],
+ "GetSysColor": [
+  "code",
+  "4883ec2883f91e77",
+  [
+   "GetSysColor"
+  ]
+ ],
+ "GetSysColorBrush": [
+  "code",
+  "83f91e7714488b05",
+  [
+   "GetSysColorBrush"
+  ]
+ ],
+ "GetSystemMenu": [
+  "win32u",
+  "NtUserGetSystemMenu",
+  [
+   "GetSystemMenu->win32u.dll!NtUserGetSystemMenu"
+  ]
+ ],
+ "GetSystemMetrics": [
+  "code",
+  "48895c2408574883",
+  [
+   "GetSystemMetrics"
+  ]
+ ],
+ "GetThreadDesktop": [
+  "win32u",
+  "NtUserGetThreadDesktop",
+  [
+   "GetThreadDesktop->win32u.dll!NtUserGetThreadDesktop"
+  ]
+ ],
+ "GetUserObjectInformationW": [
+  "win32u",
+  "NtUserGetObjectInformation",
+  [
+   "GetUserObjectInformationW->win32u.dll!NtUserGetObjectInformation"
+  ]
+ ],
+ "GetWindow": [
+  "code",
+  "48895c2408488974",
+  [
+   "GetWindow"
+  ]
+ ],
+ "GetWindowDC": [
+  "win32u",
+  "NtUserGetWindowDC",
+  [
+   "GetWindowDC->win32u.dll!NtUserGetWindowDC"
+  ]
+ ],
+ "GetWindowDisplayAffinity": [
+  "win32u",
+  "NtUserGetWindowDisplayAffinity",
+  [
+   "GetWindowDisplayAffinity->win32u.dll!NtUserGetWindowDisplayAffinity"
+  ]
+ ],
+ "GetWindowLongPtrW": [
+  "code",
+  "48895c2408488974",
+  [
+   "GetWindowLongPtrW"
+  ]
+ ],
+ "GetWindowLongW": [
+  "code",
+  "48895c2408488974",
+  [
+   "GetWindowLongW"
+  ]
+ ],
+ "GetWindowPlacement": [
+  "win32u",
+  "NtUserGetWindowPlacement",
+  [
+   "GetWindowPlacement->win32u.dll!NtUserGetWindowPlacement"
+  ]
+ ],
+ "GetWindowRect": [
+  "code",
+  "48895c2418488974",
+  [
+   "GetWindowRect"
+  ]
+ ],
+ "GetWindowRgn": [
+  "code",
+  "48895c2418555657",
+  [
+   "GetWindowRgn"
+  ]
+ ],
+ "GetWindowRgnBox": [
+  "code",
+  "48895c2418555657",
+  [
+   "GetWindowRgnBox"
+  ]
+ ],
+ "GetWindowTextLengthW": [
+  "code",
+  "40534883ec30e81d",
+  [
+   "GetWindowTextLengthW"
+  ]
+ ],
+ "GetWindowTextW": [
+  "code",
+  "48895c2408488974",
+  [
+   "GetWindowTextW"
+  ]
+ ],
+ "GetWindowThreadProcessId": [
+  "code",
+  "48895c2408488974",
+  [
+   "GetWindowThreadProcessId"
+  ]
+ ],
+ "InSendMessage": [
+  "code",
+  "40534883ec206548",
+  [
+   "InSendMessage"
+  ]
+ ],
+ "InSendMessageEx": [
+  "code",
+  "65488b0425300000",
+  [
+   "InSendMessageEx"
+  ]
+ ],
+ "InflateRect": [
+  "code",
+  "4885c974142911b8",
+  [
+   "InflateRect"
+  ]
+ ],
+ "InsertMenuItemW": [
+  "code",
+  "48895c2408488974",
+  [
+   "InsertMenuItemW"
+  ]
+ ],
+ "InsertMenuW": [
+  "code",
+  "4c8bdc49895b0849",
+  [
+   "InsertMenuW"
+  ]
+ ],
+ "IntersectRect": [
+  "code",
+  "4c8bd14885c9745d",
+  [
+   "IntersectRect"
+  ]
+ ],
+ "InvalidateRect": [
+  "win32u",
+  "NtUserInvalidateRect",
+  [
+   "InvalidateRect->win32u.dll!NtUserInvalidateRect"
+  ]
+ ],
+ "IsChild": [
+  "code",
+  "48895c2408574883",
+  [
+   "IsChild"
+  ]
+ ],
+ "IsClipboardFormatAvailable": [
+  "code",
+  "c744241052455355",
+  [
+   "IsClipboardFormatAvailable"
+  ]
+ ],
+ "IsHungAppWindow": [
+  "code",
+  "4883ec28ba050000",
+  [
+   "IsHungAppWindow"
+  ]
+ ],
+ "IsIconic": [
+  "code",
+  "4883ec3865488b04",
+  [
+   "IsIconic"
+  ]
+ ],
+ "IsRectEmpty": [
+  "code",
+  "33d24885c9741a8b",
+  [
+   "IsRectEmpty"
+  ]
+ ],
+ "IsWindow": [
+  "code",
+  "40534883ec30654c",
+  [
+   "IsWindow"
+  ]
+ ],
+ "IsWindowArranged": [
+  "code",
+  "40534883ec206548",
+  [
+   "IsWindowArranged"
+  ]
+ ],
+ "IsWindowEnabled": [
+  "code",
+  "4883ec38e86ff3ff",
+  [
+   "IsWindowEnabled"
+  ]
+ ],
+ "IsWindowVisible": [
+  "code",
+  "48895c2408574883",
+  [
+   "IsWindowVisible"
+  ]
+ ],
+ "IsZoomed": [
+  "code",
+  "4883ec3865488b04",
+  [
+   "IsZoomed"
+  ]
+ ],
+ "KillTimer": [
+  "win32u",
+  "NtUserKillTimer",
+  [
+   "KillTimer->win32u.dll!NtUserKillTimer"
+  ]
+ ],
+ "LoadCursorW": [
+  "code",
+  "4883ec384533c9c7",
+  [
+   "LoadCursorW"
+  ]
+ ],
+ "LoadIconW": [
+  "code",
+  "4883ec384533c9c7",
+  [
+   "LoadIconW"
+  ]
+ ],
+ "LoadImageW": [
+  "code",
+  "8b4424300fbaf011",
+  [
+   "LoadImageW"
+  ]
+ ],
+ "LoadStringW": [
+  "code",
+  "4883ec3833c06689",
+  [
+   "LoadStringW"
+  ]
+ ],
+ "MapVirtualKeyExW": [
+  "code",
+  "669041b901000000",
+  [
+   "MapVirtualKeyExW"
+  ]
+ ],
+ "MapVirtualKeyW": [
+  "code",
+  "66904533c94533c0",
+  [
+   "MapVirtualKeyW"
+  ]
+ ],
+ "MapWindowPoints": [
+  "code",
+  "48895c240848896c",
+  [
+   "MapWindowPoints"
+  ]
+ ],
+ "MessageBeep": [
+  "code",
+  "8bc9ba3900000048",
+  [
+   "MessageBeep"
+  ]
+ ],
+ "MessageBoxW": [
+  "code",
+  "4883ec384533db44",
+  [
+   "MessageBoxW"
+  ]
+ ],
+ "MonitorFromPoint": [
+  "code",
+  "4883ec4883fa020f",
+  [
+   "MonitorFromPoint"
+  ]
+ ],
+ "MonitorFromRect": [
+  "code",
+  "4883ec4883fa020f",
+  [
+   "MonitorFromRect"
+  ]
+ ],
+ "MonitorFromWindow": [
+  "code",
+  "48895c2408488974",
+  [
+   "MonitorFromWindow"
+  ]
+ ],
+ "MoveWindow": [
+  "win32u",
+  "NtUserMoveWindow",
+  [
+   "MoveWindow->win32u.dll!NtUserMoveWindow"
+  ]
+ ],
+ "MsgWaitForMultipleObjectsEx": [
+  "code",
+  "4883ec38448b5424",
+  [
+   "MsgWaitForMultipleObjectsEx"
+  ]
+ ],
+ "NotifyWinEvent": [
+  "code",
+  "4883ec2881f9ffff",
+  [
+   "NotifyWinEvent"
+  ]
+ ],
+ "OemToCharA": [
+  "code",
+  "4c8bca4c8bc14885",
+  [
+   "OemToCharA"
+  ]
+ ],
+ "OemToCharBuffA": [
+  "code",
+  "4c8bca4c8bd14885",
+  [
+   "OemToCharBuffA"
+  ]
+ ],
+ "OffsetRect": [
+  "code",
+  "4885c974140111b8",
+  [
+   "OffsetRect"
+  ]
+ ],
+ "OpenClipboard": [
+  "code",
+  "40534883ec20488d",
+  [
+   "OpenClipboard"
+  ]
+ ],
+ "OpenIcon": [
+  "code",
+  "40534883ec20488b",
+  [
+   "OpenIcon"
+  ]
+ ],
+ "OpenInputDesktop": [
+  "win32u",
+  "NtUserOpenInputDesktop",
+  [
+   "OpenInputDesktop->win32u.dll!NtUserOpenInputDesktop"
+  ]
+ ],
+ "PeekMessageW": [
+  "code",
+  "48895c240848896c",
+  [
+   "PeekMessageW"
+  ]
+ ],
+ "PhysicalToLogicalPointForPerMonitorDPI": [
+  "win32u",
+  "NtUserPerMonitorDPIPhysicalToLogicalPoint",
+  [
+   "PhysicalToLogicalPointForPerMonitorDPI->win32u.dll!NtUserPerMonitorDPIPhysicalToLogicalPoint"
+  ]
+ ],
+ "PostMessageW": [
+  "code",
+  "48895c241048896c",
+  [
+   "PostMessageW"
+  ]
+ ],
+ "PostQuitMessage": [
+  "code",
+  "4863c9ba3b000000",
+  [
+   "PostQuitMessage"
+  ]
+ ],
+ "PostThreadMessageW": [
+  "code",
+  "4883ec288d82c0fd",
+  [
+   "PostThreadMessageW"
+  ]
+ ],
+ "PrintWindow": [
+  "win32u",
+  "NtUserPrintWindow",
+  [
+   "PrintWindow->win32u.dll!NtUserPrintWindow"
+  ]
+ ],
+ "PrivateExtractIconsW": [
+  "code",
+  "4055535657415441",
+  [
+   "PrivateExtractIconsW"
+  ]
+ ],
+ "PtInRect": [
+  "code",
+  "33c04885c9741c3b",
+  [
+   "PtInRect"
+  ]
+ ],
+ "QueryDisplayConfig": [
+  "code",
+  "48895c2408488974",
+  [
+   "QueryDisplayConfig"
+  ]
+ ],
+ "RedrawWindow": [
+  "win32u",
+  "NtUserRedrawWindow",
+  [
+   "RedrawWindow->win32u.dll!NtUserRedrawWindow"
+  ]
+ ],
+ "RegisterClassExW": [
+  "code",
+  "4883ec388339500f",
+  [
+   "RegisterClassExW"
+  ]
+ ],
+ "RegisterClassW": [
+  "code",
+  "488bc44881ec8800",
+  [
+   "RegisterClassW"
+  ]
+ ],
+ "RegisterClipboardFormatW": [
+  "code",
+  "4883ec4883642438",
+  [
+   "RegisterClipboardFormatW"
+  ]
+ ],
+ "RegisterDeviceNotificationW": [
+  "code",
+  "4883ec38817a0401",
+  [
+   "RegisterDeviceNotificationW"
+  ]
+ ],
+ "RegisterHotKey": [
+  "win32u",
+  "NtUserRegisterHotKey",
+  [
+   "RegisterHotKey->win32u.dll!NtUserRegisterHotKey"
+  ]
+ ],
+ "RegisterPointerDeviceNotifications": [
+  "win32u",
+  "NtUserRegisterPointerDeviceNotifications",
+  [
+   "RegisterPointerDeviceNotifications->win32u.dll!NtUserRegisterPointerDeviceNotifications"
+  ]
+ ],
+ "RegisterPowerSettingNotification": [
+  "code",
+  "4c8bdc4883ec384d",
+  [
+   "RegisterPowerSettingNotification"
+  ]
+ ],
+ "RegisterRawInputDevices": [
+  "win32u",
+  "NtUserRegisterRawInputDevices",
+  [
+   "RegisterRawInputDevices->win32u.dll!NtUserRegisterRawInputDevices"
+  ]
+ ],
+ "RegisterShellHookWindow": [
+  "code",
+  "ba5800000048ff25",
+  [
+   "RegisterShellHookWindow"
+  ]
+ ],
+ "RegisterWindowMessageW": [
+  "code",
+  "4883ec4883642438",
+  [
+   "RegisterWindowMessageW"
+  ]
+ ],
+ "ReleaseCapture": [
+  "code",
+  "b91600000048ff25",
+  [
+   "ReleaseCapture"
+  ]
+ ],
+ "ReleaseDC": [
+  "code",
+  "40534883ec20488b",
+  [
+   "ReleaseDC"
+  ]
+ ],
+ "RemoveClipboardFormatListener": [
+  "code",
+  "c744241052455355",
+  [
+   "RemoveClipboardFormatListener"
+  ]
+ ],
+ "RemoveMenu": [
+  "win32u",
+  "NtUserRemoveMenu",
+  [
+   "RemoveMenu->win32u.dll!NtUserRemoveMenu"
+  ]
+ ],
+ "RemovePropW": [
+  "code",
+  "48895c2408488974",
+  [
+   "RemovePropW"
+  ]
+ ],
+ "ScreenToClient": [
+  "code",
+  "48895c2408488974",
+  [
+   "ScreenToClient"
+  ]
+ ],
+ "SendInput": [
+  "win32u",
+  "NtUserSendInput",
+  [
+   "SendInput->win32u.dll!NtUserSendInput"
+  ]
+ ],
+ "SendMessageTimeoutW": [
+  "code",
+  "4053555657415648",
+  [
+   "SendMessageTimeoutW"
+  ]
+ ],
+ "SendMessageW": [
+  "code",
+  "48895c2408488974",
+  [
+   "SendMessageW"
+  ]
+ ],
+ "SetActiveWindow": [
+  "win32u",
+  "NtUserSetActiveWindow",
+  [
+   "SetActiveWindow->win32u.dll!NtUserSetActiveWindow"
+  ]
+ ],
+ "SetCapture": [
+  "win32u",
+  "NtUserSetCapture",
+  [
+   "SetCapture->win32u.dll!NtUserSetCapture"
+  ]
+ ],
+ "SetClassLongPtrW": [
+  "code",
+  "48895c2408488974",
+  [
+   "SetClassLongPtrW"
+  ]
+ ],
+ "SetClipboardData": [
+  "code",
+  "4055535657415541",
+  [
+   "SetClipboardData"
+  ]
+ ],
+ "SetCursor": [
+  "code",
+  "48ff25a95d0600cc",
+  [
+   "SetCursor"
+  ]
+ ],
+ "SetCursorPos": [
+  "win32u",
+  "NtUserSetCursorPos",
+  [
+   "SetCursorPos->win32u.dll!NtUserSetCursorPos"
+  ]
+ ],
+ "SetFocus": [
+  "win32u",
+  "NtUserSetFocus",
+  [
+   "SetFocus->win32u.dll!NtUserSetFocus"
+  ]
+ ],
+ "SetForegroundWindow": [
+  "code",
+  "ba7000000048ff25",
+  [
+   "SetForegroundWindow"
+  ]
+ ],
+ "SetKeyboardState": [
+  "win32u",
+  "NtUserSetKeyboardState",
+  [
+   "SetKeyboardState->win32u.dll!NtUserSetKeyboardState"
+  ]
+ ],
+ "SetLayeredWindowAttributes": [
+  "win32u",
+  "NtUserSetLayeredWindowAttributes",
+  [
+   "SetLayeredWindowAttributes->win32u.dll!NtUserSetLayeredWindowAttributes"
+  ]
+ ],
+ "SetMenuDefaultItem": [
+  "win32u",
+  "NtUserSetMenuDefaultItem",
+  [
+   "SetMenuDefaultItem->win32u.dll!NtUserSetMenuDefaultItem"
+  ]
+ ],
+ "SetMenuInfo": [
+  "code",
+  "48895c2408574883",
+  [
+   "SetMenuInfo"
+  ]
+ ],
+ "SetMenuItemInfoW": [
+  "code",
+  "48895c2408488974",
+  [
+   "SetMenuItemInfoW"
+  ]
+ ],
+ "SetParent": [
+  "code",
+  "c744241852455355",
+  [
+   "SetParent"
+  ]
+ ],
+ "SetProcessDPIAware": [
+  "code",
+  "833d855e0900000f",
+  [
+   "SetProcessDPIAware"
+  ]
+ ],
+ "SetProcessWindowStation": [
+  "win32u",
+  "NtUserSetProcessWindowStation",
+  [
+   "SetProcessWindowStation->win32u.dll!NtUserSetProcessWindowStation"
+  ]
+ ],
+ "SetPropW": [
+  "code",
+  "48895c240848896c",
+  [
+   "SetPropW"
+  ]
+ ],
+ "SetRect": [
+  "code",
+  "4885c974188b4424",
+  [
+   "SetRect"
+  ]
+ ],
+ "SetThreadDesktop": [
+  "code",
+  "48ff25314c0600cc",
+  [
+   "SetThreadDesktop"
+  ]
+ ],
+ "SetTimer": [
+  "code",
+  "4883ec3883642420",
+  [
+   "SetTimer"
+  ]
+ ],
+ "SetWinEventHook": [
+  "code",
+  "4053555657415441",
+  [
+   "SetWinEventHook"
+  ]
+ ],
+ "SetWindowDisplayAffinity": [
+  "win32u",
+  "NtUserSetWindowDisplayAffinity",
+  [
+   "SetWindowDisplayAffinity->win32u.dll!NtUserSetWindowDisplayAffinity"
+  ]
+ ],
+ "SetWindowLongPtrW": [
+  "code",
+  "4533c9e908000000",
+  [
+   "SetWindowLongPtrW"
+  ]
+ ],
+ "SetWindowLongW": [
+  "code",
+  "4533c9e908000000",
+  [
+   "SetWindowLongW"
+  ]
+ ],
+ "SetWindowPlacement": [
+  "win32u",
+  "NtUserSetWindowPlacement",
+  [
+   "SetWindowPlacement->win32u.dll!NtUserSetWindowPlacement"
+  ]
+ ],
+ "SetWindowPos": [
+  "win32u",
+  "NtUserSetWindowPos",
+  [
+   "SetWindowPos->win32u.dll!NtUserSetWindowPos"
+  ]
+ ],
+ "SetWindowRgn": [
+  "code",
+  "48895c2408488974",
+  [
+   "SetWindowRgn"
+  ]
+ ],
+ "SetWindowTextW": [
+  "code",
+  "48895c2408574883",
+  [
+   "SetWindowTextW"
+  ]
+ ],
+ "SetWindowsHookExW": [
+  "code",
+  "4883ec3883642420",
+  [
+   "SetWindowsHookExW"
+  ]
+ ],
+ "ShowCursor": [
+  "win32u",
+  "NtUserShowCursor",
+  [
+   "ShowCursor->win32u.dll!NtUserShowCursor"
+  ]
+ ],
+ "ShowWindow": [
+  "win32u",
+  "NtUserShowWindow",
+  [
+   "ShowWindow->win32u.dll!NtUserShowWindow"
+  ]
+ ],
+ "SystemParametersInfoW": [
+  "code",
+  "488bc44889580848",
+  [
+   "SystemParametersInfoW"
+  ]
+ ],
+ "ToUnicodeEx": [
+  "code",
+  "40534883ec40488b",
+  [
+   "ToUnicodeEx"
+  ]
+ ],
+ "TrackMouseEvent": [
+  "win32u",
+  "NtUserTrackMouseEvent",
+  [
+   "TrackMouseEvent->win32u.dll!NtUserTrackMouseEvent"
+  ]
+ ],
+ "TrackPopupMenu": [
+  "code",
+  "4883ec38488b4424",
+  [
+   "TrackPopupMenu"
+  ]
+ ],
+ "TrackPopupMenuEx": [
+  "win32u",
+  "NtUserTrackPopupMenuEx",
+  [
+   "TrackPopupMenuEx->win32u.dll!NtUserTrackPopupMenuEx"
+  ]
+ ],
+ "TranslateMessage": [
+  "code",
+  "40534883ec30b8e5",
+  [
+   "TranslateMessage"
+  ]
+ ],
+ "UnhookWinEvent": [
+  "win32u",
+  "NtUserUnhookWinEvent",
+  [
+   "UnhookWinEvent->win32u.dll!NtUserUnhookWinEvent"
+  ]
+ ],
+ "UnhookWindowsHookEx": [
+  "code",
+  "4883ec28833d4157",
+  [
+   "UnhookWindowsHookEx"
+  ]
+ ],
+ "UnregisterClassA": [
+  "code",
+  "48895c2418488974",
+  [
+   "UnregisterClassA"
+  ]
+ ],
+ "UnregisterClassW": [
+  "code",
+  "48895c2418555657",
+  [
+   "UnregisterClassW"
+  ]
+ ],
+ "UnregisterDeviceNotification": [
+  "code",
+  "40534883ec3048ff",
+  [
+   "UnregisterDeviceNotification"
+  ]
+ ],
+ "UnregisterHotKey": [
+  "win32u",
+  "NtUserUnregisterHotKey",
+  [
+   "UnregisterHotKey->win32u.dll!NtUserUnregisterHotKey"
+  ]
+ ],
+ "UnregisterPowerSettingNotification": [
+  "code",
+  "40534883ec2048ff",
+  [
+   "UnregisterPowerSettingNotification"
+  ]
+ ],
+ "UpdateLayeredWindow": [
+  "code",
+  "4c8bdc4883ec58f6",
+  [
+   "UpdateLayeredWindow"
+  ]
+ ],
+ "WindowFromDC": [
+  "win32u",
+  "NtUserWindowFromDC",
+  [
+   "WindowFromDC->win32u.dll!NtUserWindowFromDC"
+  ]
+ ],
+ "WindowFromPoint": [
+  "win32u",
+  "NtUserWindowFromPoint",
+  [
+   "WindowFromPoint->win32u.dll!NtUserWindowFromPoint"
+  ]
+ ],
+ "keybd_event": [
+  "code",
+  "4c8bdc4883ec5845",
+  [
+   "keybd_event"
+  ]
+ ]
+}

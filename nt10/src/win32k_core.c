@@ -101,6 +101,12 @@ typedef struct {
     u32 thread_id, pid;
     u32 dirty, dirty_erase;
     i32 dl, dt, dr, db;
+    /* round30: window user-object state queried by Edge USER/GDI dependencies. */
+    u64 region;                 /* HRGN owned by the window (SetWindowRgn) */
+    u32 layered_flags;          /* LWA_COLORKEY/LWA_ALPHA */
+    u32 layered_color;
+    u32 layered_alpha;
+    u32 display_affinity;       /* WDA_NONE/WDA_MONITOR/WDA_EXCLUDEFROMCAPTURE */
 } w32k_window_t;
 
 static w32k_winsta_t g_w32k_ws[W32K_WS_MAX];
@@ -844,6 +850,192 @@ int w32k_destroy_window(u64 hwnd)
     u32 i;
     if (!w32k_win_idx(hwnd, &i) || !g_w32k_win[i].in_use) return 0;
     memset(&g_w32k_win[i], 0, sizeof(g_w32k_win[i]));
+    return 1;
+}
+
+
+/* ---------------- round30 window/desktop extensions ---------------- */
+int w32k_window_get_state_flags(u64 hwnd, u32 *flags)
+{
+    w32k_window_t *wn = w32k_win_ptr(hwnd);
+    if (!wn || !flags) return 0;
+    *flags = (wn->visible ? W32K_STATE_VISIBLE : 0) |
+             (wn->minimized ? W32K_STATE_MINIMIZED : 0) |
+             (wn->maximized ? W32K_STATE_MAXIMIZED : 0) |
+             (wn->enabled ? W32K_STATE_ENABLED : 0);
+    return 1;
+}
+
+int w32k_window_set_region(u64 hwnd, u64 hrgn)
+{
+    w32k_window_t *wn = w32k_win_ptr(hwnd);
+    if (!wn) return 0;
+    wn->region = hrgn;
+    wn->dirty = 1;
+    return 1;
+}
+
+int w32k_window_get_region(u64 hwnd, u64 *hrgn)
+{
+    w32k_window_t *wn = w32k_win_ptr(hwnd);
+    if (!wn) return 0;
+    if (hrgn) *hrgn = wn->region;
+    return 1;
+}
+
+int w32k_window_set_layered(u64 hwnd, u32 flags, u32 color, u32 alpha)
+{
+    w32k_window_t *wn = w32k_win_ptr(hwnd);
+    if (!wn) return 0;
+    wn->layered_flags = flags & 3u;
+    wn->layered_color = color & 0x00ffffffu;
+    wn->layered_alpha = alpha > 255u ? 255u : alpha;
+    wn->dirty = 1;
+    return 1;
+}
+
+int w32k_window_get_layered(u64 hwnd, u32 *flags, u32 *color, u32 *alpha)
+{
+    w32k_window_t *wn = w32k_win_ptr(hwnd);
+    if (!wn) return 0;
+    if (flags) *flags = wn->layered_flags;
+    if (color) *color = wn->layered_color;
+    if (alpha) *alpha = wn->layered_alpha;
+    return 1;
+}
+
+int w32k_window_set_display_affinity(u64 hwnd, u32 affinity)
+{
+    w32k_window_t *wn = w32k_win_ptr(hwnd);
+    if (!wn) return 0;
+    /* Win10 22H2 accepts WDA_NONE(0), WDA_MONITOR(1), WDA_EXCLUDEFROMCAPTURE(0x11). */
+    if (affinity != 0u && affinity != 1u && affinity != 0x11u) return 0;
+    wn->display_affinity = affinity;
+    return 1;
+}
+
+int w32k_window_get_display_affinity(u64 hwnd, u32 *affinity)
+{
+    w32k_window_t *wn = w32k_win_ptr(hwnd);
+    if (!wn) return 0;
+    if (affinity) *affinity = wn->display_affinity;
+    return 1;
+}
+
+static int w32k_sibling_index_of(u64 hwnd, u64 *list, u32 n)
+{
+    u32 i;
+    for (i = 0; i < n; i++) if (list[i] == hwnd) return (int)i;
+    return -1;
+}
+
+/* GW_HWNDFIRST..GW_ENABLEDPOPUP (WinUser.h values 0..6); sibling order is
+ * bottom-to-top by Z for top-level windows and creation/Z order for children. */
+u64 w32k_window_related(u64 hwnd, u32 cmd)
+{
+    w32k_window_t *wn = w32k_win_ptr(hwnd);
+    u64 list[W32K_WIN_MAX];
+    u32 n = 0, i;
+    int idx;
+    if (!wn) return 0;
+    if (cmd == 4u) return wn->parent;           /* GW_OWNER */
+    if (cmd == 5u) {                            /* GW_CHILD */
+        u64 kids[W32K_WIN_MAX];
+        u32 k = w32k_enum_children(hwnd, kids, W32K_WIN_MAX);
+        return k ? kids[0] : 0;
+    }
+    if (cmd == 6u) {                            /* GW_ENABLEDPOPUP */
+        if (wn->enabled) return hwnd;
+        return 0;
+    }
+    if (cmd > 3u) return 0;
+    if (wn->style & WS_CHILD) {
+        n = w32k_enum_children(wn->parent ? wn->parent : 0, list, W32K_WIN_MAX);
+    } else if (g_w32k_cur_desktop_valid) {
+        n = w32k_enum_top_windows_z(w32k_current_desktop(), list, W32K_WIN_MAX, 0);
+    } else {
+        n = 0;
+    }
+    idx = w32k_sibling_index_of(hwnd, list, n);
+    if (idx < 0) return 0;
+    switch (cmd) {
+    case 0: return list[0];                      /* GW_HWNDFIRST (bottom-most) */
+    case 1: return list[n - 1];                  /* GW_HWNDLAST (top-most) */
+    case 2: return (idx + 1 < (int)n) ? list[idx + 1] : 0; /* GW_HWNDNEXT */
+    case 3: return (idx > 0) ? list[idx - 1] : 0;          /* GW_HWNDPREV */
+    default: return 0;
+    }
+}
+
+int w32k_window_is_child_of(u64 parent, u64 hwnd)
+{
+    u32 depth = 0;
+    while (hwnd && depth++ < 32) {
+        w32k_window_t *wn = w32k_win_ptr(hwnd);
+        if (!wn) return 0;
+        if (wn->parent == parent) return 1;
+        hwnd = wn->parent;
+    }
+    return 0;
+}
+
+u32 w32k_window_count(void)
+{
+    u32 i, n = 0;
+    for (i = 0; i < W32K_WIN_MAX; i++) if (g_w32k_win[i].in_use) n++;
+    return n;
+}
+
+int w32k_object_query(u64 h, char *name_out, u32 cap, u32 *type_out)
+{
+    u32 i;
+    w32k_core_init();
+    if (w32k_ws_idx(h, &i) && g_w32k_ws[i].in_use) {
+        if (type_out) *type_out = 1; /* UserObject type: window station */
+        if (name_out && cap) {
+            u32 k = 0;
+            while (k + 1 < cap && g_w32k_ws[i].name[k]) { name_out[k] = g_w32k_ws[i].name[k]; k++; }
+            name_out[k] = 0;
+        }
+        return 1;
+    }
+    if (w32k_desk_idx(h, &i) && g_w32k_desk[i].in_use) {
+        if (type_out) *type_out = 2; /* desktop */
+        if (name_out && cap) {
+            u32 k = 0;
+            while (k + 1 < cap && g_w32k_desk[i].name[k]) { name_out[k] = g_w32k_desk[i].name[k]; k++; }
+            name_out[k] = 0;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+int w32k_close_desktop(u64 desktop)
+{
+    u32 di, i;
+    w32k_core_init();
+    if (!w32k_desk_idx(desktop, &di) || !g_w32k_desk[di].in_use) return 0;
+    if (g_w32k_cur_desktop_valid && g_w32k_cur_desktop_idx == di) return 0;
+    for (i = 0; i < W32K_WIN_MAX; i++)
+        if (g_w32k_win[i].in_use && g_w32k_win[i].desktop_idx == di)
+            memset(&g_w32k_win[i], 0, sizeof(g_w32k_win[i]));
+    for (i = 0; i < 8; i++)
+        if (g_w32k_thread_desk[i] == desktop) g_w32k_thread_desk[i] = 0;
+    memset(&g_w32k_desk[di], 0, sizeof(g_w32k_desk[di]));
+    return 1;
+}
+
+int w32k_close_winsta(u64 winsta)
+{
+    u32 wi, i;
+    w32k_core_init();
+    if (!w32k_ws_idx(winsta, &wi) || !g_w32k_ws[wi].in_use) return 0;
+    if (w32k_current_winsta() == winsta) return 0;
+    for (i = 0; i < W32K_DESK_MAX; i++)
+        if (g_w32k_desk[i].in_use && g_w32k_desk[i].winsta_idx == wi)
+            return 0; /* caller closes desktops first */
+    memset(&g_w32k_ws[wi], 0, sizeof(g_w32k_ws[wi]));
     return 1;
 }
 

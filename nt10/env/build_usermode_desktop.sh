@@ -67,10 +67,10 @@ user32 = [
     ('GetWindowTextW', 0x1F23), ('SetWindowTextW', 0x1F22), ('GetClassNameW', 0x1F24),
     ('GetWindowRect', 0x1F20), ('GetClientRect', 0x1F21), ('IsWindow', 0x1F25),
     ('GetShellWindow', 0x1F2d), ('GetDesktopWindow', 0x1F2c),
-    ('GetWindowThreadProcessId', 0x1F26), ('EnableWindow', 0x1F2f), ('IsWindowVisible', 0x1F30),
+    ('GetWindowThreadProcessId', 0x1F26), ('EnableWindow', 0x1F2f),
     ('GetQueueStatus', 0x1432), ('WaitMessage', 0x100c), ('PostMessageW', 0x100f),
     ('DispatchMessageW', 0x1036), ('TranslateMessage', 0x100d),
-    ('FindWindowExW', 0x106c), ('GetAncestor', 0x10aa), ('GetWindowLongPtrW', 0x1F32),
+    ('GetAncestor', 0x10aa), ('GetWindowLongPtrW', 0x1F32),
     ('SetWindowLongPtrW', 0x1523), ('GetPropW', 0x100e), ('SetPropW', 0x104c),
     ('RemovePropW', 0x1046), ('UpdateWindow', 0x1F31), ('ShowCursor', 0x14fc),
     ('EnumDisplayDevicesW', 0x10ea), ('GetCursorInfo', 0x13ff), ('SendInput', 0x107f),
@@ -82,8 +82,8 @@ user32 = [
     ('GetProcessWindowStation', 0x1022), ('WindowFromPoint', 0x1F37),
     ('ChildWindowFromPointEx', 0x1F38), ('SetParent', 0x1075), ('GetCursor', 0x13fe),
     ('GetClipboardSequenceNumber', 0x1055), ('GetKeyboardLayoutList', 0x1058),
-    ('PaintDesktop', 0x1108), ('SendMessageW', 0x1F36), ('GetMessageW', 0x1006),
-    ('PeekMessageW', 0x1001), ('GetSystemMenu', 0x1F39),
+    ('PaintDesktop', 0x1108), ('SendMessageW', 0x1F36),
+    ('GetSystemMenu', 0x1F39),
     ('GetDoubleClickTime', 0x10ae), ('GetUpdateRect', 0x1053),
 ]
 # Round 27: class/message/paint APIs live in src/usermode_desktop/user32_extra.c
@@ -101,7 +101,20 @@ user32_extra = ['RegisterClassExW', 'UnregisterClassW', 'GetClassInfoExW',
                 'GetWindowLongPtrW', 'SetWindowLongPtrW',
                 'GetSystemMetrics', 'LoadCursorW', 'LoadIconW',
                 'FillRect', 'DrawTextW', 'GetWindowLongW', 'SetWindowLongW',
-                'R3DesktopShowcase', 'R3DesktopSnapshot']
+                'R3DesktopShowcase', 'R3DesktopSnapshot',
+                # round30: C implementations in user32_edge.c (GetMessageW /
+                # PeekMessageW replace the old register-only asm stubs so the
+                # last message time/pos/extra-info is recorded for GetMessageTime etc.)
+                'GetMessageW', 'PeekMessageW', 'IsWindowVisible', 'FindWindowExW']
+# Round 30: derive the Edge-imported USER32/GDI32 export gap directly from
+# analysis/edge_user_gdi_imports_r30.json.  Every missing name must be defined
+# by user32_edge.c / gdi32_edge.c; lld-link rejects the .def if any is absent.
+import json
+_edge_imp = json.load(open('analysis/edge_user_gdi_imports_r30.json'))
+_u_have = {n for n, _ in user32} | set(user32_extra)
+user32_edge = [n for n in _edge_imp['user32.dll'] if n not in _u_have]
+open(os.path.join(out, 'edge_user32_exports.txt'), 'w').write('\n'.join(user32_edge) + '\n')
+user32_extra = user32_extra + user32_edge
 gen_s('user32', user32, 'user32_stubs.S')
 gen_def('nt10_user32.dll', user32, 'user32.def', user32_extra)
 
@@ -123,6 +136,10 @@ gdi32 = [
 # descriptor for the real 8-arg ExtTextOutW) and BOOL-correct
 # GetTextExtentPoint32W.  Removed from the register-only stub list.
 gdi32_extra = ['TextOutW', 'ExtTextOutW', 'GetTextExtentPoint32W']
+_g_have = {n for n, _ in gdi32} | set(gdi32_extra)
+gdi32_edge = [n for n in _edge_imp['gdi32.dll'] if n not in _g_have]
+open(os.path.join(out, 'edge_gdi32_exports.txt'), 'w').write('\n'.join(gdi32_edge) + '\n')
+gdi32_extra = gdi32_extra + gdi32_edge
 gen_s('gdi32', gdi32, 'gdi32_stubs.S')
 gen_def('nt10_gdi32.dll', gdi32, 'gdi32.def', gdi32_extra)
 PY
@@ -135,16 +152,18 @@ build_dll() {
   $CLANG -target "$TARGET" -c "$OUT/${base}_stubs.S" -o "$OUT/${base}_stubs.obj"
   if [ "$base" = user32 ]; then
     $CLANG $CFLAGS_UM -c src/usermode_desktop/user32_extra.c -o "$OUT/user32_extra.obj"
+    $CLANG $CFLAGS_UM -c src/usermode_desktop/user32_edge.c -o "$OUT/user32_edge.obj"
     $CLANG -target "$TARGET" -c src/usermode_desktop/user32_syscall_asm.S -o "$OUT/user32_syscall_asm.obj"
     lld-link /dll /noentry /nodefaultlib /machine:x64 \
       "/def:$OUT/${base}.def" "/out:$DIST/$dll" \
-      "$OUT/${base}_stubs.obj" "$OUT/user32_extra.obj" "$OUT/user32_syscall_asm.obj" >/dev/null
+      "$OUT/${base}_stubs.obj" "$OUT/user32_extra.obj" "$OUT/user32_edge.obj" "$OUT/user32_syscall_asm.obj" >/dev/null
   elif [ "$base" = gdi32 ]; then
     $CLANG $CFLAGS_UM -c src/usermode_desktop/gdi32_extra.c -o "$OUT/gdi32_extra.obj"
+    $CLANG $CFLAGS_UM -c src/usermode_desktop/gdi32_edge.c -o "$OUT/gdi32_edge.obj"
     $CLANG -target "$TARGET" -c src/usermode_desktop/user32_syscall_asm.S -o "$OUT/gdi32_syscall_asm.obj"
     lld-link /dll /noentry /nodefaultlib /machine:x64 \
       "/def:$OUT/${base}.def" "/out:$DIST/$dll" \
-      "$OUT/${base}_stubs.obj" "$OUT/gdi32_extra.obj" "$OUT/gdi32_syscall_asm.obj" >/dev/null
+      "$OUT/${base}_stubs.obj" "$OUT/gdi32_extra.obj" "$OUT/gdi32_edge.obj" "$OUT/gdi32_syscall_asm.obj" >/dev/null
   else
     lld-link /dll /noentry /nodefaultlib /machine:x64 \
       "/def:$OUT/${base}.def" "/out:$DIST/$dll" "$OUT/${base}_stubs.obj" >/dev/null

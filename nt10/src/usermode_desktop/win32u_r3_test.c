@@ -75,6 +75,59 @@ extern u64 LoadCursorW(u64 hinst, const u16 *name);
 extern u64 LoadIconW(u64 hinst, const u16 *name);
 extern i32 GetWindowLongW(u64 hwnd, i32 index);
 extern u64 SetWindowLongW(u64 hwnd, i32 index, u64 value);
+/* round 30 Edge USER32/GDI32 export completion */
+extern int GetDisplayConfigBufferSizes(u32 flags, u32 *numPath, u32 *numMode);
+extern int QueryDisplayConfig(u32 flags, u32 *numPath, u8 *paths, u32 *numMode, u8 *modes, u32 *topo);
+extern int DisplayConfigGetDeviceInfo(void *info);
+extern u64 GetKeyboardLayout(u32 tid);
+extern int GetKeyboardLayoutNameW(u16 *name);
+extern int GetCaretBlinkTime(void);
+extern u32 GetGuiResources(u64 hproc, u32 flags);
+extern u64 GetCursor(void);
+extern u64 SetCursor(u64 hcur);
+extern u32 RegisterWindowMessageW(const u16 *str);
+extern u32 GetRawInputDeviceList(void *list, u32 *num, u32 cb);
+extern u32 GetRawInputDeviceInfoW(u64 hdev, u32 cmd, void *data, u32 *pcb);
+extern int GetLastInputInfo(void *lii);
+extern u64 MonitorFromPoint(u64 pt, u32 flags);
+extern int GetMonitorInfoW(u64 hmon, void *pmi);
+extern int OpenClipboard(u64 hwnd);
+extern int CloseClipboard(void);
+extern int EmptyClipboard(void);
+extern u32 RegisterClipboardFormatW(const u16 *name);
+extern u64 SetClipboardData(u32 fmt, u64 mem);
+extern u64 GetClipboardData(u32 fmt);
+extern int IsClipboardFormatAvailable(u32 fmt);
+extern u32 GetClipboardSequenceNumber(void);
+extern u32 EnumClipboardFormats(u32 fmt);
+extern int GetClipboardFormatNameW(u32 fmt, u16 *out, int cch);
+extern u64 CreateRectRgnIndirect(const void *rc);
+extern u64 CreateRectRgn(i32 l, i32 t, i32 r, i32 b);
+extern int EqualRgn(u64 a, u64 b);
+extern int SetRectRgn(u64 hrgn, i32 l, i32 t, i32 r, i32 b);
+extern int GetRgnBox(u64 hrgn, void *box);
+extern u32 GetRegionData(u64 hrgn, u32 cb, void *out);
+extern int BeginPath(u64 hdc);
+extern int EndPath(u64 hdc);
+extern int CloseFigure(u64 hdc);
+extern int FillPath(u64 hdc);
+extern int StrokePath(u64 hdc);
+extern int StrokeAndFillPath(u64 hdc);
+extern int PolyBezierTo(u64 hdc, const i32 *pts, u32 count);
+extern u32 GetObjectType(u64 hobj);
+extern int GetObjectW(u64 hobj, i32 cb, void *out);
+extern u64 GetCurrentObject(u64 hdc, u32 type);
+extern u64 ExtCreatePen(u32 style, u32 width, const void *lb, u32 count, const u32 *dashes);
+extern u64 CreateFontIndirectW(const void *lf);
+extern u64 CreateDCW(const u16 *driver, const u16 *device, const u16 *output, const void *devmode);
+extern int DeleteDC(u64 hdc);
+extern int SetWorldTransform(u64 hdc, const void *xform);
+extern int GetWorldTransform(u64 hdc, void *xform);
+extern int ModifyWorldTransform(u64 hdc, const void *xform, u32 mode);
+extern int GetCharWidthW(u64 hdc, u32 first, u32 last, i32 *widths);
+extern i32 GetTextFaceA(u64 hdc, i32 count, char *name);
+extern i32 LineTo(u64 hdc, i32 x, i32 y);
+extern i32 MoveToEx(u64 hdc, i32 x, i32 y, void *oldpt);
 /* nt10_win32u.dll (direct real Win10 win32u stubs) */
 extern u64 NtUserGetDoubleClickTime(void);
 extern u64 NtUserPaintDesktop(u64 hdc);
@@ -483,6 +536,220 @@ int r3_main(void)
         ret = DrawTextW(mdc, s_hello_world, 11, &rct, 0x0010u /* DT_WORDBREAK */);
         if (ret <= sz.cy) fail(152);
         DeleteObject(mbmp);
+    }
+
+    /* round 30: Edge USER32/GDI32 export completion exercised end-to-end at CPL3 */
+    {
+        u32 np, nm, topo, rd, need, fmt, seq;
+        i32 gw[2];
+        u8 paths[72], modes[128], info[420], mi[104];
+        u8 lb[16], lfw[92], lfout[92], rgd[64];
+        u16 kln[16], cn[64], rm[16], fname[16], dispn[16];
+        u64 hm, hcur0, rg1, rg2, gdc, gbmp, obr, ep, hf, ddc, q;
+        i32 bez[3], boxrc[4];
+        u32 xf[6], xo[6];
+        i32 rrgn[4];
+
+        /* DisplayConfig: buffer sizes, path+mode query, device names */
+        np = nm = 0;
+        if (GetDisplayConfigBufferSizes(0, &np, &nm) != 0 || np != 1 || nm != 2) fail(160);
+        np = nm = 0;
+        if (GetDisplayConfigBufferSizes(0x10 /* QDC_VIRTUAL_MODE_AWARE */, &np, &nm) != 0 || np != 1 || nm != 3) fail(160);
+        np = 1; nm = 2; topo = 0;
+        for (i = 0; i < 72; i++) paths[i] = 0xAA;
+        for (i = 0; i < 128; i++) modes[i] = 0xAA;
+        if (QueryDisplayConfig(0, &np, paths, &nm, modes, &topo) != 0) fail(161);
+        if (np != 1 || nm != 2 || topo != 1) fail(162);
+        if (*(u32 *)(paths + 16) != 1 || *(u32 *)(paths + 36) != 0x80000000u ||
+            *(u32 *)(paths + 68) != 1) fail(163);
+        if (*(u32 *)(modes + 0) != 1 || *(u32 *)(modes + 16) != 1280 ||
+            *(u32 *)(modes + 64 + 40) != 1280 || *(u32 *)(modes + 64 + 0) != 2) fail(164);
+        for (i = 0; i < 84; i++) info[i] = 0;
+        *(u32 *)(info + 0) = 1; *(u32 *)(info + 4) = 84;
+        *(u32 *)(info + 8) = 0x1234; *(u32 *)(info + 12) = 0; *(u32 *)(info + 16) = 0;
+        if (DisplayConfigGetDeviceInfo(info) != 0) fail(165);
+        if (((u16 *)(info + 20))[4] != 'D' || ((u16 *)(info + 20))[11] != '1') fail(166);
+        for (i = 0; i < 420; i++) info[i] = 0;
+        *(u32 *)(info + 0) = 2; *(u32 *)(info + 4) = 420;
+        *(u32 *)(info + 8) = 0x1234; *(u32 *)(info + 12) = 0; *(u32 *)(info + 16) = 1;
+        if (DisplayConfigGetDeviceInfo(info) != 0) fail(167);
+        if (*(u32 *)(info + 24) != 0x80000000u || *(u32 *)(info + 32) != 1) fail(168);
+        if (((u16 *)(info + 36))[0] != 'G' || ((u16 *)(info + 36))[1] != 'e') fail(169);
+        if (((u16 *)(info + 164))[0] != '\\' || ((u16 *)(info + 164))[4] != 'D') fail(170);
+        for (i = 0; i < 276; i++) info[i] = 0;
+        *(u32 *)(info + 0) = 4; *(u32 *)(info + 4) = 276;
+        *(u32 *)(info + 8) = 0x1234;
+        if (DisplayConfigGetDeviceInfo(info) != 0) fail(171);
+        if (((u16 *)(info + 20))[0] != '\\' || ((u16 *)(info + 20))[2] != '?' ||
+            ((u16 *)(info + 20))[4] != 'P') fail(172);
+
+        /* monitors */
+        hm = MonitorFromPoint(100ull | (100ull << 32), 0);
+        if (hm != 0x10001ull) fail(173);
+        for (i = 0; i < 104; i++) mi[i] = 0;
+        *(u32 *)(mi + 0) = 104;
+        if (!GetMonitorInfoW(hm, mi)) fail(174);
+        if (*(i32 *)(mi + 12) != 1280 || *(i32 *)(mi + 16) != 720 ||
+            *(u32 *)(mi + 36) != 1) fail(175);
+        if (((u16 *)(mi + 40))[4] != 'D' || ((u16 *)(mi + 40))[11] != '1') fail(176);
+
+        /* keyboard layout / caret / cursor handle / registered window message */
+        if (GetKeyboardLayout(0) != 0x04090409ull) fail(177);
+        for (i = 0; i < 16; i++) kln[i] = 0xFFFF;
+        if (!GetKeyboardLayoutNameW(kln) || kln[5] != '4' || kln[7] != '9' || kln[8] != 0) fail(178);
+        if (GetCaretBlinkTime() != 530) fail(179);
+        if (GetRawInputDeviceList(0, &rd, 16) != 2 || rd != 2) fail(180);
+        {
+            u8 dl[32];
+            for (i = 0; i < 32; i++) dl[i] = 0;
+            rd = 2;
+            if (GetRawInputDeviceList(dl, &rd, 16) != 2 || rd != 2) fail(181);
+            if (rd64(dl, 0) != 0x00050001ull || rd64(dl, 16) != 0x00050002ull) fail(182);
+            need = 64;
+            if (GetRawInputDeviceInfoW(0x50001ull, 0x20000007u, cn, &need) == 0) fail(183);
+            if (((char *)cn)[4] != 'A' || ((char *)cn)[5] != 'C') fail(184);
+        }
+        {
+            u8 lii[8];
+            *(u32 *)(lii + 0) = 8; *(u32 *)(lii + 4) = 0;
+            if (!GetLastInputInfo(lii)) fail(185);
+        }
+        hcur0 = GetCursor();
+        if (hcur0 != 0x70007F00ull) fail(186);
+        if (SetCursor(0x1234ull) != hcur0) fail(187);
+        if (GetCursor() != 0x1234ull) fail(188);
+        if (SetCursor(hcur0) != 0x1234ull || GetCursor() != hcur0) fail(189);
+        {
+            static const u16 rwm[] = { 'R','3','0','E','d','g','e','M','s','g',0 };
+            q = RegisterWindowMessageW(rwm);
+            if (q < 0xC000u) fail(190);
+            if (RegisterWindowMessageW(rwm) != q) fail(191);
+        }
+
+        /* GDI regions: CreateRectRgnIndirect/EqualRgn/SetRectRgn/GetRgnBox/GetRegionData */
+        rrgn[0] = 5; rrgn[1] = 7; rrgn[2] = 25; rrgn[3] = 35;
+        rg1 = CreateRectRgnIndirect(rrgn);
+        rg2 = CreateRectRgnIndirect(rrgn);
+        if (!rg1 || !rg2) fail(192);
+        if (!EqualRgn(rg1, rg2)) fail(193);
+        if (!SetRectRgn(rg2, 6, 7, 25, 35)) fail(194);
+        if (EqualRgn(rg1, rg2)) fail(195);
+        if (GetRegionData(rg1, 0, 0) != 48) fail(196);
+        for (i = 0; i < 64; i++) rgd[i] = 0;
+        if (GetRegionData(rg1, 64, rgd) != 48 || *(u32 *)(rgd + 8) != 1) fail(197);
+        if (GetRgnBox(rg1, rrgn) != 2) fail(198);
+        if (rrgn[0] != 5 || rrgn[1] != 7 || rrgn[2] != 25 || rrgn[3] != 35) fail(199);
+        DeleteObject(rg1); DeleteObject(rg2);
+
+        /* GDI DC path recording + PolyBezierTo (private bridge 0x1F73) + FillPath */
+        gdc = CreateCompatibleDC(0);
+        if (!gdc) fail(200);
+        gbmp = CreateCompatibleBitmap(gdc, 96, 96);
+        if (!gbmp) fail(201);
+        SelectObject(gdc, gbmp);
+        if (!BeginPath(gdc)) fail(202);
+        if (!MoveToEx(gdc, 4, 4, 0)) fail(203);
+        {
+            /* PolyBezierTo count is POINT count (Win32 semantics): one cubic
+             * segment = 3 points = 6 i32 coordinates. */
+            i32 bez6[6];
+            bez6[0] = 20; bez6[1] = 4; bez6[2] = 36; bez6[3] = 4; bez6[4] = 40; bez6[5] = 20;
+            if (!PolyBezierTo(gdc, bez6, 3)) fail(204);
+        }
+        if (!LineTo(gdc, 40, 40)) fail(205);
+        if (!CloseFigure(gdc)) fail(206);
+        if (!EndPath(gdc)) fail(207);
+        if (!StrokePath(gdc)) fail(208);
+
+        /* fill a triangle with solid brush and verify real pixels */
+        brush = CreateSolidBrush(0x0011AA22u);
+        if (!brush) fail(209);
+        SelectObject(gdc, brush);
+        if (!BeginPath(gdc)) fail(210);
+        if (!MoveToEx(gdc, 4, 4, 0) || !LineTo(gdc, 40, 4) || !LineTo(gdc, 40, 40)) fail(211);
+        if (!CloseFigure(gdc) || !EndPath(gdc)) fail(212);
+        if (!FillPath(gdc)) fail(213);
+        if (GetPixel(gdc, 30, 10) != 0x0011AA22u) fail(214);
+        if (!BeginPath(gdc)) fail(215);
+        if (!MoveToEx(gdc, 2, 60, 0) || !LineTo(gdc, 50, 60) || !LineTo(gdc, 50, 90)) fail(216);
+        if (!CloseFigure(gdc) || !EndPath(gdc)) fail(217);
+        if (!StrokeAndFillPath(gdc)) fail(218);
+        if (GetPixel(gdc, 40, 70) != 0x0011AA22u) fail(219);
+
+        /* GDI object queries / pen / font / display DC / transforms */
+        obr = CreateSolidBrush(0x00112233u);
+        if (!obr) fail(220);
+        if (GetObjectType(obr) != 2) fail(221);
+        for (i = 0; i < 16; i++) lb[i] = 0;
+        if (GetObjectW(obr, 16, lb) != 16) fail(222);
+        if (*(u32 *)(lb + 4) != 0x00112233u) fail(223);
+        SelectObject(gdc, obr);
+        if (GetCurrentObject(gdc, 2) != obr) fail(224);
+        if (GetCurrentObject(gdc, 7) != gbmp) fail(225);
+        for (i = 0; i < 16; i++) lb[i] = 0;
+        *(u32 *)(lb + 4) = 0x0000FF00u;
+        ep = ExtCreatePen(0, 2, lb, 0, 0);
+        if (!ep) fail(226);
+        if (GetObjectType(ep) != 1) fail(227);
+        DeleteObject(ep);
+        for (i = 0; i < 92; i++) lfw[i] = 0;
+        *(i32 *)(lfw + 0) = -12; *(i32 *)(lfw + 16) = 400;
+        lfw[28] = 'N'; lfw[30] = 'T'; lfw[32] = '1'; lfw[34] = '0';
+        hf = CreateFontIndirectW(lfw);
+        if (!hf) fail(228);
+        if (GetObjectType(hf) != 6) fail(229);
+        for (i = 0; i < 92; i++) lfout[i] = 0;
+        if (GetObjectW(hf, 92, lfout) != 92) fail(230);
+        if (*(i32 *)(lfout + 0) != -12 || *(u16 *)(lfout + 28) != 'N') fail(231);
+        DeleteObject(hf);
+        xf[0] = 0x3F800000u; xf[1] = 0; xf[2] = 0; xf[3] = 0x3F800000u;
+        xf[4] = 0x41200000u; xf[5] = 0x41A00000u; /* dx=10, dy=20 */
+        if (!SetWorldTransform(gdc, xf)) fail(232);
+        for (i = 0; i < 6; i++) xo[i] = 0;
+        if (!GetWorldTransform(gdc, xo)) fail(233);
+        if (xo[0] != 0x3F800000u || xo[4] != 0x41200000u || xo[5] != 0x41A00000u) fail(234);
+        if (!ModifyWorldTransform(gdc, 0, 1 /* MWT_IDENTITY */)) fail(235);
+        if (!GetWorldTransform(gdc, xo)) fail(236);
+        if (xo[4] != 0 || xo[5] != 0) fail(237);
+        if (!GetCharWidthW(gdc, 'A', 'B', gw) || gw[0] <= 0 || gw[1] <= 0) fail(238);
+        {
+            char face[32];
+            for (i = 0; i < 32; i++) face[i] = 0;
+            if (GetTextFaceA(gdc, 32, face) <= 0 || face[0] != 'S') fail(239);
+        }
+        dispn[0] = 'D'; dispn[1] = 'I'; dispn[2] = 'S'; dispn[3] = 'P';
+        dispn[4] = 'L'; dispn[5] = 'A'; dispn[6] = 'Y'; dispn[7] = 0;
+        ddc = CreateDCW(dispn, 0, 0, 0);
+        if (!ddc) fail(240);
+        if (!DeleteDC(ddc)) fail(241);
+
+        /* clipboard + user objects + real temp window for GR_USEROBJECTS */
+        hwnd = CreateWindowExW(0, cls_name, win_title, 0x90000000u,
+                               500, 300, 80, 60, 0, 0, 0, 0);
+        if (!hwnd) fail(242);
+        if (GetGuiResources((u64)-1, 1) == 0) fail(243);
+        if (!OpenClipboard(hwnd)) fail(244);
+        if (!EmptyClipboard()) fail(245);
+        fname[0] = 'R'; fname[1] = '3'; fname[2] = '0'; fname[3] = 'E'; fname[4] = 'd';
+        fname[5] = 'g'; fname[6] = 'e'; fname[7] = 'F'; fname[8] = 'm'; fname[9] = 't'; fname[10] = 0;
+        fmt = RegisterClipboardFormatW(fname);
+        if (fmt < 0xC000u) fail(246);
+        if (SetClipboardData(fmt, 0x1122334455667788ull) != 0x1122334455667788ull) fail(247);
+        if (!IsClipboardFormatAvailable(fmt)) fail(248);
+        if (GetClipboardData(fmt) != 0x1122334455667788ull) fail(249);
+        seq = GetClipboardSequenceNumber();
+        if (seq == 0) fail(250);
+        if (EnumClipboardFormats(0) != fmt) fail(251);
+        for (i = 0; i < 64; i++) cn[i] = 0;
+        if (GetClipboardFormatNameW(fmt, cn, 64) <= 0 || cn[0] != 'R' || cn[1] != '3') fail(252);
+        if (!CloseClipboard()) fail(253);
+        if (!DestroyWindow(hwnd)) fail(254);
+        if (IsWindow(hwnd)) fail(255);
+        DeleteObject(brush);
+        DeleteObject(obr);
+        DeleteObject(gbmp);
+        DeleteDC(gdc);
+        (void)gw; (void)boxrc; (void)rm; (void)seq; (void)mi; (void)paths; (void)modes; (void)info;
     }
 
     r3_display(s_pass, (u32)(sizeof(s_pass) - 2));

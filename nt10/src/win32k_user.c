@@ -124,6 +124,9 @@ typedef struct {
     u64 hbr_background;
     u64 hicon_sm;
     char menu[64];
+    u32 atom;
+    u16 name_w[64];
+    u16 menu_w[64];
 } w32k_class_t;
 
 typedef struct {
@@ -262,6 +265,11 @@ int w32k_register_class_ex(const char *name, w32k_wndproc_t proc, u32 style,
     } else {
         g_class[i].menu[0] = 0;
     }
+    g_class[i].atom = 0xC000u | (i + 1u);
+    for (j = 0; j < 63 && g_class[i].name[j]; j++) g_class[i].name_w[j] = (u16)(u8)g_class[i].name[j];
+    g_class[i].name_w[j] = 0;
+    for (j = 0; j < 63 && g_class[i].menu[j]; j++) g_class[i].menu_w[j] = (u16)(u8)g_class[i].menu[j];
+    g_class[i].menu_w[j] = 0;
     return (int)(i + 1);
 }
 
@@ -293,6 +301,112 @@ int w32k_class_query(const char *name, u32 *style, u64 *hinstance, u64 *hicon,
         return 1;
     }
     return 0;
+}
+
+u32 w32k_class_atom_by_name(const char *name)
+{
+    u32 i;
+    w32k_user_init();
+    if (!name) return 0;
+    for (i = 0; i < W32K_CLASS_MAX; i++)
+        if (g_class[i].in_use && wu_ieq(g_class[i].name, name)) return g_class[i].atom;
+    return 0;
+}
+
+int w32k_class_name_by_atom(u32 atom, char *out, u32 cap)
+{
+    u32 i;
+    w32k_user_init();
+    for (i = 0; i < W32K_CLASS_MAX; i++) {
+        if (g_class[i].in_use && g_class[i].atom == atom) {
+            u32 j = 0;
+            if (out && cap) {
+                while (j + 1 < cap && g_class[i].name[j]) { out[j] = g_class[i].name[j]; j++; }
+                out[j] = 0;
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Fill a Win10 x64 WNDCLASSEXW (80 bytes) for GetClassInfoEx-style syscalls.
+ * Returns the class atom or 0.  The lpszClassName/lpszMenuName pointers point
+ * at the persistent per-class wide buffers (NT10 is a single address space). */
+u32 w32k_class_info_ex(const char *name, u8 *out80)
+{
+    u32 i, j;
+    w32k_user_init();
+    if (!name || !out80) return 0;
+    for (i = 0; i < W32K_CLASS_MAX; i++) {
+        if (!g_class[i].in_use || !wu_ieq(g_class[i].name, name)) continue;
+        memset(out80, 0, 80);
+        *(u32 *)(out80 + 0) = 80;
+        *(u32 *)(out80 + 4) = g_class[i].style;
+        *(u64 *)(out80 + 8) = (u64)g_class[i].proc;
+        *(u32 *)(out80 + 16) = g_class[i].cb_cls_extra;
+        *(u32 *)(out80 + 20) = g_class[i].cb_wnd_extra;
+        *(u64 *)(out80 + 24) = g_class[i].hinstance;
+        *(u64 *)(out80 + 32) = g_class[i].hicon;
+        *(u64 *)(out80 + 40) = g_class[i].hcursor;
+        *(u64 *)(out80 + 48) = g_class[i].hbr_background;
+        *(u64 *)(out80 + 56) = g_class[i].menu[0] ? (u64)g_class[i].menu_w : 0;
+        *(u64 *)(out80 + 64) = (u64)g_class[i].name_w;
+        *(u64 *)(out80 + 72) = g_class[i].hicon_sm;
+        return g_class[i].atom;
+    }
+    return 0;
+}
+
+static w32k_class_t *w32k_class_of_hwnd(u64 hwnd)
+{
+    const char *cls = NULL;
+    u32 i;
+    if (!w32k_window_info(hwnd, &cls, NULL, NULL, NULL) || !cls) return NULL;
+    for (i = 0; i < W32K_CLASS_MAX; i++)
+        if (g_class[i].in_use && wu_ieq(g_class[i].name, cls)) return &g_class[i];
+    return NULL;
+}
+
+u64 w32k_class_get_long(u64 hwnd, i32 idx)
+{
+    w32k_class_t *c = w32k_class_of_hwnd(hwnd);
+    if (!c) return 0;
+    switch (idx) {
+    case -8:  return (u64)c->menu_w;           /* GCL_MENUNAME */
+    case -10: return c->hbr_background;        /* GCL_HBRBACKGROUND */
+    case -12: return c->hcursor;               /* GCL_HCURSOR */
+    case -14: return c->hicon;                 /* GCL_HICON */
+    case -16: return c->hinstance;             /* GCL_HMODULE */
+    case -18: return c->cb_wnd_extra;          /* GCL_CBWNDEXTRA */
+    case -20: return c->cb_cls_extra;          /* GCL_CBCLSEXTRA */
+    case -24: return (u64)c->proc;             /* GCL_WNDPROC */
+    case -26: return c->style;                 /* GCL_STYLE */
+    case -32: return c->atom;                  /* GCW_ATOM */
+    case -34: return c->hicon_sm;              /* GCL_HICONSM */
+    default:  return 0;
+    }
+}
+
+u64 w32k_class_set_long(u64 hwnd, i32 idx, u64 val)
+{
+    w32k_class_t *c = w32k_class_of_hwnd(hwnd);
+    u64 old;
+    if (!c) return 0;
+    old = w32k_class_get_long(hwnd, idx);
+    switch (idx) {
+    case -10: c->hbr_background = val; break;
+    case -12: c->hcursor = val; break;
+    case -14: c->hicon = val; break;
+    case -16: c->hinstance = val; break;
+    case -18: c->cb_wnd_extra = (u32)val; break;
+    case -20: c->cb_cls_extra = (u32)val; break;
+    case -24: c->proc = (w32k_wndproc_t)val; break;
+    case -26: c->style = (u32)val; break;
+    case -34: c->hicon_sm = val; break;
+    default: return 0;
+    }
+    return old;
 }
 
 int w32k_unregister_class(const char *name)
@@ -765,13 +879,32 @@ int w32k_user_destroy_window(u64 hwnd)
 int w32k_user_set_window_pos(u64 hwnd, i32 x, i32 y, i32 cx, i32 cy, u32 flags, u64 insert_after)
 {
     u32 vis = 0, mini = 0, maxi = 0;
+    i32 l, t, r, b;
+    u32 ex = 0;
     if (!w32k_window_get_visible(hwnd, &vis, &mini, &maxi)) return 0;
-    (void)flags; (void)insert_after;
-    if (!maxi) {
-        if (cx <= 0) cx = (i32)(0);
-        w32k_window_set_rect(hwnd, x, y, x + cx, y + cy);
+    if (!w32k_window_get_rect(hwnd, &l, &t, &r, &b)) return 0;
+    {
+        i32 ow = r - l, oh = b - t;
+        if (!(flags & 0x0002u /* SWP_NOMOVE */)) { l = x; t = y; }
+        if (flags & 0x0001u /* SWP_NOSIZE */) { r = l + ow; b = t + oh; }
+        else if (cx > 0 && cy > 0) { r = l + cx; b = t + cy; }
+        else { r = l + ow; b = t + oh; }
     }
-    w32k_window_invalidate(hwnd, 0, 0, 0, 0, 1);
+    if (!maxi) w32k_window_set_rect(hwnd, l, t, r, b);
+    /* Z-order / topmost insertion (HWND_TOPMOST=-1, HWND_NOTOPMOST=-2, HWND_TOP=0). */
+    if (w32k_window_get_exstyle(hwnd, &ex)) {
+        if (insert_after == (u64)-1) {
+            ex |= 0x00000008u; w32k_window_set_exstyle(hwnd, ex); w32k_window_set_z_top(hwnd);
+        } else if (insert_after == (u64)-2) {
+            ex &= ~0x00000008u; w32k_window_set_exstyle(hwnd, ex);
+        } else if (insert_after == 0 && !(flags & 0x0004u /* SWP_NOZORDER */)) {
+            w32k_window_set_z_top(hwnd);
+        }
+    }
+    if (flags & 0x0040u /* SWP_SHOWWINDOW */) w32k_user_show_window(hwnd, 5);
+    if (flags & 0x0080u /* SWP_HIDEWINDOW */) w32k_user_show_window(hwnd, 0);
+    if (!(flags & 0x0008u /* SWP_NOREDRAW */))
+        w32k_window_invalidate(hwnd, 0, 0, 0, 0, 1);
     return 1;
 }
 

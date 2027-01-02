@@ -73,6 +73,8 @@ extern int w32k_set_focus(u64 hwnd);
 extern u64 w32k_get_focus(void);
 extern int w32k_set_active_window(u64 hwnd);
 extern u32 w32k_window_thread(u64 hwnd);
+extern u32 w32k_get_tick_count(void);
+extern int w32k_window_get_rect(u64 hwnd, i32 *l, i32 *t, i32 *r, i32 *b);
 
 static i32 g_mx, g_my;
 static u32 g_btn_l, g_btn_r, g_btn_m;
@@ -83,8 +85,29 @@ static u64 g_capture;
 static u64 g_press_hwnd;
 static int g_press_ht, g_press_btn;
 static int g_show_count;   /* ShowCursor display counter: >= 0 means visible */
+static u64 g_cursor_handle; /* current cursor handle set by NtUserSetCursor */
 static int g_inited;
 static u32 g_input_events;
+static u32 g_last_input_tick;
+
+/* ---- round30: raw input queue, hotkeys, mouse tracking ---- */
+#define IN_RAW_SLOTS 16
+#define IN_RAW_MAX   80
+typedef struct {
+    u32 seq;         /* 0 = free */
+    u32 type;        /* 0 mouse, 1 keyboard */
+    u32 size;        /* RAWINPUTHEADER + payload */
+    u64 hwnd;
+    u8  data[IN_RAW_MAX];
+} in_raw_slot_t;
+typedef struct { u64 hwnd; u32 usage_page, usage, flags; } in_raw_reg_t;
+typedef struct { u64 hwnd; u32 id, mods, vk; } in_hotkey_t;
+typedef struct { u64 hwnd; u32 flags; i32 hover_ms; u32 enter_tick; u32 active; } in_track_t;
+static in_raw_slot_t g_raw[IN_RAW_SLOTS];
+static u32 g_raw_next;
+static in_raw_reg_t g_raw_reg[8];
+static in_hotkey_t g_hotkey[32];
+static in_track_t g_track[16];
 
 void win32k_input_init(void)
 {
@@ -97,7 +120,14 @@ void win32k_input_init(void)
     g_capture = 0;
     g_press_hwnd = 0; g_press_ht = 0; g_press_btn = 0;
     g_show_count = 0;
+    g_cursor_handle = 0x70007F00ull; /* stock IDC_ARROW handle before first SetCursor */
     g_input_events = 0;
+    g_last_input_tick = 0;
+    memset(g_raw, 0, sizeof(g_raw));
+    memset(g_raw_reg, 0, sizeof(g_raw_reg));
+    memset(g_hotkey, 0, sizeof(g_hotkey));
+    memset(g_track, 0, sizeof(g_track));
+    g_raw_next = 1;
     g_inited = 1;
 }
 
@@ -149,6 +179,317 @@ static void in_post_client_msg(u64 hwnd, u32 msg, u64 wparam)
 i32 win32k_input_cursor_x(void) { win32k_input_init(); return g_mx; }
 i32 win32k_input_cursor_y(void) { win32k_input_init(); return g_my; }
 
+u32 win32k_input_last_tick(void) { win32k_input_init(); return g_last_input_tick; }
+
+/* RAWINPUTHEADER x64: dwType(0), dwSize(4), hDevice(8), wParam(16) = 24 bytes. */
+static void in_raw_emit(u32 type, u32 usage_page, u32 usage, u32 ev_flags,
+                        i32 dx, i32 dy, u16 btn_flags, u16 btn_data, u32 vk, u32 msg)
+{
+    in_raw_slot_t *sl = NULL;
+    u32 i;
+    u64 target = 0;
+    u32 dev = (type == 0) ? 0x00050002ULL : 0x00050001ULL;
+    u32 payload = (type == 0) ? 24u : 16u;
+    u32 size = 24u + payload;
+    for (i = 0; i < IN_RAW_SLOTS; i++) {
+        if (!g_raw[(g_raw_next + i) % IN_RAW_SLOTS].seq) {
+            sl = &g_raw[(g_raw_next + i) % IN_RAW_SLOTS];
+            g_raw_next = (g_raw_next + i + 1) % IN_RAW_SLOTS;
+            break;
+        }
+    }
+    if (!sl) return;
+    memset(sl, 0, sizeof(*sl));
+    sl->seq = g_raw_next + 1;
+    sl->type = type;
+    sl->size = size;
+    *(u32 *)(sl->data + 0) = type;
+    *(u32 *)(sl->data + 4) = size;
+    *(u64 *)(sl->data + 8) = dev;
+    *(u64 *)(sl->data + 16) = 0; /* wParam RIM_INPUT */
+    if (type == 0) {
+        u8 *m = sl->data + 24;
+        *(u16 *)(m + 0) = (u16)ev_flags;          /* usFlags */
+        *(u16 *)(m + 4) = btn_flags;              /* usButtonFlags */
+        *(u16 *)(m + 6) = btn_data;               /* usButtonData */
+        *(i32 *)(m + 12) = dx;                    /* lLastX */
+        *(i32 *)(m + 16) = dy;                    /* lLastY */
+    } else {
+        u8 *k = sl->data + 24;
+        *(u16 *)(k + 0) = (u16)(0);               /* MakeCode */
+        *(u16 *)(k + 2) = (u16)ev_flags;          /* Flags: RI_KEY_BREAK=1 */
+        *(u16 *)(k + 6) = (u16)vk;                /* VKey */
+        *(u32 *)(k + 8) = msg;                    /* Message */
+    }
+    for (i = 0; i < 8; i++) {
+        if (g_raw_reg[i].hwnd && g_raw_reg[i].usage_page == usage_page &&
+            (g_raw_reg[i].usage == usage || g_raw_reg[i].usage == 0)) {
+            target = g_raw_reg[i].hwnd;
+            break;
+        }
+    }
+    if (target) {
+        sl->hwnd = target;
+        w32k_post_message(target, 0x00FFu /* WM_INPUT */, 0,
+                          (i64)sl->data); /* HRAWINPUT points at the slot's RAWINPUT */
+    }
+}
+
+void win32k_input_raw_drain(void)
+{
+    u32 i;
+    for (i = 0; i < IN_RAW_SLOTS; i++) g_raw[i].seq = 0;
+}
+
+int win32k_input_register_raw(const void *list, u32 n, u32 cb)
+{
+    const u8 *p = (const u8 *)list;
+    u32 i, k;
+    win32k_input_init();
+    if (!list || cb < 16 || n == 0) return 0;
+    for (i = 0; i < n; i++) {
+        const u8 *d = p + (u64)i * cb;
+        u32 page = *(const u16 *)(d + 0), usage = *(const u16 *)(d + 2);
+        u32 flags = *(const u32 *)(d + 4);
+        u64 target = *(const u64 *)(d + 8);
+        if (target && !w32k_window_info(target, NULL, NULL, NULL, 0)) return 0;
+        for (k = 0; k < 8; k++)
+            if (g_raw_reg[k].hwnd && g_raw_reg[k].usage_page == page && g_raw_reg[k].usage == usage) break;
+        if (flags & 1u /* RIDEV_REMOVE */) {
+            if (k < 8) memset(&g_raw_reg[k], 0, sizeof(g_raw_reg[k]));
+            continue;
+        }
+        if (k == 8) {
+            for (k = 0; k < 8; k++) if (!g_raw_reg[k].hwnd) break;
+            if (k == 8) return 0;
+        }
+        g_raw_reg[k].hwnd = target; g_raw_reg[k].usage_page = page;
+        g_raw_reg[k].usage = usage; g_raw_reg[k].flags = flags;
+    }
+    return 1;
+}
+
+u32 win32k_input_raw_device_count(void) { return 2; } /* PS/2 keyboard + mouse */
+
+int win32k_input_raw_device_info(u32 idx, u32 cmd, void *out, u32 *pcb)
+{
+    static const char kb_name[] = "\\\\?\\ACPI#PNP0303#1";
+    static const char ms_name[] = "\\\\?\\ACPI#PNP0F13#1";
+    const char *nm;
+    u32 need, n;
+    win32k_input_init();
+    if (idx > 1 || !pcb) return -1;
+    if (cmd == 0x20000007u /* RIDI_DEVICENAME */) {
+        nm = idx == 0 ? ms_name : kb_name;
+        n = 0; while (nm[n]) n++;
+        need = n + 1;
+        if (!out || *pcb < need) { *pcb = need; return 0; }
+        memcpy(out, nm, need);
+        *pcb = need;
+        return (int)need;
+    }
+    if (cmd == 0x2000000bu /* RIDI_DEVICEINFO */) {
+        u8 *o = (u8 *)out;
+        if (!out || *pcb < 32) { *pcb = 32; return 0; }
+        memset(o, 0, 32);
+        *(u32 *)(o + 0) = 32;
+        if (idx == 0) {
+            *(u32 *)(o + 4) = 0; /* RIM_TYPEMOUSE */
+            *(u32 *)(o + 8) = 1; /* dwId */
+            *(u32 *)(o + 12) = 3; /* buttons */
+            *(u32 *)(o + 16) = 100; /* sample rate */
+        } else {
+            *(u32 *)(o + 4) = 1; /* RIM_TYPEKEYBOARD */
+            *(u32 *)(o + 8) = 0x4; /* dwType */
+            *(u32 *)(o + 12) = 0; /* subtype */
+            *(u32 *)(o + 16) = 0; /* mode */
+            *(u32 *)(o + 20) = 12; /* function keys */
+            *(u32 *)(o + 24) = 3; /* indicators */
+            *(u32 *)(o + 28) = 101; /* keys total */
+        }
+        *pcb = 32;
+        return 32;
+    }
+    if (cmd == 0x20000005u /* RIDI_PREPARSEDDATA */) {
+        *pcb = 0;
+        return 0;
+    }
+    return -1;
+}
+
+int win32k_input_get_raw_data(u64 hraw, u32 cmd, void *out, u32 *pcb, u32 *hdr_size)
+{
+    in_raw_slot_t *sl = NULL;
+    const u8 *src;
+    u32 i, need;
+    if (!pcb) return -1;
+    if (!hraw) { *pcb = 0; return 0; }
+    for (i = 0; i < IN_RAW_SLOTS; i++) {
+        const u8 *s = (const u8 *)(u64)hraw;
+        if (s >= g_raw[i].data && s < g_raw[i].data + IN_RAW_MAX && g_raw[i].seq) { sl = &g_raw[i]; break; }
+    }
+    if (!sl) return -1;
+    if (cmd == 0x10000005u /* RID_HEADER */) { src = sl->data; need = 24; }
+    else if (cmd == 0x10000003u /* RID_INPUT */) { src = sl->data; need = sl->size; }
+    else return -1;
+    if (hdr_size) *hdr_size = 24;
+    if (!out || *pcb < need) { *pcb = need; return 0; }
+    memcpy(out, src, need);
+    *pcb = need;
+    return (int)need;
+}
+
+int win32k_input_register_hotkey(u64 hwnd, u32 id, u32 mods, u32 vk)
+{
+    u32 i;
+    win32k_input_init();
+    if (!hwnd || !vk || !mods) return 0;
+    if (!w32k_window_info(hwnd, NULL, NULL, NULL, 0)) return 0;
+    for (i = 0; i < 32; i++)
+        if (g_hotkey[i].hwnd == hwnd && g_hotkey[i].id == id) return 0; /* already registered */
+    for (i = 0; i < 32; i++) {
+        if (!g_hotkey[i].hwnd) {
+            g_hotkey[i].hwnd = hwnd; g_hotkey[i].id = id;
+            g_hotkey[i].mods = mods; g_hotkey[i].vk = vk;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int win32k_input_unregister_hotkey(u64 hwnd, u32 id)
+{
+    u32 i;
+    win32k_input_init();
+    for (i = 0; i < 32; i++) {
+        if (g_hotkey[i].hwnd == hwnd && g_hotkey[i].id == id) {
+            memset(&g_hotkey[i], 0, sizeof(g_hotkey[i]));
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int win32k_input_track_mouse(u64 hwnd, const void *tme)
+{
+    const u8 *p = (const u8 *)tme;
+    u32 i, flags;
+    i32 hover = 0;
+    u64 track;
+    win32k_input_init();
+    if (!tme || *(const u32 *)p < 16) return 0;
+    flags = *(const u32 *)(p + 4);
+    track = *(const u64 *)(p + 8);
+    if (track) { hwnd = track; } else { track = hwnd; }
+    if (!hwnd || !w32k_window_info(hwnd, NULL, NULL, NULL, 0)) return 0;
+    if (*(const u32 *)p >= 20) hover = *(const i32 *)(p + 16);
+    for (i = 0; i < 16; i++) if (g_track[i].active && g_track[i].hwnd == hwnd) break;
+    if (i == 16) {
+        for (i = 0; i < 16; i++) if (!g_track[i].active) break;
+        if (i == 16) return 0;
+    }
+    g_track[i].hwnd = hwnd; g_track[i].flags = flags; g_track[i].hover_ms = hover;
+    g_track[i].enter_tick = w32k_get_tick_count(); g_track[i].active = 1;
+    return 1;
+}
+
+static void in_track_on_move(void)
+{
+    u32 i;
+    i32 l, t, r, b;
+    for (i = 0; i < 16; i++) {
+        int inside;
+        if (!g_track[i].active) continue;
+        if (!w32k_window_info(g_track[i].hwnd, NULL, NULL, NULL, 0)) { g_track[i].active = 0; continue; }
+        if (!w32k_window_get_rect(g_track[i].hwnd, &l, &t, &r, &b)) { g_track[i].active = 0; continue; }
+        inside = (g_mx >= l && g_mx < r && g_my >= t && g_my < b);
+        if (!inside) {
+            if (g_track[i].flags & 2u /* TME_LEAVE */)
+                w32k_post_message(g_track[i].hwnd, 0x02A3u /* WM_MOUSELEAVE */, 0, 0);
+            g_track[i].active = 0;
+        } else if ((g_track[i].flags & 1u /* TME_HOVER */) && g_track[i].hover_ms >= 0) {
+            if ((i32)(w32k_get_tick_count() - g_track[i].enter_tick) >= g_track[i].hover_ms) {
+                w32k_post_message(g_track[i].hwnd, 0x02A1u /* WM_MOUSEHOVER */, 0, 0);
+                g_track[i].flags &= ~1u;
+            }
+        }
+    }
+}
+
+/* ---------------- US keyboard translation ---------------- */
+static const u8 in_vk_scan[256] = {
+    [0x08]=0x0E,[0x09]=0x0F,[0x0D]=0x1C,[0x10]=0x2A,[0x11]=0x1D,[0x12]=0x38,
+    [0x1B]=0x01,[0x20]=0x39,[0x21]=0x49,[0x22]=0x51,[0x23]=0x4F,[0x24]=0x47,
+    [0x25]=0x4B,[0x26]=0x48,[0x27]=0x4D,[0x28]=0x50,[0x2D]=0x52,[0x2E]=0x53,
+    [0x30]=0x0B,[0x31]=0x02,[0x32]=0x03,[0x33]=0x04,[0x34]=0x05,[0x35]=0x06,
+    [0x36]=0x07,[0x37]=0x08,[0x38]=0x0A,[0x39]=0x09,[0x41]=0x1E,[0x42]=0x30,
+    [0x43]=0x2E,[0x44]=0x20,[0x45]=0x12,[0x46]=0x21,[0x47]=0x22,[0x48]=0x23,
+    [0x49]=0x17,[0x4A]=0x24,[0x4B]=0x25,[0x4C]=0x26,[0x4D]=0x32,[0x4E]=0x31,
+    [0x4F]=0x18,[0x50]=0x19,[0x51]=0x10,[0x52]=0x13,[0x53]=0x1F,[0x54]=0x14,
+    [0x55]=0x16,[0x56]=0x2F,[0x57]=0x11,[0x58]=0x2D,[0x59]=0x15,[0x5A]=0x2C,
+    [0x5B]=0x5B,[0x5C]=0x5C,[0x60]=0x52,[0x61]=0x4F,[0x62]=0x50,[0x63]=0x51,
+    [0x64]=0x4B,[0x65]=0x4C,[0x66]=0x4D,[0x67]=0x47,[0x68]=0x48,[0x69]=0x49,
+    [0x6A]=0x37,[0x6B]=0x4E,[0x6D]=0x4A,[0x6F]=0x35,[0x7B]=0x57,[0x7C]=0x58,
+    [0x7D]=0x59,[0x7E]=0x45,[0x90]=0x45,[0x91]=0x46
+};
+static u32 in_vk_char(u32 vk, int shift, int caps, int ctrl, int alt)
+{
+    if (ctrl && !alt) {
+        if (vk >= 'A' && vk <= 'Z') return vk - 'A' + 1;
+        return 0;
+    }
+    if (alt) return 0; /* AltGr not handled on US layout */
+    if (vk >= 'A' && vk <= 'Z') return (shift ^ caps) ? vk : (vk + 32);
+    if (vk >= '0' && vk <= '9') {
+        static const char sh[] = ")!@#$%^&*(";
+        return shift ? (u32)(u8)sh[vk - '0'] : vk;
+    }
+    switch (vk) {
+    case 0x20: return ' '; case 0x0D: return '\r'; case 0x08: return '\b'; case 0x09: return '\t'; case 0x1B: return 0x1B;
+    case 0xBA: return shift ? ':' : ';'; case 0xBB: return shift ? '+' : '=';
+    case 0xBC: return shift ? '<' : ','; case 0xBD: return shift ? '_' : '-';
+    case 0xBE: return shift ? '>' : '.'; case 0xBF: return shift ? '?' : '/';
+    case 0xC0: return shift ? '~' : '`'; case 0xDB: return shift ? '{' : '[';
+    case 0xDC: return shift ? '|' : '\\'; case 0xDD: return shift ? '}' : ']';
+    case 0xDE: return shift ? '"' : '\'';
+    case 0x6A: return shift ? '*' : '+'; case 0x6B: return shift ? '-' : '-'; case 0x6D: return shift ? '-' : '-';
+    case 0x6E: return shift ? '.' : '.'; case 0x6F: return shift ? '/' : '/'; case 0x60: return '0'; case 0x61: return '1';
+    case 0x62: return '2'; case 0x63: return '3'; case 0x64: return '4'; case 0x65: return '5'; case 0x66: return '6';
+    case 0x67: return '7'; case 0x68: return '8'; case 0x69: return '9';
+    default: return 0;
+    }
+}
+
+u32 win32k_map_virtual_key(u32 code, u32 map_type, u64 hkl)
+{
+    (void)hkl;
+    win32k_input_init();
+    if (map_type == 0u || map_type == 4u) return (code < 256) ? in_vk_scan[code] : 0;
+    if (map_type == 1u || map_type == 3u) {
+        u32 i;
+        for (i = 0; i < 256; i++) if (in_vk_scan[i] == code) return i;
+        return 0;
+    }
+    if (map_type == 2u) return in_vk_char(code, 0, 0, 0, 0);
+    return 0;
+}
+
+int win32k_to_unicode(u32 vk, u32 scan, const u8 *state, u16 *buf, int cch, u32 flags, u64 hkl)
+{
+    int shift = 0, caps = 0, ctrl = 0, alt = 0;
+    u32 ch;
+    (void)scan; (void)flags; (void)hkl;
+    if (!state) return 0;
+    shift = (state[0x10] & 0x80u) != 0;
+    ctrl = (state[0x11] & 0x80u) != 0;
+    alt = (state[0x12] & 0x80u) != 0;
+    caps = (state[0x14] & 0x01u) != 0;
+    ch = in_vk_char(vk, shift, caps, ctrl, alt);
+    if (!ch || !buf || cch <= 0) return 0;
+    buf[0] = (u16)ch;
+    return 1;
+}
+
 /* NtUserShowCursor(bShow): display counter semantics documented for ShowCursor.
  * The cursor is visible while the counter is >= 0; ShowCursor(FALSE) decrements
  * and ShowCursor(TRUE) increments, returning the new counter value. */
@@ -161,6 +502,21 @@ int win32k_input_show_cursor(int bshow)
         if (g_show_count > -0x7fff) g_show_count--;
     }
     return g_show_count;
+}
+
+u64 win32k_input_set_cursor(u64 hcur)
+{
+    u64 prev;
+    win32k_input_init();
+    prev = g_cursor_handle;
+    g_cursor_handle = hcur;
+    return prev;
+}
+
+u32 win32k_input_get_cursor(void)
+{
+    win32k_input_init();
+    return (u32)g_cursor_handle;
 }
 
 int win32k_input_cursor_visible(void)
@@ -182,6 +538,7 @@ int win32k_input_set_cursor_pos(i32 x, i32 y)
     if (x >= in_screen_w()) x = in_screen_w() - 1;
     if (y >= in_screen_h()) y = in_screen_h() - 1;
     g_mx = x; g_my = y;
+    g_last_input_tick = w32k_get_tick_count();
     return 1;
 }
 
@@ -189,9 +546,14 @@ void win32k_input_mouse_move(i32 x, i32 y)
 {
     u64 target;
     int ht = 0;
+    i32 oldx, oldy;
     win32k_input_init();
+    oldx = g_mx; oldy = g_my;
     win32k_input_set_cursor_pos(x, y);
     g_input_events++;
+    g_last_input_tick = w32k_get_tick_count();
+    in_raw_emit(0, 1, 2, 0, g_mx - oldx, g_my - oldy, 0, 0, 0, WM_MOUSEMOVE);
+    in_track_on_move();
     if (g_capture) {
         in_post_client_msg(g_capture, WM_MOUSEMOVE, in_btn_wparam());
         return;
@@ -233,6 +595,13 @@ void win32k_input_mouse_button(int btn, int down)
     int ht = 0;
     win32k_input_init();
     g_input_events++;
+    g_last_input_tick = w32k_get_tick_count();
+    {
+        u16 bf = (btn == 0) ? (down ? 0x0001u : 0x0002u)
+                : (btn == 1) ? (down ? 0x0004u : 0x0008u)
+                : (down ? 0x0010u : 0x0020u);
+        in_raw_emit(0, 1, 2, 0, 0, 0, bf, 0, 0, down ? 0x0201u : 0x0202u);
+    }
     if (btn == 0) g_btn_l = down ? 1 : 0;
     else if (btn == 1) g_btn_r = down ? 1 : 0;
     else g_btn_m = down ? 1 : 0;
@@ -308,6 +677,20 @@ void win32k_input_key_event(u32 vk, int down)
     win32k_input_init();
     if (vk >= IN_VK_MAX) return;
     g_input_events++;
+    g_last_input_tick = w32k_get_tick_count();
+    in_raw_emit(1, 1, 6, down ? 0u : 1u, 0, 0, 0, 0, vk, down ? WM_KEYDOWN : WM_KEYUP);
+    if (down) {
+        u32 mods = (g_key_down[0x11] ? 2u : 0u) | (g_key_down[0x10] ? 4u : 0u) |
+                   (g_key_down[0x12] ? 1u : 0u) | (g_key_down[0x5B] ? 8u : 0u);
+        u32 hi;
+        for (hi = 0; hi < 32; hi++) {
+            if (g_hotkey[hi].hwnd && g_hotkey[hi].vk == vk && (g_hotkey[hi].mods & 0xfu) == mods) {
+                w32k_post_message(g_hotkey[hi].hwnd, 0x0312u /* WM_HOTKEY */,
+                                  g_hotkey[hi].id, (i64)((vk << 16) | mods));
+                return;
+            }
+        }
+    }
     if (down) {
         int was_down = g_key_down[vk];
         g_key_down[vk] = 1;
@@ -448,6 +831,18 @@ int win32k_input_selftest(void)
                                   0, 120, 130, 60, 30, 0, 1);
     w32k_window_show(top, 5);
     if (!top || !child) ok = 0;
+
+    /* cursor handle / ShowCursor counter semantics (REA-aligned) */
+    if (win32k_input_get_cursor() != 0x70007F00u) ok = 0;
+    if (win32k_input_set_cursor(0x70007F01u) != 0x70007F00u) ok = 0;
+    if (win32k_input_get_cursor() != 0x70007F01u) ok = 0;
+    if (win32k_input_set_cursor(0x70007F00u) != 0x70007F01u) ok = 0;
+    {
+        int sc0 = win32k_input_show_count();
+        if (win32k_input_show_cursor(0) != sc0 - 1) ok = 0;
+        if (win32k_input_show_cursor(1) != sc0) ok = 0;
+        if (win32k_input_show_count() != sc0) ok = 0;
+    }
 
     /* cursor positioning */
     win32k_input_set_cursor_pos(333, 222);

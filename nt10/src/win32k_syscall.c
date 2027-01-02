@@ -170,6 +170,240 @@ extern u32 gdi_dc_get_pixel(u64 hdc, i32 x, i32 y);
 extern int gdi_dc_set_clip_client(u64 hdc, i32 l, i32 t, i32 r, i32 b);
 extern int gdi_dc_reset_clip(u64 hdc);
 
+/* ---- round30 externs: core/user/gdi/input/display additions ---- */
+extern u32 w32k_class_atom_by_name(const char *name);
+extern int w32k_class_name_by_atom(u32 atom, char *out, u32 cap);
+extern u32 w32k_class_info_ex(const char *name, u8 *out80);
+extern u64 w32k_class_get_long(u64 hwnd, i32 idx);
+extern u64 w32k_class_set_long(u64 hwnd, i32 idx, u64 val);
+extern int w32k_window_get_state_flags(u64 hwnd, u32 *flags);
+extern u32 w32k_window_state_flags(u64 hwnd);
+extern int w32k_window_set_region(u64 hwnd, u64 hrgn);
+extern int w32k_window_get_region(u64 hwnd, u64 *hrgn);
+extern int w32k_window_set_layered(u64 hwnd, u32 flags, u32 color, u32 alpha);
+extern int w32k_window_get_layered(u64 hwnd, u32 *flags, u32 *color, u32 *alpha);
+extern int w32k_window_set_display_affinity(u64 hwnd, u32 affinity);
+extern int w32k_window_get_display_affinity(u64 hwnd, u32 *affinity);
+extern u64 w32k_window_related(u64 hwnd, u32 cmd);
+extern int w32k_window_is_child_of(u64 parent, u64 hwnd);
+extern u32 w32k_window_count(void);
+extern int w32k_object_query(u64 h, char *name_out, u32 cap, u32 *type_out);
+extern int w32k_close_desktop(u64 desktop);
+extern int w32k_close_winsta(u64 winsta);
+extern u32 w32k_enum_top_windows_z(u64 desktop, u64 *out, u32 cap, int visible_only);
+extern u32 w32k_get_tick_count(void);
+
+extern u64 gdi_get_stock_object(int id);
+extern u32 gdi_count_objects(void);
+extern int gdi_get_region_data(u64 hrgn, u32 cb, void *out);
+extern int gdi_get_rgn_box(u64 hrgn, void *box);
+extern int gdi_get_current_pos(u64 hdc, i32 *x, i32 *y);
+extern u64 win32k_input_set_cursor(u64 hcur);
+extern u32 win32k_input_get_cursor(void);
+extern int gdi_set_rect_rgn(u64 hrgn, i32 l, i32 t, i32 r, i32 b);
+extern int gdi_is_region(u64 hrgn);
+extern int gdi_region_type(u64 hrgn);
+extern int gdi_create_region_from_data(u64 hrgn, const void *data, u32 size);
+extern int gdi_get_clip_box(u64 hdc, i32 *l, i32 *t, i32 *r, i32 *b);
+extern int gdi_get_clip_rgn(u64 hdc, u64 hrgn);
+extern int gdi_select_clip_rgn(u64 hdc, u64 hrgn, int mode);
+extern u64 gdi_create_palette(const void *logpal, u32 plen);
+extern int gdi_palette_lookup(u64 hpal, u32 *idx);
+extern int gdi_get_palette_entries(u64 hpal, u32 start, u32 count, void *out);
+extern int gdi_set_palette_entries(u64 hpal, u32 start, u32 count, const void *in);
+extern int gdi_delete_palette(u64 hpal);
+extern u64 gdi_create_bitmap_bits(i32 w, i32 h, u32 planes, u32 bpp, const void *bits);
+extern int gdi_get_bitmap_bits(u64 hbmp, u32 cb, void *out);
+extern int gdi_get_dibits(u64 hdc, u64 hbmp, u32 start, u32 lines, void *bits, const void *bmi, u32 usage);
+extern int gdi_set_dibits(u64 hdc, u64 hbmp, u32 start, u32 lines, const void *bits, const void *bmi, u32 usage);
+extern int gdi_set_dibits_to_device(u64 hdc, i32 x, i32 y, i32 w, i32 h, i32 xs, i32 ys,
+                                    u32 start, u32 lines, const void *bits, const void *bmi, u32 usage);
+extern int gdi_stretch_dibits(u64 hdc, i32 x, i32 y, i32 w, i32 h, i32 xs, i32 ys, i32 ws, i32 hs,
+                              const void *bits, const void *bmi, u32 usage, u32 rop);
+extern int gdi_stretch_blt(u64 hdc_dst, i32 x, i32 y, i32 w, i32 h,
+                           u64 hdc_src, i32 xs, i32 ys, i32 ws, i32 hs, u32 rop);
+extern int gdi_alpha_blend(u64 hdc_dst, i32 x, i32 y, i32 w, i32 h,
+                           u64 hdc_src, i32 xs, i32 ys, i32 ws, i32 hs, const void *blend);
+extern int gdi_create_brush_indirect(const void *lb);
+extern int gdi_create_pen_indirect(const void *lp);
+extern int gdi_create_font_indirect(const void *lf);
+extern int gdi_get_object(u64 handle, i32 cb, void *out);
+extern int gdi_get_object_type(u64 handle);
+extern u64 gdi_get_current_object(u64 hdc, u32 type);
+extern u64 gdi_create_display_dc(void);
+extern int gdi_set_rop2(u64 hdc, u32 rop);
+extern int gdi_set_stretch_mode(u64 hdc, u32 mode);
+extern int gdi_set_poly_fill(u64 hdc, u32 mode);
+extern int gdi_set_graphics_mode(u64 hdc, u32 mode);
+extern int gdi_set_miter_limit(u64 hdc, u32 limit);
+extern int gdi_set_arc_direction(u64 hdc, u32 dir);
+extern int gdi_set_brush_org(u64 hdc, i32 x, i32 y, i32 *ox, i32 *oy);
+extern u32 gdi_set_dc_brush_color(u64 hdc, u32 color);
+extern u32 gdi_set_dc_pen_color(u64 hdc, u32 color);
+extern int gdi_set_world_transform(u64 hdc, const void *xform, u32 mode);
+extern int gdi_get_world_transform(u64 hdc, void *xform);
+extern int gdi_begin_path(u64 hdc);
+extern int gdi_end_path(u64 hdc);
+extern int gdi_close_figure(u64 hdc);
+extern int gdi_fill_path(u64 hdc);
+extern int gdi_stroke_path(u64 hdc);
+extern int gdi_stroke_and_fill_path(u64 hdc);
+
+extern u32 win32k_input_last_tick(void);
+extern int win32k_input_register_raw(const void *list, u32 n, u32 cb);
+extern u32 win32k_input_raw_device_count(void);
+extern int win32k_input_raw_device_info(u32 idx, u32 cmd, void *out, u32 *pcb);
+extern int win32k_input_get_raw_data(u64 hraw, u32 cmd, void *out, u32 *pcb, u32 *hdr_size);
+extern int win32k_input_register_hotkey(u64 hwnd, u32 id, u32 mods, u32 vk);
+extern int win32k_input_unregister_hotkey(u64 hwnd, u32 id);
+extern int win32k_input_track_mouse(u64 hwnd, const void *tme);
+extern u32 win32k_map_virtual_key(u32 code, u32 map_type, u64 hkl);
+extern int win32k_to_unicode(u32 vk, u32 scan, const u8 *state, u16 *buf, int cch, u32 flags, u64 hkl);
+
+/* ---- round30 global Win32k state (clipboard/messages/WinEvent hooks/DPI) ---- */
+#define WS_CLIP_SLOTS 32
+#define WS_MSG_SLOTS 32
+#define WS_EVENT_HOOKS 16
+#define WS_LISTENERS 8
+typedef struct { u32 fmt; u64 mem; } ws_clip_ent_t;
+typedef struct { u32 in_use; u32 min, max; u64 proc; u64 hmod; u32 pid, tid, flags; } ws_evhook_t;
+static ws_clip_ent_t g_clip_ent[WS_CLIP_SLOTS];
+static u32 g_clip_n;
+static int g_clip_open;
+static u64 g_clip_owner;
+static u32 g_clip_seq = 0;
+static u64 g_clip_listeners[WS_LISTENERS];
+static char g_clip_fmt_names[WS_CLIP_SLOTS][64];
+static u32 g_clip_fmt_n;
+static char g_msg_names[WS_MSG_SLOTS][64];
+static u32 g_msg_n;
+static ws_evhook_t g_evhook[WS_EVENT_HOOKS];
+static u32 g_dpi_aware;
+
+static int ws_ascii_ieq(const char *a, const char *b)
+{
+    int i = 0;
+    if (!a || !b) return 0;
+    while (a[i] && b[i]) {
+        char x = a[i], y = b[i];
+        if (x >= 'A' && x <= 'Z') x = (char)(x + 32);
+        if (y >= 'A' && y <= 'Z') y = (char)(y + 32);
+        if (x != y) return 0;
+        i++;
+    }
+    return a[i] == 0 && b[i] == 0;
+}
+
+static void ws_clip_notify(void)
+{
+    u32 i;
+    for (i = 0; i < WS_LISTENERS; i++) {
+        if (!g_clip_listeners[i]) continue;
+        if (!w32k_window_info(g_clip_listeners[i], NULL, NULL, NULL, 0)) { g_clip_listeners[i] = 0; continue; }
+        w32k_post_message(g_clip_listeners[i], 0x031Du /* WM_CLIPBOARDUPDATE */, 0, 0);
+    }
+}
+
+static u32 ws_register_clip_format_ascii(const char *name)
+{
+    u32 i;
+    if (!name || !name[0]) return 0;
+    for (i = 0; i < g_clip_fmt_n; i++)
+        if (ws_ascii_ieq(g_clip_fmt_names[i], name)) return 0xC000u + i;
+    if (g_clip_fmt_n >= WS_CLIP_SLOTS) return 0;
+    {
+        u32 k = 0;
+        while (k + 1 < 64 && name[k]) { g_clip_fmt_names[g_clip_fmt_n][k] = name[k]; k++; }
+        g_clip_fmt_names[g_clip_fmt_n][k] = 0;
+    }
+    return 0xC000u + (g_clip_fmt_n++);
+}
+
+static u32 ws_register_window_msg_ascii(const char *name)
+{
+    u32 i, k;
+    if (!name || !name[0]) return 0;
+    for (i = 0; i < g_msg_n; i++)
+        if (ws_ascii_ieq(g_msg_names[i], name)) return 0xC000u + i;
+    if (g_msg_n >= WS_MSG_SLOTS) return 0;
+    k = 0;
+    while (k + 1 < 64 && name[k]) { g_msg_names[g_msg_n][k] = name[k]; k++; }
+    g_msg_names[g_msg_n][k] = 0;
+    return 0xC000u + (g_msg_n++);
+}
+
+static u64 ws_clip_get(u32 fmt)
+{
+    u32 i;
+    for (i = 0; i < g_clip_n; i++) if (g_clip_ent[i].fmt == fmt) return g_clip_ent[i].mem;
+    return 0;
+}
+
+static int ws_clip_has(u32 fmt) { return ws_clip_get(fmt) != 0; }
+
+static int ws_clip_set(u32 fmt, u64 mem)
+{
+    u32 i;
+    if (!g_clip_open || !fmt || !mem) return 0;
+    for (i = 0; i < g_clip_n; i++)
+        if (g_clip_ent[i].fmt == fmt) { g_clip_ent[i].mem = mem; g_clip_seq++; ws_clip_notify(); return 1; }
+    if (g_clip_n >= WS_CLIP_SLOTS) return 0;
+    g_clip_ent[g_clip_n].fmt = fmt; g_clip_ent[g_clip_n].mem = mem; g_clip_n++;
+    /* keep formats sorted (EnumClipboardFormats returns ascending order) */
+    for (i = g_clip_n - 1; i > 0 && g_clip_ent[i].fmt < g_clip_ent[i - 1].fmt; i--) {
+        ws_clip_ent_t t = g_clip_ent[i]; g_clip_ent[i] = g_clip_ent[i - 1]; g_clip_ent[i - 1] = t;
+    }
+    g_clip_seq++;
+    ws_clip_notify();
+    return 1;
+}
+
+/* parse UNICODE_STRING (x64) or NUL wide string into ascii; returns len */
+static int ws_unicode_to_ascii(u64 p, char *out, u32 cap)
+{
+    u32 i = 0, n = 0;
+    const u16 *w = NULL;
+    if (!p) { if (out && cap) out[0] = 0; return 0; }
+    if (p < 0x10000u) {
+        /* class atom passed directly */
+        char tmp[64];
+        if (w32k_class_name_by_atom((u32)p, tmp, sizeof(tmp))) {
+            u32 k = 0;
+            if (out && cap) { while (k + 1 < cap && tmp[k]) { out[k] = tmp[k]; k++; } out[k] = 0; }
+            return (int)k;
+        }
+        if (out && cap) out[0] = 0;
+        return 0;
+    }
+    /* UNICODE_STRING: Length(0) MaximumLength(2) pad(4) Buffer(8) */
+    if (*(const u16 *)(p + 0) <= 512 && *(const u64 *)(p + 8)) {
+        u32 len = *(const u16 *)(p + 0) / 2;
+        w = *(const u16 *const *)(p + 8);
+        if (out && cap) {
+            while (i < len && n + 1 < cap && w[i]) { out[n++] = (w[i] < 128) ? (char)w[i] : '?'; i++; }
+            out[n] = 0;
+        }
+        return (int)n;
+    }
+    /* plain NUL-terminated wide string */
+    w = (const u16 *)p;
+    if (out && cap) {
+        while (n + 1 < cap && w[n]) { out[n] = (w[n] < 128) ? (char)w[n] : '?'; n++; }
+        out[n] = 0;
+    }
+    return (int)n;
+}
+
+static int ws_wr_wide(u64 out, const char *ascii, u32 cap)
+{
+    u32 i = 0;
+    u16 *w = (u16 *)out;
+    if (!out || !cap) return 0;
+    while (i + 1 < cap && ascii && ascii[i]) { w[i] = (u16)(u8)ascii[i]; i++; }
+    w[i] = 0;
+    return (int)i;
+}
+
 static u32 g_ws_calls, g_ws_unhandled, g_ws_last_nr;
 static int g_ws_installed;
 static int g_ws_inited;
@@ -300,14 +534,38 @@ static u64 ws_set_window_long(u64 hwnd, i32 index, u64 val)
     return old;
 }
 
+static void ws_find_name(u64 ptr, char *out, u32 cap)
+{
+    const u8 *p = (const u8 *)ptr;
+    u32 i, len, max;
+    out[0] = 0;
+    if (!ptr) return;
+    /* Real NtUserFindWindowEx takes PUNICODE_STRING for class/title.
+     * Detect a valid UNICODE_STRING header (Length <= MaximumLength, canonical
+     * Buffer pointer) and convert from UTF-16; otherwise keep the legacy
+     * NUL-terminated ASCII path used by older in-kernel selftests/callers. */
+    if (ptr >= 0x10000u) {
+        len = *(const u16 *)(p + 0);
+        max = *(const u16 *)(p + 2);
+        if (len <= max && max <= 0x200u && len >= 2 && (len & 1u) == 0) {
+            u64 buf = *(const u64 *)(p + 8);
+            if (buf >= 0x10000u) {
+                ws_wcs_to_ascii(buf, out, cap, (i32)(len / 2));
+                return;
+            }
+        }
+    }
+    for (i = 0; i + 1 < cap && p[i]; i++) out[i] = (char)p[i];
+    out[i] = 0;
+}
 static u64 ws_find_window(u64 parent, u64 after, u64 clsptr, u64 titleptr)
 {
     u64 wins[128];
-    u32 n, i, start = 0, found_after = (after == 0);
-    const char *cls = 0, *title = 0, *pcls = 0, *ptitle = 0;
-    const char *want_cls = clsptr ? (const char *)clsptr : NULL;
-    const char *want_title = titleptr ? (const char *)titleptr : NULL;
-    u64 wparent = 0;
+    u32 n, i, found_after = (after == 0);
+    const char *pcls = 0, *ptitle = 0;
+    char cls[64], title[64];
+    ws_find_name(clsptr, cls, sizeof(cls));
+    ws_find_name(titleptr, title, sizeof(title));
     n = w32k_enum_desktop_windows(w32k_current_desktop(), wins, 128);
     for (i = 0; i < n; i++) {
         u64 p = 0;
@@ -318,9 +576,8 @@ static u64 ws_find_window(u64 parent, u64 after, u64 clsptr, u64 titleptr)
         }
         if (parent == 0) { if (p != 0) continue; }
         else { if (p != parent) continue; }
-        if (want_cls && want_cls[0] && !ws_streq(want_cls, pcls)) continue;
-        if (want_title && want_title[0] && !ws_streq(want_title, ptitle)) continue;
-        (void)cls; (void)title; (void)start; (void)wparent;
+        if (cls[0] && !ws_streq(cls, pcls)) continue;
+        if (title[0] && !ws_streq(title, ptitle)) continue;
         return wins[i];
     }
     return 0;
@@ -349,10 +606,6 @@ static u64 ws_user_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 
     }
     case 0x1022: /* NtUserGetProcessWindowStation() */
         return w32k_current_winsta();
-    case 0x1055: { /* NtUserGetClipboardSequenceNumber() */
-        static u32 seq = 0;
-        return (u64)seq;
-    }
     case 0x1058: { /* NtUserGetKeyboardLayoutList(n, list) */
         if (a2 && a1) ((u32 *)a2)[0] = 0x04090409u; /* en-US HKL */
         return 1;
@@ -364,8 +617,8 @@ static u64 ws_user_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 
     }
     case 0x13b1: /* NtUserChildWindowFromPointEx(hwnd, x, y, flags) */
         return w32k_child_window_from_point_ex(a1, (i32)a2, (i32)a3, (u32)a4);
-    case 0x13fe: /* NtUserGetCursor() -> stock arrow handle */
-        return 1;
+    case 0x13fe: /* NtUserGetCursor() -> current cursor handle (NULL if SetCursor(NULL)) */
+        return (u64)win32k_input_get_cursor();
     case 0x1108: /* NtUserPaintDesktop(hdc): composite display */
         win32k_display_composite();
         return 1;
@@ -642,9 +895,11 @@ static u64 ws_user_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 
     }
     case 0x108e: /* NtUserSetThreadDesktop(desk) */
         return (u64)w32k_set_thread_desktop(w32k_get_current_tid(), a1);
-    case 0x10a0: { /* NtUserOpenDesktop(name ascii, flags, access, inherit) */
+    case 0x10a0: { /* NtUserOpenDesktop(wide name, flags, access, inherit) */
+        char dnm[64];
         if (!a1) return 0;
-        return w32k_desktop_by_name(0, (const char *)a1);
+        ws_wcs_to_ascii(a1, dnm, sizeof(dnm), -1);
+        return w32k_desktop_by_name(0, dnm);
     }
     case 0x13bb: /* NtUserCreateDesktopEx */
         return 0;
@@ -715,12 +970,15 @@ static u64 ws_user_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 
         }
         return 0;
     }
-    case 0x1089: /* SetWindowsHookEx */ return 1;
-    case 0x106e: /* UnhookWindowsHookEx */ return 1;
+    case 0x1089: /* SetWindowsHookEx: handled by nt10_user32 ring hook table; kernel returns 0 */
+        return 0;
+    case 0x106e: /* UnhookWindowsHookEx (win32k hook chain not used; our user32 handles ring table) */
+        return 0;
     case 0x101e: /* CallNextHookEx */ return 0;
-    case 0x10ad: /* CloseWindowStation */ return 1;
-    case 0x10a1: /* SetProcessWindowStation */ return 1;
-    case 0x101a: /* SetCursor */ return 0;
+    case 0x10a1: /* SetProcessWindowStation: only current station in NT10 single-session */
+        return w32k_current_winsta() == a1 ? 1u : 0u;
+    case 0x101a: /* SetCursor(hcur) -> previous cursor handle */
+        return win32k_input_set_cursor(a1);
     case 0x10ea: { /* EnumDisplayDevices(dev, idx, dd, flags) */
         u32 idx = (u32)a2;
         u8 *dd = (u8 *)a3;
@@ -850,6 +1108,313 @@ static u64 ws_user_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 
         return (u64)explorer_showcase((u32)a1);
     case 0x1F3C: /* Serial RLE dump of primary software surface (tag) */
         return (u64)win32k_display_dump_serial((u32)a1);
+    /* ================= round30 USER syscalls (Edge dependency completion) ================= */
+    case 0x102d: /* NtUserNotifyWinEvent(event, hwnd, idObject, idChild) */
+    {
+        u32 i;
+        for (i = 0; i < WS_EVENT_HOOKS; i++) {
+            if (g_evhook[i].in_use && (u32)a1 >= g_evhook[i].min && (u32)a1 <= g_evhook[i].max)
+                g_evhook[i].flags |= 0x80000000u; /* observed: callback delivery is done by user-mode hook table */
+        }
+        return 1;
+    }
+    case 0x102f: return ws_clip_has((u32)a1) ? 1u : 0u;             /* IsClipboardFormatAvailable */
+    case 0x1037: { /* RegisterWindowMessageW */
+        char nm[64];
+        ws_wcs_to_ascii(a1, nm, sizeof(nm), -1);
+        return ws_register_window_msg_ascii(nm);
+    }
+    case 0x1055: return g_clip_seq;                                 /* GetClipboardSequenceNumber */
+    case 0x105a: return win32k_map_virtual_key((u32)a1, (u32)a2, a3); /* MapVirtualKeyEx */
+    case 0x105e: { /* PostThreadMessage: tid 0 = current thread (used by PostQuitMessage) */
+        u32 tid = (u32)a1;
+        if (!tid) tid = w32k_get_current_tid();
+        return (u64)w32k_post_thread_message(tid, 0, (u32)a2, a3, (i64)a4);
+    }
+    case 0x106a: { /* NtUserGetObjectInformation(h, nIndex, pv, nLen, lpnNeeded) */
+        char name[64]; u32 type = 0, need = 0, i;
+        if (!w32k_object_query(a1, name, sizeof(name), &type)) return 0;
+        if ((u32)a2 == 1u) { /* UOI_FLAGS: USEROBJECTFLAGS {fInherit,fReserved,dwFlags} */
+            u8 fl[12]; memset(fl, 0, sizeof(fl));
+            *(u32 *)(fl + 8) = 0;
+            need = 12;
+            if (!a3 || (u32)a4 < need) { ws_wr_u32(a5, need); return 0; }
+            memcpy((void *)a3, fl, 12);
+        } else if ((u32)a2 == 2u) { /* UOI_NAME */
+            u32 n = 0; while (name[n]) n++;
+            need = (n + 1) * 2;
+            if (!a3 || (u32)a4 < need) { ws_wr_u32(a5, need); return 0; }
+            ws_wr_wide(a3, name, a4 / 2);
+        } else if ((u32)a2 == 3u) { /* UOI_TYPE */
+            const char *tn = (type == 1) ? "WindowStation" : "Desktop";
+            u32 n = 0; while (tn[n]) n++;
+            need = (n + 1) * 2;
+            if (!a3 || (u32)a4 < need) { ws_wr_u32(a5, need); return 0; }
+            ws_wr_wide(a3, tn, a4 / 2);
+        } else return 0;
+        ws_wr_u32(a5, need);
+        (void)i;
+        return 1;
+    }
+    case 0x10b1: { /* NtUserGetClassInfoEx(hinst, UNICODE_STRING*, WNDCLASSEXW*, menuOut, bAnsi) */
+        char nm[64];
+        ws_unicode_to_ascii(a2, nm, sizeof(nm));
+        if (!nm[0]) return 0;
+        if (a4) ws_wr_u64(a4, 0);
+        return w32k_class_info_ex(nm, (u8 *)a3);
+    }
+    case 0x10b8: /* NtUserSetClassLong(hwnd, idx, val, ansi) */
+    case 0x1522: /* NtUserSetClassLongPtr(hwnd, idx, val) */
+        return w32k_class_set_long(a1, (i32)a2, a3);
+    case 0x10c2: { int was = g_clip_open; g_clip_open = 0; g_clip_owner = 0; return was ? 1u : 0u; }
+    case 0x10c3: /* OpenClipboard(hwnd) */
+        if (a1 && !w32k_window_info(a1, NULL, NULL, NULL, 0)) return 0;
+        g_clip_open = 1; g_clip_owner = a1; return 1;
+    case 0x10c4: return (u64)ws_clip_set((u32)a1, a2);            /* SetClipboardData */
+    case 0x10ce: { /* NtUserTrackMouseEvent: accepts (tme*) or (hwnd, tme*) */
+        u64 hwnd = 0; const void *tme = NULL;
+        if (a2) { hwnd = a1; tme = (const void *)a2; }
+        else { tme = (const void *)a1; if (a1) hwnd = *(const u64 *)((const u8 *)a1 + 8); }
+        return (u64)win32k_input_track_mouse(hwnd, tme);
+    }
+    case 0x10dc: { /* GetClipboardFormatName(format, outW, cch) */
+        u32 i = (u32)a1 - 0xC000u;
+        if ((u32)a1 < 0xC000u || i >= g_clip_fmt_n) return 0;
+        return (u64)ws_wr_wide(a2, g_clip_fmt_names[i], (u32)a3);
+    }
+    case 0x10df: { /* AttachThreadInput */
+        static u8 s_attach[8][8];
+        u32 x = (u32)a1, y = (u32)a2;
+        if (x >= 8 || y >= 8 || x == y) return 0;
+        s_attach[x][y] = s_attach[y][x] = (u8)(a3 ? 1 : 0);
+        return 1;
+    }
+    case 0x10e7: return 530; /* GetCaretBlinkTime */
+    case 0x10eb: /* EmptyClipboard */
+        if (!g_clip_open) return 0;
+        memset(g_clip_ent, 0, sizeof(g_clip_ent)); g_clip_n = 0;
+        g_clip_seq++; ws_clip_notify(); return 1;
+    case 0x10ec: return ws_clip_get((u32)a1);                      /* GetClipboardData */
+    case 0x10f7: { /* direct NtUserSetWinEventHook (<=6 args; 7th arg via 0x1F4C) */
+        u32 i;
+        for (i = 0; i < WS_EVENT_HOOKS; i++) if (!g_evhook[i].in_use) {
+            g_evhook[i].in_use = 1; g_evhook[i].min = (u32)a1; g_evhook[i].max = (u32)a2;
+            g_evhook[i].hmod = a3; g_evhook[i].proc = a4; g_evhook[i].pid = (u32)a5;
+            g_evhook[i].tid = (u32)a6; g_evhook[i].flags = 0;
+            return 0xE000u + i;
+        }
+        return 0;
+    }
+    case 0x10f8: { /* UnhookWinEvent */
+        u32 i = (u32)a1 - 0xE000u;
+        if ((u32)a1 < 0x70000000u && (u32)a1 >= 0xE000u && i < WS_EVENT_HOOKS && g_evhook[i].in_use) {
+            memset(&g_evhook[i], 0, sizeof(g_evhook[i])); return 1;
+        }
+        return 0;
+    }
+    case 0x1102: return g_clip_n;                                  /* CountClipboardFormats */
+    case 0x139b: { /* AddClipboardFormatListener */
+        u32 i;
+        if (!a1 || !w32k_window_info(a1, NULL, NULL, NULL, 0)) return 0;
+        for (i = 0; i < WS_LISTENERS; i++) {
+            if (g_clip_listeners[i] == a1) return 1;
+            if (!g_clip_listeners[i]) { g_clip_listeners[i] = a1; return 1; }
+        }
+        return 0;
+    }
+    case 0x14b2: { /* RemoveClipboardFormatListener */
+        u32 i;
+        for (i = 0; i < WS_LISTENERS; i++) if (g_clip_listeners[i] == a1 && a1) {
+            g_clip_listeners[i] = 0; return 1;
+        }
+        return 0;
+    }
+    case 0x13ef: { /* FlashWindowEx -> real caption flash state via WM_NCPAINT + timer-free flag */
+        const u8 *p = (const u8 *)a1;
+        u32 flags; u64 hwnd;
+        if (!p || *(const u32 *)p < 20) return 0;
+        hwnd = *(const u64 *)(p + 8); flags = *(const u32 *)(p + 16);
+        if (!w32k_window_info(hwnd, NULL, NULL, NULL, 0)) return 0;
+        w32k_post_message(hwnd, 0x0085u /* WM_NCACTIVATE */, 2, 0); /* flash marker for display */
+        return (flags & 0xCu) ? 0u : 1u; /* FLASHW_STOP returns previous flash state */
+    }
+    case 0x1404: /* GetDisplayConfigBufferSizes: 1 path (source+target modes = 2) */
+        ws_wr_u32(a2, 1); ws_wr_u32(a3, 2); return 0; /* ERROR_SUCCESS */
+    case 0x140b: { /* GetGuiResources */
+        if (a1 != 0 && a1 != (u64)-1) return 0;
+        if ((u32)a2 == 0u) return gdi_count_objects();    /* GR_GDIOBJECTS */
+        if ((u32)a2 == 1u) return w32k_window_count();    /* GR_USEROBJECTS */
+        return 0;
+    }
+    case 0x1417: return 0x04090409u;                               /* GetKeyboardLayout */
+    case 0x1418: ws_wr_wide(a1, "00000409", 9); return 1;         /* GetKeyboardLayoutNameW: BOOL */
+    case 0x1419: /* GetLayeredWindowAttributes(hwnd, pcrKey, pbalpha, pdwFlags) */
+        return (u64)w32k_window_get_layered(a1, (u32 *)a4, (u32 *)a2, (u32 *)a3);
+    case 0x1422: case 0x1428: case 0x142a: case 0x142d:
+    case 0x1423: case 0x1424: case 0x1425: case 0x1426: case 0x1427:
+    case 0x1429: case 0x142b: case 0x142c:
+        /* No digitizer/touch pointer device on the QEMU PS/2 machine: report an
+         * empty pointer device set (honest hardware state, not a stub success). */
+        if (nr == 0x1428 && a1) ws_wr_u32(a1, 0);
+        return (nr == 0x1428) ? 1u : 0u;
+    case 0x1434: /* GetRawInputBuffer: no buffered (non-WM_INPUT) queue */
+        if (a2) ws_wr_u32(a2, 0);
+        return 0;
+    case 0x1435: { /* GetRawInputData(hRawInput, cmd, data, pcb, hdrSize) */
+        u32 cb = ws_rd_u32(a4), hdr = 0;
+        int r = win32k_input_get_raw_data(a1, (u32)a2, (void *)a3, &cb, &hdr);
+        if (a4) ws_wr_u32(a4, cb);
+        if (a5) ws_wr_u32(a5, hdr);
+        return (u64)(u32)r;
+    }
+    case 0x1436: { /* GetRawInputDeviceInfo(hDevice, cmd, data, pcb) */
+        u32 idx = (a1 == 0x00050001u) ? 1u : (a1 == 0x00050002u) ? 0u : ((u32)a1 & 1u);
+        u32 cb = ws_rd_u32(a4);
+        int r = win32k_input_raw_device_info(idx, (u32)a2, (void *)a3, &cb);
+        if (a4) ws_wr_u32(a4, cb);
+        return (u64)(u32)r;
+    }
+    case 0x1437: { /* GetRawInputDeviceList */
+        u32 cap;
+        if ((u32)a3 != 16u) return (u64)(u32)-1;
+        if (!a1) { if (a2) ws_wr_u32(a2, 2); return 2; }
+        cap = a2 ? ws_rd_u32(a2) : 0;
+        if (cap < 2) { if (a2) ws_wr_u32(a2, 2); return (u64)(u32)-1; }
+        memset((void *)a1, 0, 32);
+        *(u64 *)(a1 + 0) = 0x00050001u; *(u32 *)(a1 + 8) = 1;   /* keyboard */
+        *(u64 *)(a1 + 16) = 0x00050002u; *(u32 *)(a1 + 24) = 0;  /* mouse */
+        if (a2) ws_wr_u32(a2, 2);
+        return 2;
+    }
+    case 0x1447: return (u64)w32k_window_get_display_affinity(a1, (u32 *)a2);
+    case 0x144c: { /* NtUserGetWindowRgnEx(hwnd, hrgn) */
+        u64 rgn = 0;
+        if (!w32k_window_get_region(a1, &rgn)) return 0;
+        if (!rgn) return 1; /* NULLREGION */
+        if (!gdi_combine_rgn(a2, rgn, 0, 5 /* RGN_COPY */)) return 0;
+        return (u64)gdi_region_type(rgn);
+    }
+    case 0x10be: { /* NtUserSetWindowRgn(hwnd, hrgn, bRedraw) */
+        if (a2 && !gdi_is_region(a2)) return 0;
+        if (!w32k_window_set_region(a1, a2)) return 0;
+        if (a3) { w32k_window_invalidate(a1, 0, 0, 0, 0, 1); }
+        return 1;
+    }
+    case 0x1490: { /* PrintWindow(hwnd, hdcBlt, flags) */
+        u64 src_dc; i32 l, t, r, b, cl, ct, cr, cb;
+        u32 flags = (u32)a3;
+        if (!w32k_window_get_rect(a1, &l, &t, &r, &b)) return 0;
+        src_dc = win32k_display_window_dc(a1);
+        if (!src_dc || !a2) return 0;
+        if (flags & 1u /* PW_CLIENTONLY */) {
+            if (!w32k_window_client_rect(a1, &cl, &ct, &cr, &cb) || cr <= cl || cb <= ct) return 0;
+            return (u64)gdi_dc_bitblt(a2, 0, 0, cr - cl, cb - ct, src_dc, cl - l, ct - t);
+        }
+        if (r <= l || b <= t) return 0;
+        return (u64)gdi_dc_bitblt(a2, 0, 0, r - l, b - t, src_dc, 0, 0);
+    }
+    case 0x14a0: return (u64)win32k_input_register_hotkey(a1, (u32)a2, (u32)a3, (u32)a4);
+    case 0x14a4: return (u64)win32k_input_register_raw((const void *)a1, (u32)a2, (u32)a3);
+    case 0x14da: { /* SetLayeredWindowAttributes(hwnd, color, alpha, flags) */
+        u32 ex = 0, flags = (u32)a4;
+        if (!w32k_window_get_exstyle(a1, &ex) || !(ex & 0x00080000u /* WS_EX_LAYERED */)) return 0;
+        if (!flags || (flags & ~3u)) return 0;
+        if ((flags & 2u) && (u32)a3 > 255u) return 0;
+        return (u64)w32k_window_set_layered(a1, flags, (u32)a2, (u32)a3);
+    }
+    case 0x14f6: return (u64)w32k_window_set_display_affinity(a1, (u32)a2);
+    case 0x150e: return (u64)win32k_input_unregister_hotkey(a1, (u32)a2);
+    case 0x151e: { /* WindowFromDC */
+        u64 wins[128]; u32 n, i;
+        if (a1 == win32k_display_primary_dc()) return explorer_hwnd_progman();
+        n = w32k_enum_desktop_windows(w32k_current_desktop(), wins, 128);
+        for (i = 0; i < n; i++) if (win32k_display_window_dc(wins[i]) == a1) return wins[i];
+        return 0;
+    }
+    /* ---- round30 private USER bridge ---- */
+    case 0x1F40: { /* SetWindowPos descriptor (8-byte slots): hwnd, after, x, y, cx, cy, flags */
+        const u64 *d = (const u64 *)a1;
+        if (!d) return 0;
+        return (u64)w32k_user_set_window_pos(d[0], (i32)d[2], (i32)d[3], (i32)d[4], (i32)d[5],
+                                             (u32)d[6], d[1]);
+    }
+    case 0x1F41: { /* ToUnicodeEx descriptor (8-byte slots): vk, scan, state*, buf*, cch, flags, hkl */
+        const u64 *d = (const u64 *)a1;
+        if (!d) return 0;
+        return (u64)(i64)win32k_to_unicode((u32)d[0], (u32)d[1], (const u8 *)d[2], (u16 *)d[3],
+                                           (i32)d[4], (u32)d[5], d[6]);
+    }
+    case 0x1F42: { /* EnumHwnds(mode, arg, out, cap): mode0 top-level, 1 children, 2 thread */
+        u32 mode = (u32)a1, n = 0, i, cap = (u32)a4;
+        u64 tmp[128];
+        if (cap > 128) cap = 128;
+        if (mode == 0) n = w32k_enum_top_windows_z(w32k_current_desktop(), tmp, 128, 0);
+        else if (mode == 1) n = w32k_enum_children(a2, tmp, 128);
+        else if (mode == 2) {
+            u64 all[128]; u32 na = w32k_enum_desktop_windows(w32k_current_desktop(), all, 128);
+            for (i = 0; i < na; i++)
+                if (w32k_window_thread(all[i]) == (u32)a2) tmp[n++] = all[i];
+        }
+        for (i = 0; i < n && i < cap; i++) ws_wr_u64(a3 + (u64)i * 8, tmp[i]);
+        return n;
+    }
+    case 0x1F43: return w32k_window_related(a1, (u32)a2);
+    case 0x1F44: { u32 f = 0; if (!w32k_window_get_state_flags(a1, &f)) return 0; return f; }
+    case 0x1F45: return win32k_input_last_tick();
+    case 0x1F46: { char nm[64]; ws_wcs_to_ascii(a1, nm, sizeof(nm), -1); return w32k_create_desktop(w32k_current_winsta(), nm); }
+    case 0x1F47: { char nm[64]; ws_wcs_to_ascii(a1, nm, sizeof(nm), -1); return w32k_create_winsta(nm); }
+    case 0x1F48: return w32k_class_get_long(a1, (i32)a2);
+    case 0x1F49: g_dpi_aware = 1; return 1;
+    case 0x1F4A: { char nm[64]; ws_wcs_to_ascii(a1, nm, sizeof(nm), -1); return ws_register_clip_format_ascii(nm); }
+    case 0x1F4B: { /* EnumClipboardFormats(out, cap) helper */
+        u32 i, cap = (u32)a2;
+        for (i = 0; i < g_clip_n && i < cap; i++) ws_wr_u32(a1 + (u64)i * 4, g_clip_ent[i].fmt);
+        return i;
+    }
+    case 0x1F4C: { /* SetWinEventHook descriptor (7 args) */
+        const u64 *d = (const u64 *)a1; u32 i;
+        if (!d) return 0;
+        if ((u32)d[0] > (u32)d[1] || !d[3]) return 0;
+        for (i = 0; i < WS_EVENT_HOOKS; i++) if (!g_evhook[i].in_use) {
+            g_evhook[i].in_use = 1; g_evhook[i].min = (u32)d[0];
+            g_evhook[i].max = (u32)d[1]; g_evhook[i].hmod = d[2];
+            g_evhook[i].proc = d[3]; g_evhook[i].pid = (u32)d[4];
+            g_evhook[i].tid = (u32)d[5]; g_evhook[i].flags = (u32)d[6];
+            return 0xE000u + i;
+        }
+        return 0;
+    }
+    case 0x1F4E: { /* ClientRectScreen(hwnd, RECT*) -> TRUE and screen-space client rect */
+        i32 l, t, r, b;
+        if (!w32k_window_client_rect(a1, &l, &t, &r, &b)) return 0;
+        ws_wr_rect(a2, l, t, r, b);
+        return 1;
+    }
+    case 0x1F4D: { /* UpdateLayeredWindow desc: hwnd, hdcDst, pptDst*, psize*, hdcSrc, pptSrc*, crKey, pblend*, flags */
+        const u8 *d = (const u8 *)a1;
+        u64 hwnd, hdcsrc; i32 w = 0, h = 0;
+        if (!d) return 0;
+        hwnd = *(const u64 *)(d + 0); hdcsrc = *(const u64 *)(d + 32);
+        if (!w32k_window_info(hwnd, NULL, NULL, NULL, 0)) return 0;
+        if (*(const u64 *)(d + 16)) { w = *(const i32 *)(*(const u64 *)(d + 16)); h = *(const i32 *)(*(const u64 *)(d + 16) + 4); }
+        if (w > 0 && h > 0 && hdcsrc && *(const u64 *)(d + 16)) {
+            const u64 ppt = *(const u64 *)(d + 16);
+            i32 px = *(const i32 *)(ppt + 0), py = *(const i32 *)(ppt + 4);
+            w32k_window_set_rect(hwnd, px, py, px + w, py + h);
+            gdi_dc_bitblt(win32k_display_window_dc(hwnd), 0, 0, w, h, hdcsrc, 0, 0);
+        }
+        if (*(const u64 *)(d + 56)) {
+            const u8 *bf = (const u8 *)*(const u64 *)(d + 56);
+            w32k_window_set_layered(hwnd, 2u, (u32)*(const u64 *)(d + 48) & 0xffffffu, bf[2]);
+        }
+        w32k_window_invalidate(hwnd, 0, 0, 0, 0, 1);
+        return 1;
+    }
+    case 0x10bd: return g_clip_open ? g_clip_owner : 0; /* GetClipboardOwner */
+    case 0x10cb: return g_clip_open ? g_clip_owner : 0; /* GetOpenClipboardWindow */
+    case 0x1F4F: return w32k_current_desktop();          /* OpenInputDesktop current input desktop */
+    case 0x109f: return (u64)w32k_close_desktop(a1);
+    case 0x10ad: return (u64)w32k_close_winsta(a1);
     default:
         return STATUS_NOT_IMPLEMENTED;
     }
@@ -929,6 +1494,8 @@ static u64 ws_gdi_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a
         return gdi_create_dib((u32)a2, (u32)a3, 32, NULL);
     case 0x106b: /* NtGdiCreateBitmap(w,h,planes,bpp,bits) */
         if ((i32)a1 <= 0 || (i32)a2 <= 0) return 0;
+        if (a5 && ((u32)a4 == 1u || (u32)a4 == 24u || (u32)a4 == 32u))
+            return gdi_create_bitmap_bits((i32)a1, (i32)a2, (u32)a3 ? (u32)a3 : 1u, (u32)a4, (const void *)a5);
         return gdi_create_dib((u32)a1, (u32)a2, (u32)a4 ? (u32)a4 : 32, NULL);
     case 0x1097: { /* NtGdiCreateDIBSection(hdc, pbmi, usage, ppvBits, hSection, offset) */
         const u8 *p = (const u8 *)a2;
@@ -1080,6 +1647,121 @@ static u64 ws_gdi_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a
         i32 sx = (i32)(a5 & 0xffffffffu), sy = (i32)((a5 >> 32) & 0xffffffffu);
         return (u64)gdi_dc_bitblt(a1, x, y, cx, cy, a4, sx, sy);
     }
+    /* ================= round30 GDI syscalls (Edge dependency completion) ================= */
+    case 0x1040: case 0x1F51: /* GetRegionData(hrgn, cb, out) */
+        return (u64)gdi_get_region_data(a1, (u32)a2, (void *)a3);
+    case 0x1065: { /* NtGdiGetRgnBox(hrgn, rect*) */
+        i32 box[4] = {0,0,0,0};
+        int rt = gdi_region_type(a1);
+        if (!rt) return 0;
+        if (gdi_get_rgn_box(a1, box) && a2) {
+            ws_wr_i32(a2 + 0, box[0]); ws_wr_i32(a2 + 4, box[1]);
+            ws_wr_i32(a2 + 8, box[2]); ws_wr_i32(a2 + 12, box[3]);
+        }
+        return (u64)rt;
+    }
+    case 0x1317: return (u64)gdi_set_rect_rgn(a1, (i32)a2, (i32)a3, (i32)a4, (i32)a5);
+    case 0x102e: case 0x1F5C: return (u64)gdi_select_clip_rgn(a1, a2, (int)a3);
+    case 0x1043: case 0x1F5A: { /* clip box */
+        i32 l = 0, t = 0, r = 0, b = 0;
+        int rt = gdi_get_clip_box(a1, &l, &t, &r, &b);
+        if (rt && a2) { ws_wr_i32(a2 + 0, l); ws_wr_i32(a2 + 4, t); ws_wr_i32(a2 + 8, r); ws_wr_i32(a2 + 12, b); }
+        return (u64)rt;
+    }
+    case 0x1F5B: return (u64)gdi_get_clip_rgn(a1, a2);
+    case 0x10fc: return (u64)gdi_begin_path(a1);
+    case 0x10fd: return (u64)gdi_end_path(a1);
+    case 0x10fe: return (u64)gdi_fill_path(a1);
+    case 0x131f: return (u64)gdi_stroke_path(a1);
+    case 0x131e: return (u64)gdi_stroke_and_fill_path(a1);
+    case 0x10f3: return (u64)gdi_close_figure(a1);
+    case 0x1327: return 0; /* WidenPath: wide-pen path expansion not implemented honestly */
+    case 0x1104: return (u64)gdi_equal_rgn(a1, a2);
+    case 0x10d1: case 0x1F66: return (u64)gdi_get_bitmap_bits(a1, (u32)a2, (void *)a3);
+    case 0x1052: case 0x1F52: return (u64)gdi_get_object(a1, (i32)a2, (void *)a3);
+    case 0x1F50: { /* ExtCreateRegion(xform*, cbData, RGNDATA*) */
+        u32 m[6]; u64 rgn;
+        if (a1) {
+            memcpy(m, (const void *)a1, 24);
+            if (m[0] != 0x3f800000u || (m[1] & 0x7fffffffu) || (m[2] & 0x7fffffffu) ||
+                m[3] != 0x3f800000u || (m[4] & 0x7fffffffu) || (m[5] & 0x7fffffffu)) return 0;
+        }
+        rgn = gdi_create_rect_rgn(0, 0, 0, 0);
+        if (!rgn) return 0;
+        if (!gdi_create_region_from_data(rgn, (const void *)a3, (u32)a2)) { gdi_delete_object(rgn); return 0; }
+        return rgn;
+    }
+    case 0x1F53: return (u64)gdi_get_object_type(a1);
+    case 0x1F54: return gdi_get_current_object(a1, (u32)a2);
+    case 0x1F55: return (u64)gdi_create_brush_indirect((const void *)a1);
+    case 0x1F56: return (u64)gdi_create_pen_indirect((const void *)a1);
+    case 0x1F57: return (u64)gdi_create_font_indirect((const void *)a1);
+    case 0x1F58: return gdi_create_display_dc();
+    case 0x1F59: return (u64)gdi_delete_dc(a1);
+    case 0x1F5D: { /* SetDIBits descriptor: 7 x u64 slots */
+        const u64 *d = (const u64 *)a1;
+        if (!d) return 0;
+        return (u64)(u32)gdi_set_dibits(d[0], d[1], (u32)d[2], (u32)d[3], (const void *)d[4], (const void *)d[5], (u32)d[6]);
+    }
+    case 0x1F5E: { /* GetDIBits descriptor: 7 slots */
+        const u64 *d = (const u64 *)a1;
+        if (!d) return 0;
+        return (u64)(u32)gdi_get_dibits(d[0], d[1], (u32)d[2], (u32)d[3], (void *)d[4], (const void *)d[5], (u32)d[6]);
+    }
+    case 0x1F5F: { /* SetDIBitsToDevice descriptor: 12 slots */
+        const u64 *d = (const u64 *)a1;
+        if (!d) return 0;
+        return (u64)(u32)gdi_set_dibits_to_device(d[0], (i32)d[1], (i32)d[2], (i32)d[3], (i32)d[4],
+            (i32)d[5], (i32)d[6], (u32)d[7], (u32)d[8], (const void *)d[9], (const void *)d[10], (u32)d[11]);
+    }
+    case 0x1F60: { /* StretchDIBits descriptor: 13 slots */
+        const u64 *d = (const u64 *)a1;
+        if (!d) return 0;
+        return (u64)(u32)gdi_stretch_dibits(d[0], (i32)d[1], (i32)d[2], (i32)d[3], (i32)d[4],
+            (i32)d[5], (i32)d[6], (i32)d[7], (i32)d[8], (const void *)d[9], (const void *)d[10],
+            (u32)d[11], (u32)d[12]);
+    }
+    case 0x1F61: { /* StretchBlt descriptor: 11 slots */
+        const u64 *d = (const u64 *)a1;
+        if (!d) return 0;
+        return (u64)(u32)gdi_stretch_blt(d[0], (i32)d[1], (i32)d[2], (i32)d[3], (i32)d[4],
+            d[5], (i32)d[6], (i32)d[7], (i32)d[8], (i32)d[9], (u32)d[10]);
+    }
+    case 0x1F62: { /* GdiAlphaBlend descriptor: 11 slots, BLENDFUNCTION passed by value in slot 10 */
+        const u64 *d = (const u64 *)a1;
+        u32 blend = (u32)d[10];
+        if (!d) return 0;
+        return (u64)(u32)gdi_alpha_blend(d[0], (i32)d[1], (i32)d[2], (i32)d[3], (i32)d[4],
+            d[5], (i32)d[6], (i32)d[7], (i32)d[8], (i32)d[9], &blend);
+    }
+    case 0x1F63: { /* CreatePalette(LOGPALETTE*) */
+        const u8 *p = (const u8 *)a1;
+        u32 n;
+        if (!p) return 0;
+        n = *(const u16 *)(p + 2);
+        if (n == 0 || n > 256) return 0;
+        return gdi_create_palette(p, 4 + n * 4);
+    }
+    case 0x1F64: return (u64)gdi_get_palette_entries(a1, (u32)a2, (u32)a3, (void *)a4);
+    case 0x1F65: return (u64)gdi_set_palette_entries(a1, (u32)a2, (u32)a3, (const void *)a4);
+    case 0x1F67: return gdi_set_dc_brush_color(a1, (u32)a2);
+    case 0x1F68: return gdi_set_dc_pen_color(a1, (u32)a2);
+    case 0x1F69: return (u64)(u32)gdi_set_rop2(a1, (u32)a2);
+    case 0x1F6A: return (u64)(u32)gdi_set_stretch_mode(a1, (u32)a2);
+    case 0x1F6B: return (u64)gdi_set_brush_org(a1, (i32)a2, (i32)a3, 0, 0);
+    case 0x1F6C: return (u64)(u32)gdi_set_graphics_mode(a1, (u32)a2);
+    case 0x1F6D: return (u64)(u32)gdi_set_miter_limit(a1, (u32)a2);
+    case 0x1F6E: return (u64)(u32)gdi_set_poly_fill(a1, (u32)a2);
+    case 0x1F6F: return (u64)(u32)gdi_set_arc_direction(a1, (u32)a2);
+    case 0x1F70: return (u64)gdi_set_world_transform(a1, (const void *)a2, (u32)a3);
+    case 0x1F71: return (u64)gdi_get_world_transform(a1, (void *)a2);
+    case 0x1F72: return 0; /* GetDIBColorTable: our DIBs are 24/32bpp true-color (0 entries) */
+    case 0x1F73: { /* GetCurrentPositionEx(hdc, POINT*) -> TRUE and DC current position */
+        i32 x = 0, y = 0;
+        if (!gdi_get_current_pos(a1, &x, &y)) return 0;
+        if (a2) { ws_wr_i32(a2 + 0, x); ws_wr_i32(a2 + 4, y); }
+        return 1;
+    }
     default:
         return STATUS_NOT_IMPLEMENTED;
     }
@@ -1101,10 +1783,14 @@ i64 win32k_syscall_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 
         case 0x1097: case 0x10a7: case 0x10b0: case 0x10b7: case 0x1270: case 0x12b3:
         case 0x12d9: case 0x12ea: case 0x1306: case 0x1308: case 0x1039: case 0x100b:
         case 0x1020: case 0x108d: case 0x1F3D:
+        case 0x1040: case 0x1065: case 0x1317: case 0x102e: case 0x1043:
+        case 0x10fc: case 0x10fd: case 0x10fe: case 0x131f: case 0x131e:
+        case 0x10f3: case 0x1327: case 0x10d1: case 0x1052: case 0x1104:
             r = ws_gdi_dispatch(nr, a1, a2, a3, a4, a5, a6);
             break;
         default:
-            if (nr >= 0x1F00 && nr < 0x1F20) r = ws_gdi_dispatch(nr, a1, a2, a3, a4, a5, a6);
+            if ((nr >= 0x1F00 && nr < 0x1F20) || (nr >= 0x1F50 && nr < 0x1F80))
+                r = ws_gdi_dispatch(nr, a1, a2, a3, a4, a5, a6);
             else r = ws_user_dispatch(nr, a1, a2, a3, a4, a5, a6);
             break;
         }
@@ -1432,9 +2118,99 @@ int win32k_syscall_selftest(void)
     if (win32k_display_pixel(600, 500) != 0x00000000u) ok = 0;
     win32k_syscall_dispatch(0x14c7, 640, 360, 0, 0, 0, 0);
     win32k_display_composite();
+    /* ---- round30: clipboard / class / window-state / raw-input / display bridge ---- */
+    {
+        static const u16 r30cw[] = {'R','3','0','C','l','s','0',0};
+        u8 r30wc[0x50];
+        u64 h2, rgn, chk;
+        u32 need = 0, gui; i32 l, t, rr, bb;
+        u8 wcl[80], ustr[16], nm[64]; u16 wn[32];
+        u32 six = 2, bsz_a = 0, bsz_b = 0, devs = 0;
+        u64 lst[32];
+        memset(r30wc, 0, sizeof(r30wc));
+        *(u32 *)(r30wc + 0) = 0x50;
+        *(u64 *)(r30wc + 8) = 0x1234u;   /* lpfnWndProc */
+        *(u64 *)(r30wc + 24) = 0x1111u;  /* hInstance */
+        *(u64 *)(r30wc + 64) = (u64)r30cw;
+        if (!win32k_syscall_dispatch(0x10a8, (u64)r30wc, 0, 0, 0, 0, 0)) ok = 0;
+        h2 = w32k_user_create_window(w32k_current_desktop(), 0, "R30Cls0", "r30",
+                                     0x00CF0000u, 0x00080000u /* WS_EX_LAYERED */, 80, 90, 320, 200,
+                                     w32k_get_current_tid(), 1);
+        if (!h2) ok = 0;
+        /* Open/Empty/Set/Get/Is/Seq */
+        if (win32k_syscall_dispatch(0x10c3, h2, 0, 0, 0, 0, 0) != 1) ok = 0;
+        if (win32k_syscall_dispatch(0x10eb, 0, 0, 0, 0, 0, 0) != 1) ok = 0;
+        if (win32k_syscall_dispatch(0x10c4, 0xC001, 0x1234, 0, 0, 0, 0) != 1) ok = 0;
+        if (win32k_syscall_dispatch(0x102f, 0xC001, 0, 0, 0, 0, 0) != 1) ok = 0;
+        if (win32k_syscall_dispatch(0x10ec, 0xC001, 0, 0, 0, 0, 0) != 0x1234) ok = 0;
+        if (win32k_syscall_dispatch(0x1055, 0, 0, 0, 0, 0, 0) == 0) ok = 0;
+        if (win32k_syscall_dispatch(0x10c2, 0, 0, 0, 0, 0, 0) != 1) ok = 0;
+        if (win32k_syscall_dispatch(0x1102, 0, 0, 0, 0, 0, 0) != 1) ok = 0;
+        if (win32k_syscall_dispatch(0x139b, h2, 0, 0, 0, 0, 0) != 1) ok = 0;
+        if (win32k_syscall_dispatch(0x14b2, h2, 0, 0, 0, 0, 0) != 1) ok = 0;
+        /* RegisterWindowMessageW + GetClassInfoExW + GetClassLongPtr bridge */
+        { static const u16 mw[] = {'R','3','0','T','e','s','t','M','s','g',0};
+          u64 m1 = 0, m2 = 0, atom = 0, cl = 0;
+          *(u32 *)(ustr + 0) = 14; *(u32 *)(ustr + 2) = 16; *(u64 *)(ustr + 8) = (u64)r30cw;
+          m1 = win32k_syscall_dispatch(0x1037, (u64)mw, 0, 0, 0, 0, 0);
+          m2 = win32k_syscall_dispatch(0x1037, (u64)mw, 0, 0, 0, 0, 0);
+          if (m1 < 0xC000u || m1 != m2) ok = 0;
+          memset(wcl, 0, sizeof(wcl));
+          atom = win32k_syscall_dispatch(0x10b1, 0, (u64)ustr, (u64)wcl, 0, 0, 0);
+          if (atom < 0xC000u || *(u32 *)(wcl + 0) != 0x50u || !*(u64 *)(wcl + 64) ||
+              *(const u16 *)*(const u64 *)(wcl + 64) != 'R') ok = 0;
+          cl = win32k_syscall_dispatch(0x1F48, h2, (u64)(i64)-32, 0, 0, 0, 0);
+          if (cl != atom) ok = 0;
+          cl = win32k_syscall_dispatch(0x1522, h2, (u64)(i64)-26, 0x0020u, 0, 0, 0);
+          if (cl != 0 || win32k_syscall_dispatch(0x1F48, h2, (u64)(i64)-26, 0, 0, 0, 0) != 0x0020u) ok = 0;
+        }
+        memset(nm, 0, sizeof(nm));
+        if (!win32k_syscall_dispatch(0x106a, w32k_current_winsta(), 2, (u64)nm, sizeof(nm), (u64)&need, 0)) ok = 0;
+        if (need < 2) ok = 0;
+        if (!win32k_syscall_dispatch(0x106a, w32k_current_desktop(), 3, (u64)nm, sizeof(nm), (u64)&need, 0)) ok = 0;
+        /* layered + affinity + region + SetWindowPos flags */
+        if (win32k_syscall_dispatch(0x14da, h2, 0x00112233u, 180, 2, 0, 0) != 1) ok = 0;
+        if (win32k_syscall_dispatch(0x1419, h2, 0, 0, 0, 0, 0) != 1) ok = 0;
+        if (win32k_syscall_dispatch(0x14f6, h2, 0x11u, 0, 0, 0, 0) != 1) ok = 0;
+        if (win32k_syscall_dispatch(0x1447, h2, (u64)&six, 0, 0, 0, 0) != 1 || six != 0x11u) ok = 0;
+        if (win32k_syscall_dispatch(0x14f6, h2, 0x33u, 0, 0, 0, 0) != 0) ok = 0;
+        rgn = gdi_create_rect_rgn(10, 10, 50, 40);
+        if (!rgn) ok = 0;
+        if (win32k_syscall_dispatch(0x10be, h2, rgn, 1, 0, 0, 0) != 1) ok = 0;
+        chk = gdi_create_rect_rgn(0, 0, 1, 1);
+        if (win32k_syscall_dispatch(0x144c, h2, chk, 0, 0, 0, 0) != 2) ok = 0;
+        if (chk) gdi_delete_object(chk);
+        if (win32k_syscall_dispatch(0x10be, h2, 0, 1, 0, 0, 0) != 1) ok = 0;
+{
+            u64 desc[6]; /* hwnd, after, x, y, cx, cy + flags needs 7 u64: use 8 */
+            u64 d8[8];
+            d8[0] = h2; d8[1] = (u64)-2; d8[2] = (u64)(i64)100; d8[3] = (u64)(i64)120;
+            d8[4] = 300; d8[5] = 200; d8[6] = 0; d8[7] = 0;
+            if (win32k_syscall_dispatch(0x1F40, (u64)d8, 0, 0, 0, 0, 0) != 1) ok = 0;
+            if (!w32k_window_get_rect(h2, &l, &t, &rr, &bb) || l != 100 || t != 120 || rr != 400 || bb != 320) ok = 0;
+            d8[2] = 200; d8[3] = 200; d8[4] = 0; d8[5] = 0; d8[6] = 1; /* SWP_NOSIZE keeps 300x200 */
+            if (win32k_syscall_dispatch(0x1F40, (u64)d8, 0, 0, 0, 0, 0) != 1) ok = 0;
+            if (!w32k_window_get_rect(h2, &l, &t, &rr, &bb) || l != 200 || rr != 500 || bb != 400) ok = 0;
+            (void)desc;
+        }
+        /* display config + raw input + GUI resources + keyboard tables */
+        if (win32k_syscall_dispatch(0x1404, 0, (u64)&bsz_a, (u64)&bsz_b, 0, 0, 0) != 0 || bsz_a != 1 || bsz_b != 2) ok = 0;
+        if (win32k_syscall_dispatch(0x1437, 0, (u64)&devs, 16, 0, 0, 0) != 2 || devs != 2) ok = 0;
+        devs = 2;
+        if (win32k_syscall_dispatch(0x1437, (u64)lst, (u64)&devs, 16, 0, 0, 0) != 2 || devs != 2) ok = 0;
+        gui = (u32)win32k_syscall_dispatch(0x140b, (u64)-1, 0, 0, 0, 0, 0);
+        if (gui == 0) ok = 0;
+        if (win32k_syscall_dispatch(0x105a, 'A', 2, 0, 0, 0, 0) != 'a') ok = 0;
+        if (win32k_syscall_dispatch(0x1418, (u64)wn, 9, 0, 0, 0, 0) != 1) ok = 0;
+        if (win32k_syscall_dispatch(0x10f7, 0x8001, 0x8001, 0, 0, 0, 0) < 0xE000u) ok = 0;
+        if (win32k_syscall_dispatch(0x1F45, 0, 0, 0, 0, 0, 0) == 0) ok = 0;
+        /* destroy child window */
+if (win32k_syscall_dispatch(0x109a, h2, 0, 0, 0, 0, 0) != 1) ok = 0;
+    }
+
     /* unsupported syscall returns STATUS_NOT_IMPLEMENTED */
     calls0 = win32k_syscall_unhandled_count();
-    r = win32k_syscall_dispatch(0x1404, 0, 0, 0, 0, 0, 0);
+    r = win32k_syscall_dispatch(0x121b, 0, 0, 0, 0, 0, 0);
     if ((u32)r != STATUS_NOT_IMPLEMENTED || win32k_syscall_unhandled_count() != calls0 + 1) ok = 0;
     if (win32k_syscall_call_count() < 20) ok = 0;
 
