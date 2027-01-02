@@ -240,7 +240,13 @@ nt10_syscall_entry:
     movq %r15, g_syscall_saved_regs+56(%rip)
     lea g_syscall_kstack_top(%rip), %rsp
     andq $-16, %rsp
-    subq $0x40, %rsp          /* shadow + a4/a5/a6 stack slots */
+    subq $0x60, %rsp          /* shadow + a4/a5/a6 stack slots + saved arg regs */
+    /* Windows trap-frame semantics: syscall preserves RDX/R8/R9/R10 too.
+     * KiSystemService clobbers them, so stash on the kstack (survives switches). */
+    movq %rdx, 0x40(%rsp)
+    movq %r8, 0x48(%rsp)
+    movq %r9, 0x50(%rsp)
+    movq %r10, 0x58(%rsp)
     movl %eax, %ecx           /* nr -> C arg0 (RCX) */
     movq g_syscall_user_rsp(%rip), %r11
     movq 0x28(%r11), %rax     /* user arg5 */
@@ -252,6 +258,10 @@ nt10_syscall_entry:
     movq %rdx, %r8            /* arg2 -> C arg2 */
     movq %r10, %rdx           /* arg1 -> C arg1 */
     call KiSystemService
+    movq 0x40(%rsp), %rdx
+    movq 0x48(%rsp), %r8
+    movq 0x50(%rsp), %r9
+    movq 0x58(%rsp), %r10
     movq g_syscall_saved_regs+0(%rip), %rbx
     movq g_syscall_saved_regs+8(%rip), %rbp
     movq g_syscall_saved_regs+16(%rip), %rdi
@@ -431,8 +441,10 @@ g_syscall_user_rsp:
 .globl g_syscall_user_rip
 g_syscall_user_rip:
     .skip 8
+.globl g_syscall_user_rflags
 g_syscall_user_rflags:
     .skip 8
 .align 8
+.globl g_syscall_saved_regs
 g_syscall_saved_regs:
     .skip 64

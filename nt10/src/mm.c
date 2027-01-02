@@ -121,7 +121,10 @@ u64 pmm_alloc_pages(u64 n) {
                 }
                 g_next_scan = i + n;
                 if (g_next_scan >= MAX_PAGES) g_next_scan = 0;
-                memset((void *)pa, 0, n * PAGE_SIZE);
+                if (pa >= 0x40000000ULL)
+                    memset((void *)(DIRECT_MAP_BASE + pa), 0, n * PAGE_SIZE);
+                else
+                    memset((void *)pa, 0, n * PAGE_SIZE);
                 return pa;
             }
             /* Skip the used page that broke the run. */
@@ -159,10 +162,15 @@ static inline void write_cr3(u64 v) {
 static inline void invlpg(u64 addr) {
     __asm__ __volatile__("invlpg (%0)" : : "r"(addr) : "memory");
 }
+/* Runtime access to page-table pages: physical pages may live above the
+ * 1 GiB low identity window, so always go through the high direct map. */
+static inline u64 *kpt(u64 entry_or_pa) {
+    return (u64 *)(DIRECT_MAP_BASE + (entry_or_pa & 0x000FFFFFFFFFF000ULL));
+}
 
 void vmm_init(NT10_BOOT_INFO *bi) {
-    u64 pml4, pdpt_low, pd_low, pdpt_high, pd_high;
-    u64 *p4, *pl, *pd, *ph, *pdh;
+    u64 pml4, pdpt_low, pd_low, pdpt_high, pd_high, pd_high2, pd_high3, pd_high4;
+    u64 *p4, *pl, *pd, *ph, *pdh, *pdh2, *pdh3, *pdh4;
     u64 i;
     u64 probe = bi && bi->load_base ? bi->load_base : 0x100000;
 
@@ -171,7 +179,11 @@ void vmm_init(NT10_BOOT_INFO *bi) {
     pd_low = pmm_alloc_page();
     pdpt_high = pmm_alloc_page();
     pd_high = pmm_alloc_page();
-    if (!pml4 || !pdpt_low || !pd_low || !pdpt_high || !pd_high) {
+    pd_high2 = pmm_alloc_page();
+    pd_high3 = pmm_alloc_page();
+    pd_high4 = pmm_alloc_page();
+    if (!pml4 || !pdpt_low || !pd_low || !pdpt_high || !pd_high ||
+        !pd_high2 || !pd_high3 || !pd_high4) {
         kprintf("[mm] VMM: page-table allocation FAILED\n");
         return;
     }
@@ -180,15 +192,27 @@ void vmm_init(NT10_BOOT_INFO *bi) {
     pd = (u64 *)pd_low;
     ph = (u64 *)pdpt_high;
     pdh = (u64 *)pd_high;
+    pdh2 = (u64 *)pd_high2;
+    pdh3 = (u64 *)pd_high3;
+    pdh4 = (u64 *)pd_high4;
 
-    /* 1 GiB identity map for low memory, 2 MiB large pages. */
+    /* Low identity map stays 1 GiB (addresses 1..2 GiB are reserved for
+     * user-space regions such as the stack at 0x70000000).  The high
+     * direct map covers 4 GiB so the physical page allocator can use RAM
+     * above 1 GiB on 2-4 GiB QEMU guests. */
     for (i = 0; i < 512; i++) {
         u64 flags = 0x83ULL; /* Present | Writable | PageSize(2 MiB) */
         pd[i] = (i * 0x200000ULL) | flags;
         pdh[i] = (i * 0x200000ULL) | flags;
+        pdh2[i] = (0x40000000ULL + i * 0x200000ULL) | flags;
+        pdh3[i] = (0x80000000ULL + i * 0x200000ULL) | flags;
+        pdh4[i] = (0xC0000000ULL + i * 0x200000ULL) | flags;
     }
     pl[0] = pd_low | 0x3ULL;
     ph[0] = pd_high | 0x3ULL;
+    ph[1] = pd_high2 | 0x3ULL;
+    ph[2] = pd_high3 | 0x3ULL;
+    ph[3] = pd_high4 | 0x3ULL;
     p4[0] = pdpt_low | 0x7ULL; /* U/S allowed at PML4; lower levels gate user pages */
     p4[256] = pdpt_high | 0x3ULL; /* 0xFFFF800000000000 direct map */
 
@@ -197,7 +221,7 @@ void vmm_init(NT10_BOOT_INFO *bi) {
     write_cr3(pml4);
     invlpg(0);
     kprintf("[mm] VMM: own 4-level page tables active, CR3=0x%llx\n", read_cr3());
-    kprintf("[mm] VMM: low 1 GiB identity map + direct map @ 0x%llx\n", DIRECT_MAP_BASE);
+    kprintf("[mm] VMM: low 1 GiB identity map + 4 GiB direct map @ 0x%llx\n", DIRECT_MAP_BASE);
     {
         u64 low_val = *(volatile u64 *)probe;
         u64 high_val = *(volatile u64 *)(DIRECT_MAP_BASE + probe);
@@ -228,21 +252,21 @@ int vmm_map_user_page(u64 va, u64 pa, u64 flags) {
         p4[pml4i] = pdptpa | 0x7ULL;
         e = p4[pml4i];
     }
-    pdpt = (u64 *)(e & ~0xFFFULL);
+    pdpt = kpt(e);
     if ((pdpt[pdpti] & 0x80ULL) != 0) return 0; /* 1 GiB huge page */
     if (!(pdpt[pdpti] & 1ULL)) {
         u64 pdpa = pmm_alloc_page();
         if (!pdpa) return 0;
         pdpt[pdpti] = pdpa | 0x7ULL;
     }
-    pd = (u64 *)(pdpt[pdpti] & ~0xFFFULL);
+    pd = kpt(pdpt[pdpti]);
     if ((pd[pdi] & 0x80ULL) != 0) return 0; /* 2 MiB huge page (low identity map) */
     if (!(pd[pdi] & 1ULL)) {
         u64 ptpa = pmm_alloc_page();
         if (!ptpa) return 0;
         pd[pdi] = ptpa | 0x7ULL;
     }
-    pt = (u64 *)(pd[pdi] & ~0xFFFULL);
+    pt = kpt(pd[pdi]);
     pt[pti] = (pa & ~0xFFFULL) | flags | 1ULL;
     invlpg(va);
     return 1;
@@ -267,13 +291,13 @@ static u64 *vmm_user_pte(u64 va) {
     p4 = (u64 *)g_pml4_pa;
     e = p4[pml4i];
     if (!(e & 1ULL) || (e & 0x80ULL)) return 0;
-    pdpt = (u64 *)(e & ~0xFFFULL);
+    pdpt = kpt(e);
     e = pdpt[pdpti];
     if (!(e & 1ULL) || (e & 0x80ULL)) return 0;
-    pd = (u64 *)(e & ~0xFFFULL);
+    pd = kpt(e);
     e = pd[pdi];
     if (!(e & 1ULL) || (e & 0x80ULL)) return 0;
-    pt = (u64 *)(e & ~0xFFFULL);
+    pt = kpt(e);
     return &pt[pti];
 }
 
@@ -340,21 +364,21 @@ static int range_has_mapped_user(u64 base, u64 size) {
             va = ((va >> 39) + 1) << 39;
             continue;
         }
-        pdpt = (u64 *)(e & ~0xFFFULL);
+        pdpt = kpt(e);
         e = pdpt[pdpti];
         if (!(e & 1ULL)) {
             va = ((va >> 30) + 1) << 30;
             continue;
         }
         if (e & 0x80ULL) return 1;  /* present 1 GiB supervisor mapping */
-        pd = (u64 *)(e & ~0xFFFULL);
+        pd = kpt(e);
         e = pd[pdi];
         if (!(e & 1ULL)) {
             va = ((va >> 21) + 1) << 21;
             continue;
         }
         if (e & 0x80ULL) return 1;  /* present 2 MiB supervisor mapping */
-        pt = (u64 *)(e & ~0xFFFULL);
+        pt = kpt(e);
         {
             u64 chunk_end = ((va >> 21) + 1) << 21;
             if (chunk_end > end) chunk_end = end;
@@ -482,13 +506,13 @@ static void vmm_user_unmap_range(u64 base, u64 size) {
         p4 = (u64 *)g_pml4_pa;
         e = p4[pml4i];
         if (!(e & 1ULL)) { va = ((va >> 39) + 1) << 39; continue; }
-        pdpt = (u64 *)(e & ~0xFFFULL);
+        pdpt = kpt(e);
         e = pdpt[pdpti];
         if (!(e & 1ULL) || (e & 0x80ULL)) { va = ((va >> 30) + 1) << 30; continue; }
-        pd = (u64 *)(e & ~0xFFFULL);
+        pd = kpt(e);
         e = pd[pdi];
         if (!(e & 1ULL) || (e & 0x80ULL)) { va = ((va >> 21) + 1) << 21; continue; }
-        pt = (u64 *)(e & ~0xFFFULL);
+        pt = kpt(e);
         {
             u64 chunk_end = ((va >> 21) + 1) << 21;
             if (chunk_end > end) chunk_end = end;
@@ -535,7 +559,7 @@ void vmm_user_release(u64 base, u64 size) {
 u64 vmm_user_alloc_pages(u64 hint, u64 pages, u64 flags) {
     static u64 cursor = 0x50000000ULL;
     u64 base, i, j;
-    if (pages == 0 || pages > 0x10000ULL) return 0;
+    if (pages == 0 || pages > 0x40000ULL) return 0;
     if (hint) {
         if (hint & 0xFFFULL) return 0;
         if (hint + pages * 0x1000ULL > (1ULL << 39)) return 0;

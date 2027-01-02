@@ -649,9 +649,9 @@ static int rp_test_registry_desktop(void)
     RCHK(ds.mode != NT10_DESKTOP_ADAPTED_NOT_INSTALLED || ds.session_count != 1 ||
         ds.desktop_count != 0 || !(ds.missing_mask & NT10_DESKTOP_MISSING_WIN32K));
     RCHK((reactos_desktop_attach(0, 0, &cookie) == 0 || cookie != 0));
-    RCHK((reactos_desktop_syscall(0x1000, 0,0,0,0,0,0) == 0));
+    RCHK((reactos_desktop_syscall(0x1ffe, 0,0,0,0,0,0) == 0));
     reactos_desktop_stats(&total, &last_nr);
-    RCHK((total != 1 || last_nr != 0x1000));
+    RCHK((total != 1 || last_nr != 0x1ffe));
 done:
     kprintf("[reactos-port] registry core + desktop adapter (keys/values/handles/not-installed) : %s (stage=%u)\n",
             ok ? "PASS" : "FAIL", stg);

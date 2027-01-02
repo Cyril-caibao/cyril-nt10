@@ -55,7 +55,7 @@ int pe_load_image(const u8 *raw, u64 raw_size, u64 base_hint, void *out_result) 
     preferred = rd64(opt + 24);
     num_dirs = rd32(opt + 108);
     dirs = opt + 112;
-    if (size_of_image == 0 || size_of_image > 0x4000000u || size_of_headers > size_of_image)
+    if (size_of_image == 0 || size_of_image > 0x20000000u || size_of_headers > size_of_image)
         return -1;
     if (size_of_headers > raw_size) size_of_headers = (u32)raw_size;
 
@@ -152,7 +152,7 @@ void pe_map_probe(const char *tag, u64 raw_addr, u64 raw_size, u64 base_hint) {
 }
 
 /* ---- Export/import resolver over mapped user-mode PE images ---- */
-#define PE_MAX_MODULES 48
+#define PE_MAX_MODULES 64
 
 typedef struct {
     char name[56];
@@ -197,6 +197,15 @@ static int pe_alias_dll(const char *name, char *out, u64 cap) {
     }
     if (pe_starts_ci(name, "api-ms-win-core-")) {
         pe_copy_name(out, cap, "KernelBase.dll");
+        return 1;
+    }
+    /* Win10 19045 gdi32.dll is a thin forwarder: its 547 delay imports are
+     * ext-ms-win-gdi-* / ext-ms-win-rtcore-gdi-* API sets whose real host is
+     * gdi32full.dll (the actual GDI implementation).  Mapping them to
+     * KernelBase (generic rule below) left 535/547 as zero-return stubs, so
+     * every gdi32 call from user32/msedge (CreateFontIndirectW etc.) failed. */
+    if (pe_starts_ci(name, "ext-ms-win-gdi-") || pe_starts_ci(name, "ext-ms-win-rtcore-gdi-")) {
+        pe_copy_name(out, cap, "gdi32full.dll");
         return 1;
     }
     /* All remaining API set contracts (eventing/security/service/...) live in
@@ -463,17 +472,33 @@ static int pe_lookup_export_internal(u64 base, const char *name, u32 ordinal,
     return 1;
 }
 
-static int pe_lookup_export_any(const char *name, u64 *out_va) {
+static u64 pe_find_module_literal(const char *name) {
+    u32 i;
+    if (!name) return 0;
+    for (i = 0; i < PE_MAX_MODULES; i++) {
+        if (g_pe_modules[i].used && pe_ieq(g_pe_modules[i].name, name))
+            return g_pe_modules[i].base;
+    }
+    return 0;
+}
+static int pe_lookup_export_any_ex(const char *name, u64 *out_va, u64 exclude_base) {
     static const char *cands[] = {
         "KernelBase.dll", "ADVAPI32.dll", "sechost.dll", "rpcrt4.dll",
-        "ucrtbase.dll", "msvcrt.dll", "ntdll.dll", "USER32.dll", "bcrypt.dll"
+        "ucrtbase.dll", "msvcrt.dll", "ntdll.dll", "USER32.dll", "bcrypt.dll",
+        "api-ms-win-core-winrt-l1-1-0.dll", "api-ms-win-core-winrt-string-l1-1-0.dll",
+        "api-ms-win-core-winrt-error-l1-1-1.dll", "api-ms-win-core-synch-l1-2-0.dll",
+        "ole32.dll", "oleaut32.dll", "dwrite.dll", "comctl32.dll", "shell32.dll",
+        "shlwapi.dll", "userenv.dll", "version.dll", "winmm.dll", "ws2_32.dll", "crypt32.dll"
     };
     u32 i;
     for (i = 0; i < sizeof(cands) / sizeof(cands[0]); i++) {
-        u64 b = pe_find_module(cands[i]);
-        if (b && pe_lookup_export_internal(b, name, 0, 0, out_va, 0)) return 1;
+        u64 b = pe_find_module_literal(cands[i]);
+        if (b && b != exclude_base && pe_lookup_export_internal(b, name, 0, 0, out_va, 0)) return 1;
     }
     return 0;
+}
+static int pe_lookup_export_any(const char *name, u64 *out_va) {
+    return pe_lookup_export_any_ex(name, out_va, 0);
 }
 
 int pe_lookup_export(u64 base, const char *name, u64 *out_va) {
@@ -535,7 +560,7 @@ int pe_load_package(const u8 *pak, u64 size) {
  * syscall handler maps PYD/DLL images from the NT10RF01 rootfs archive. */
 extern u64 g_nt10_rng_stub_va;
 static u64 g_pe_dynapi_page;
-static u64 g_pe_dynapi_slots[10];
+static u64 g_pe_dynapi_slots[12];
 
 static u64 pe_dynapi_alloc(void) {
     u8 *p;
@@ -562,22 +587,27 @@ static u64 pe_dynapi_alloc(void) {
     { u32 q=0xE0; u8 st[] = {0xB8, 0x01, 0x00, 0x00, 0x00, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[7] = g_pe_dynapi_page + q; }
     /* 8: GetModuleHandleA -> 0x1F9 */
     { u32 q=0x100; u8 st[] = {0x4C,0x8B,0xD1, 0xB8,0xF9,0x01,0x00,0x00, 0x0F,0x05, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[8] = g_pe_dynapi_page + q; }
-    kprintf("[imports] dynamic loader trampolines @0x%llx (8 syscalls 0x1F0-0x1F9)\n", g_pe_dynapi_page);
+    /* 9: ApiSetQueryApiSetPresence(PCUNICODE_STRING, PBOOLEAN) -> 0x1FA */
+    { u32 q=0x120; u8 st[] = {0x4C,0x8B,0xD1, 0xB8,0xFA,0x01,0x00,0x00, 0x0F,0x05, 0xC3}; memcpy(p+q, st, sizeof(st)); g_pe_dynapi_slots[9] = g_pe_dynapi_page + q; }
+    kprintf("[imports] dynamic loader trampolines @0x%llx (9 syscalls 0x1F0-0x1FA)\n", g_pe_dynapi_page);
     return g_pe_dynapi_page;
 }
 
 static u64 pe_dynapi_lookup(const char *fn) {
     if (!fn) return 0;
-    if (pe_ieq(fn, "LoadLibraryW") || pe_ieq(fn, "LoadLibraryExW") || pe_ieq(fn, "LoadLibraryExA")) {
+    if (pe_ieq(fn, "LoadLibraryW") || pe_ieq(fn, "LoadLibraryExW")) {
         pe_dynapi_alloc(); return g_pe_dynapi_slots[0];
     }
-    if (pe_ieq(fn, "LoadLibraryA")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[5]; }
+    if (pe_ieq(fn, "LoadLibraryA") || pe_ieq(fn, "LoadLibraryExA")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[5]; }
     if (pe_ieq(fn, "GetProcAddress")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[1]; }
     if (pe_ieq(fn, "FreeLibrary")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[2]; }
     if (pe_ieq(fn, "GetModuleHandleW")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[3]; }
     if (pe_ieq(fn, "GetModuleFileNameW")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[4]; }
     if (pe_ieq(fn, "GetModuleHandleExW")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[6]; }
     if (pe_ieq(fn, "GetModuleHandleA")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[8]; }
+    /* Round 25 r138: gdi32.dll!CreateFontIndirectW asks apiquery whether the
+     * full GDI host API set is present; KernelBase lacks this export. */
+    if (pe_ieq(fn, "ApiSetQueryApiSetPresence")) { pe_dynapi_alloc(); return g_pe_dynapi_slots[9]; }
     return 0;
 }
 
@@ -731,6 +761,34 @@ static u64 pe_delay_stub_va(void) {
     return g_pe_delay_stub_va;
 }
 
+static u64 g_pe_delay_err_stub_va;
+static u64 pe_delay_err_stub_va(void) {
+    u64 va;
+    if (g_pe_delay_err_stub_va) return g_pe_delay_err_stub_va;
+    va = 0x7FF61000ULL;
+    if (vmm_user_alloc_pages(va, 1, 0x7ULL)) {
+        volatile u8 *p = (volatile u8 *)va;
+        p[0] = 0xB8; p[1] = 0x32; p[2] = 0x00; p[3] = 0x00; p[4] = 0x00; /* mov eax,50 ERROR_NOT_SUPPORTED */
+        p[5] = 0xC3;
+        g_pe_delay_err_stub_va = va;
+    }
+    return g_pe_delay_err_stub_va;
+}
+
+static u64 g_pe_delay_nt_err_stub_va;
+static u64 pe_delay_nt_err_stub_va(void) {
+    u64 va;
+    if (g_pe_delay_nt_err_stub_va) return g_pe_delay_nt_err_stub_va;
+    va = 0x7FF62000ULL;
+    if (vmm_user_alloc_pages(va, 1, 0x7ULL)) {
+        volatile u8 *p = (volatile u8 *)va;
+        p[0] = 0xB8; p[1] = 0xBB; p[2] = 0x00; p[3] = 0x00; p[4] = 0xC0; /* mov eax,0xC00000BB STATUS_NOT_SUPPORTED */
+        p[5] = 0xC3;
+        g_pe_delay_nt_err_stub_va = va;
+    }
+    return g_pe_delay_nt_err_stub_va;
+}
+
 static u64 pe_delay_field_va(u64 base, u64 image_size, u32 field, int rva_based) {
     u64 v = (u64)field;
     if (rva_based) return base + v;
@@ -778,19 +836,43 @@ static void pe_bind_delay_imports(u64 base, const char *tag, int verbose) {
             u64 t = *(volatile u64 *)(int_va + (u64)idx * 8);
             u64 va = 0;
             int ok = 0;
+            const char *fn = 0;
             if (!t) break;
             total++;
             if (t & (1ULL << 63)) {
                 if (target) ok = pe_lookup_export_ordinal(target, (u32)(t & 0xFFFF), &va);
             } else {
-                const char *fn = (const char *)(base + (u32)t + 2);
+                fn = (const char *)(base + (u32)t + 2);
                 if (target) ok = pe_lookup_export(target, fn, &va);
+                /* Never resolve a module's api-set delay import back to the
+                 * same module's export thunk: ADVAPI32!GetSecurityInfo is a
+                 * delay stub that imports GetSecurityInfo from
+                 * api-ms-win-security-provider-l1-1-0; picking ADVAPI32 again
+                 * would recurse until stack overflow. */
                 if (!ok && (pe_starts_ci(dll_name, "api-ms-win-") || pe_starts_ci(dll_name, "ext-ms-")))
-                    ok = pe_lookup_export_any(fn, &va);
+                    ok = pe_lookup_export_any_ex(fn, &va, base);
             }
+            if (fn && (!strcmp(fn, "RegisterClassExW") || !strcmp(fn, "MessageBoxW")))
+                kprintf("[imports] dlgtrace tag=%s dll=%s fn=%s ok=%d va=0x%llx slot=0x%llx\n",
+                        tag, dll_name, fn, ok, va, iat_va + (u64)idx * 8);
             if (ok) {
                 *(volatile u64 *)(iat_va + (u64)idx * 8) = va;
                 resolved++;
+            } else if (fn && (!strcmp(fn, "GetSecurityInfo") || !strcmp(fn, "SetSecurityInfo") ||
+                        !strcmp(fn, "GetNamedSecurityInfoW") || !strcmp(fn, "SetNamedSecurityInfoW")) &&
+                       pe_delay_err_stub_va()) {
+                *(volatile u64 *)(iat_va + (u64)idx * 8) = pe_delay_err_stub_va();
+                kprintf("[imports] delay %s!%s self-import blocked -> error stub(50)\n", tag, fn);
+                stubbed++;
+            } else if (fn && !strcmp(fn, "TermsrvGetPreSetValue") && pe_delay_nt_err_stub_va()) {
+                /* TermsrvGetPreSetValue returns NTSTATUS and writes a pointer
+                 * through its 4th argument.  A "xor eax,eax; ret" stub reports
+                 * STATUS_SUCCESS with the out pointer still NULL, which makes
+                 * KernelBase!RegSetValueEx* dereference NULL+8.  Report
+                 * STATUS_NOT_SUPPORTED so the caller takes its fallback path. */
+                *(volatile u64 *)(iat_va + (u64)idx * 8) = pe_delay_nt_err_stub_va();
+                kprintf("[imports] delay %s!%s -> STATUS_NOT_SUPPORTED stub\n", tag, fn);
+                stubbed++;
             } else if (stub) {
                 *(volatile u64 *)(iat_va + (u64)idx * 8) = stub;
                 stubbed++;
@@ -914,6 +996,9 @@ static void pe_bind_imports_impl(const char *tag, int verbose) {
                 const char *dfn = (const char *)(base + (u32)t + 2);
                 u64 dynva = pe_dynapi_lookup(dfn);
                 if (dynva) { ok = 1; va = dynva; }
+                if (dynva && pe_ieq(dfn, "GetModuleHandleExW"))
+                    kprintf("[bind] %s!GetModuleHandleExW IAT=0x%llx -> dynapi=0x%llx\n",
+                            tag, iat_va + idx * 8, dynva);
             }
             /* Round 12: route bcrypt!BCryptGenRandom (used by OpenSSL's Windows
              * entropy seeding) to NT10's ring3 XorShift64 RNG shim, since the

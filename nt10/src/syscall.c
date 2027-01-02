@@ -105,7 +105,10 @@ typedef struct {
 
 static int user_ptr_ok(u64 addr, u64 len) {
     u64 va, last;
-    if (addr < 0x10000ULL || addr >= (1ULL << 39)) return 0;
+    /* Round 25: Edge's PartitionAlloc heap lives in 32 GiB cages placed at
+     * 47-bit random hints (e.g. 0x7dbc00000000); accept the whole 47-bit
+     * canonical user range, matching vmm_user_reserve/VirtualAlloc. */
+    if (addr < 0x10000ULL || addr >= (1ULL << 47)) return 0;
     if (len == 0) return 1;
     if (addr + len < addr) return 0;
     va = addr & ~0xFFFULL;
@@ -307,6 +310,74 @@ static int vm_rec_get(u64 base, u64 *size) {
 
 /* NtAllocateVirtualMemory(ProcessHandle, BaseAddress*, ZeroBits, RegionSize*,
  *                         AllocationType, Protect) — syscall 0x18. */
+extern u64 g_syscall_user_rsp;
+
+/* SystemLogicalProcessorInformationEx (class 0x6b): build one
+ * SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX record per requested relation.
+ * Edge parses these records and advances by the Size field at +4; a zeroed
+ * buffer has Size=0 and sends its EfficiencyClass scan into an unbounded
+ * push_back loop (observed 1MB->2GB vector growth ending in OOM_CRASH). */
+static u32 lpi_write_one(u8 *b, u32 pos, u32 rel) {
+    u32 sz = (rel == 2) ? 56 : (rel == 4) ? 80 : 48;
+    u32 i;
+    for (i = 0; i < sz; i++) b[pos + i] = 0;
+    *(volatile u32 *)(b + pos + 0) = rel;
+    *(volatile u32 *)(b + pos + 4) = sz;
+    if (rel == 4) {
+        *(volatile u16 *)(b + pos + 8) = 1;   /* MaximumGroupCount */
+        *(volatile u16 *)(b + pos + 10) = 1;  /* ActiveGroupCount */
+        b[pos + 32] = 1;                      /* MaximumProcessorCount */
+        b[pos + 33] = 1;                      /* ActiveProcessorCount */
+        *(volatile u64 *)(b + pos + 72) = 1ULL; /* ActiveProcessorMask */
+    } else if (rel == 2) {
+        b[pos + 8] = 1;                       /* Level L1 */
+        b[pos + 9] = 8;                       /* Associativity */
+        *(volatile u16 *)(b + pos + 10) = 64; /* LineSize */
+        *(volatile u32 *)(b + pos + 12) = 0x8000; /* CacheSize */
+        *(volatile u32 *)(b + pos + 16) = 0;  /* CacheUnified */
+        *(volatile u16 *)(b + pos + 38) = 1;  /* GroupCount */
+        *(volatile u64 *)(b + pos + 40) = 1ULL; /* GroupMask[0].Mask */
+    } else if (rel == 1) {
+        *(volatile u32 *)(b + pos + 8) = 0;   /* NodeNumber */
+        *(volatile u16 *)(b + pos + 30) = 1;  /* GroupCount */
+        *(volatile u64 *)(b + pos + 32) = 1ULL; /* GroupMask[0].Mask */
+    } else {
+        /* Processor core/package/die/module: Flags, EfficiencyClass,
+         * Reserved[20], GroupCount, GROUP_AFFINITY GroupMask[1]. */
+        b[pos + 8] = 0;                       /* Flags */
+        b[pos + 9] = 0;                       /* EfficiencyClass */
+        *(volatile u16 *)(b + pos + 30) = 1;  /* GroupCount */
+        *(volatile u64 *)(b + pos + 32) = 1ULL; /* GroupMask[0].Mask */
+    }
+    return pos + sz;
+}
+
+static u64 sys_query_logical_processor_ex(u64 query, u64 qlen, u64 out, u64 olen, u64 retlen) {
+    u32 rel = 0xffff, pos = 0, need = 0, i;
+    u8 *b;
+    if (qlen >= 4 && query && user_ptr_ok(query, 4)) rel = *(volatile u32 *)query;
+    if (rel == 0xffff) need = 48 + 48 + 56 + 48 + 80;
+    else if (rel <= 7) need = (rel == 2) ? 56 : (rel == 4) ? 80 : 48;
+    else need = 48;
+    if (!out || olen < need) {
+        if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = need;
+        kprintf("[lpi] rel=0x%x olen=0x%llx -> INFO_LENGTH_MISMATCH need=%u\n", rel, olen, need);
+        return NT_STATUS_INFO_LENGTH_MISMATCH;
+    }
+    if (!user_ptr_ok(out, olen)) return NT_STATUS_ACCESS_VIOLATION;
+    b = (u8 *)out;
+    if (rel == 0xffff) {
+        static const u32 all[5] = {0, 1, 2, 3, 4};
+        for (i = 0; i < 5; i++) pos = lpi_write_one(b, pos, all[i]);
+    } else {
+        pos = lpi_write_one(b, pos, (rel <= 7) ? rel : 0);
+    }
+    for (i = pos; i < (u32)olen && i < pos + 64; i++) b[i] = 0;
+    if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = pos;
+    kprintf("[lpi] rel=0x%x olen=0x%llx -> %u bytes\n", rel, olen, pos);
+    return NT_STATUS_SUCCESS;
+}
+
 static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
                                        u64 size_ptr, u64 alloc_type, u64 protect) {
     u64 base, size, aligned_size, flags, va;
@@ -326,6 +397,20 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
     if (aligned_size < size || aligned_size == 0) return NT_STATUS_NO_MEMORY;
     flags = protect_to_pte(protect);
     if (flags == 0) flags = 0x7ULL;
+    /* MEM_RESET (0x80000): the caller tells the OS the pages' contents are no
+     * longer of interest but keeps the range committed.  It must return the
+     * base address without remapping; treating it as a fresh fixed allocation
+     * made PartitionAlloc's DiscardSystemPages path fail with
+     * STATUS_CONFLICTING_ADDRESSES and trap at msedge+0x8dccd52. */
+    if ((alloc_type & 0x80000ULL) && !(alloc_type & ~0x80000ULL)) {
+        u64 hint = base & ~0xFFFULL;
+        if (!hint) return NT_STATUS_INVALID_PARAMETER;
+        if (!vmm_user_is_mapped(hint)) return NT_STATUS_CONFLICTING_ADDRESSES;
+        *(volatile u64 *)base_ptr = hint;
+        *(volatile u64 *)size_ptr = aligned_size;
+        kprintf("[syscall] NtAllocateVirtualMemory (#0x18): MEM_RESET base=0x%llx size=0x%llx -> ok\n", hint, aligned_size);
+        return NT_STATUS_SUCCESS;
+    }
     if ((alloc_type & 0x2000ULL) && !(alloc_type & 0x1000ULL)) {
         u64 hint = base & ~0xFFFULL;
         /* Edge/PartitionAlloc reserves a 32 GiB address-space cage with
@@ -353,7 +438,15 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
     }
     if ((alloc_type & 0x1000ULL) && !(alloc_type & 0x2000ULL)) {
         u64 hint = base & ~0xFFFULL;
-        if (aligned_size > 0x10000000ULL) return NT_STATUS_NO_MEMORY;
+        /* Edge's PartitionAlloc grows its super-page pool in power-of-two
+         * chunks up to 256 MiB; the old 256 MiB cap rejected the 256 MiB
+         * commit (0x10000000+page) with NO_MEMORY and sent startup into an
+         * exception loop.  Allow up to 1 GiB here and let the physical
+         * allocator decide; vmm_user_commit rolls back on exhaustion. */
+        if (aligned_size > 0x80000000ULL) {
+            kprintf("[syscall] NtAllocateVirtualMemory commit REJECT base=0x%llx size=0x%llx free=%llu pages\n", hint, aligned_size, pmm_free_page_count());
+            return NT_STATUS_NO_MEMORY;
+        }
         if (!hint) return NT_STATUS_INVALID_PARAMETER;
         if (!vmm_user_commit(hint, aligned_size, flags)) {
             kprintf("[syscall] NtAllocateVirtualMemory commit FAIL base=0x%llx size=0x%llx pte=0x%llx mapped=%d\n",
@@ -363,11 +456,15 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
         *(volatile u64 *)base_ptr = hint;
         *(volatile u64 *)size_ptr = aligned_size;
         g_r3_mem_alloc_count++;
-        kprintf("[syscall] NtAllocateVirtualMemory (#0x18): type=0x%llx prot=0x%llx -> commit base=0x%llx size=0x%llx\n",
-                alloc_type, protect, hint, aligned_size);
+        kprintf("[syscall] NtAllocateVirtualMemory (#0x18): type=0x%llx prot=0x%llx -> commit base=0x%llx size=0x%llx ret=0x%llx\n",
+                alloc_type, protect, hint, aligned_size,
+                (g_syscall_user_rsp && user_ptr_ok(g_syscall_user_rsp, 8)) ? *(volatile u64 *)g_syscall_user_rsp : 0ULL);
+        if (aligned_size >= 0x100000 && g_syscall_user_rsp && user_ptr_ok(g_syscall_user_rsp + 0x40, 16))
+            kprintf("[alloc-big] caller=0x%llx caller2=0x%llx\n",
+                    *(volatile u64 *)(g_syscall_user_rsp + 0x40), *(volatile u64 *)(g_syscall_user_rsp + 0x48));
         return NT_STATUS_SUCCESS;
     }
-    if (aligned_size > 0x10000000ULL) return NT_STATUS_NO_MEMORY;
+    if (aligned_size > 0x40000000ULL) return NT_STATUS_NO_MEMORY;
     va = vmm_user_alloc_pages(base & ~0xFFFULL, aligned_size >> 12, flags);
     if (!va) return base ? NT_STATUS_CONFLICTING_ADDRESSES : NT_STATUS_NO_MEMORY;
     *(volatile u64 *)base_ptr = va;
@@ -507,21 +604,55 @@ static u64 sys_query_virtual_memory(u64 process, u64 base, u64 info_class,
     return NT_STATUS_SUCCESS;
 }
 
+/* NtReadVirtualMemory / NtWriteVirtualMemory (0x3f / 0x3a): self-process
+ * copies; page-granular partial copy on faults like Windows. */
+static u64 sys_copy_virtual_memory(u64 process, u64 base, u64 buf, u64 size,
+                                   u64 done_ptr, int is_write) {
+    u64 done = 0, off;
+    if (process != ~0ULL && process != 0xFFFFFFFFULL) return NT_STATUS_INVALID_HANDLE;
+    if (done_ptr && !user_ptr_ok(done_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    if (done_ptr) *(volatile u64 *)done_ptr = 0;
+    if (size == 0) return NT_STATUS_SUCCESS;
+    if (base + size < base) return NT_STATUS_ACCESS_VIOLATION;
+    while (done < size) {
+        u64 chunk = 0x1000ULL - ((base + done) & 0xFFFULL);
+        if (chunk > size - done) chunk = size - done;
+        if (!user_ptr_ok(base + done, chunk) || !user_ptr_ok(buf + done, chunk)) {
+            if (done_ptr) *(volatile u64 *)done_ptr = done;
+            return done ? 0x8000000DULL /*STATUS_PARTIAL_COPY*/ : NT_STATUS_ACCESS_VIOLATION;
+        }
+        if (is_write) memcpy((void *)(base + done), (void *)(buf + done), chunk);
+        else memcpy((void *)(buf + done), (void *)(base + done), chunk);
+        done += chunk;
+    }
+    if (done_ptr) *(volatile u64 *)done_ptr = done;
+    kprintf("[syscall] Nt%sVirtualMemory: base=0x%llx buf=0x%llx size=0x%llx\n",
+            is_write ? "Write" : "Read", base, buf, size);
+    return NT_STATUS_SUCCESS;
+}
+
 static u64 sys_query_performance_counter(u64 counter_ptr, u64 freq_ptr) {
     u64 ticks, counter;
     if (!counter_ptr && !freq_ptr) return NT_STATUS_INVALID_PARAMETER;
-    if (counter_ptr && !user_ptr_ok(counter_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
-    if (freq_ptr && !user_ptr_ok(freq_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
-    ticks = g_ticks;
+    if (counter_ptr && !user_ptr_ok(counter_ptr, 8)) {
+        kprintf("[qpc] counter_ptr=0x%llx NOT MAPPED (ticks=%llu)\n", counter_ptr, g_ticks);
+        return NT_STATUS_ACCESS_VIOLATION;
+    }
+    if (freq_ptr && !user_ptr_ok(freq_ptr, 8)) {
+        kprintf("[qpc] freq_ptr=0x%llx NOT MAPPED\n", freq_ptr);
+        return NT_STATUS_ACCESS_VIOLATION;
+    }
+    ticks = g_ticks ? g_ticks : 1; /* never report 0 at early boot: Chromium treats TimeTicks==0 as a CHECK failure */
     counter = ticks * 100000ULL; /* 100 Hz PIT ticks -> 100 ns units */
     if (counter_ptr) *(volatile u64 *)counter_ptr = counter;
     if (freq_ptr) *(volatile u64 *)freq_ptr = 10000000ULL;
+    kprintf("[qpc] ptr=0x%llx freq=0x%llx ticks=%llu -> %llu\n", counter_ptr, freq_ptr, ticks, counter);
     return NT_STATUS_SUCCESS;
 }
 
 static u64 sys_query_system_time(u64 out_ptr) {
     if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
-    *(volatile u64 *)out_ptr = (u64)g_ticks * 100000ULL; /* 100 Hz PIT -> 100ns units */
+    *(volatile u64 *)out_ptr = 134428032000000000ULL + (u64)(g_ticks ? g_ticks : 1) * 100000ULL; /* 2027-01-02 UTC + uptime */
     return NT_STATUS_SUCCESS;
 }
 
@@ -610,6 +741,41 @@ static u64 sys_query_system_information(u64 cls, u64 buf, u64 len, u64 retlen) {
         if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 0x40;
         return NT_STATUS_SUCCESS;
     }
+    if (cls == 1) { /* SystemProcessorInformation (0x0c bytes) */
+        u8 *b;
+        if (len < 0xc) {
+            if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 0xc;
+            return NT_STATUS_INFO_LENGTH_MISMATCH;
+        }
+        if (!user_ptr_ok(buf, 0xc)) return NT_STATUS_ACCESS_VIOLATION;
+        b = (u8 *)buf;
+        *(volatile u16 *)(b + 0) = 9;       /* PROCESSOR_ARCHITECTURE_AMD64 */
+        *(volatile u16 *)(b + 2) = 6;       /* ProcessorLevel */
+        *(volatile u16 *)(b + 4) = 0x3c03;  /* ProcessorRevision */
+        *(volatile u16 *)(b + 6) = 1;       /* MaximumProcesses */
+        *(volatile u32 *)(b + 8) = 0;       /* ProcessorFeatureBits */
+        if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 0xc;
+        return NT_STATUS_SUCCESS;
+    }
+    if (cls == 0xb6) { /* SystemMemoryUsageInformation (GlobalMemoryStatusEx) */
+        u64 total, avail;
+        if (len < 0x38) {
+            if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 0x38;
+            return NT_STATUS_INFO_LENGTH_MISMATCH;
+        }
+        if (!buf || !user_ptr_ok(buf, 0x38)) return NT_STATUS_ACCESS_VIOLATION;
+        total = (u64)pmm_total_pages() * 4096ULL;
+        avail = total * 3ULL / 5ULL;
+        *(volatile u64 *)(buf + 0x00) = total;      /* TotalPhysicalBytes */
+        *(volatile u64 *)(buf + 0x08) = avail;      /* AvailableBytes */
+        *(volatile u64 *)(buf + 0x10) = avail;      /* ResidentAvailableBytes */
+        *(volatile u64 *)(buf + 0x18) = 0;          /* CommittedBytes */
+        *(volatile u64 *)(buf + 0x20) = total * 2;  /* CommitLimitBytes */
+        *(volatile u64 *)(buf + 0x28) = 0;          /* ChargeCommitmentBytes */
+        *(volatile u64 *)(buf + 0x30) = 0;          /* flags/low */
+        if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 0x38;
+        return NT_STATUS_SUCCESS;
+    }
     if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 0;
     kprintf("[syscall] NtQuerySystemInformation class=0x%llx len=0x%llx unhandled\n", cls, len);
     return NT_STATUS_NOT_IMPLEMENTED;
@@ -625,6 +791,7 @@ static u64 fake_handle_new(void) {
 /* NtCreateEvent(EventHandle*, DesiredAccess, ObjectAttributes*, EventType, InitialState) - 0x48 */
 extern u64 g_syscall_user_rsp;
 extern u64 g_syscall_user_rip;
+extern u64 g_syscall_user_rsp;
 
 static u64 sys_device_io_control(u64 handle, u64 event, u64 apc, u64 ctx, u64 iosb, u64 code) {
     (void)event; (void)apc; (void)ctx;
@@ -1949,20 +2116,192 @@ static u64 sys_flush_key(u64 handle)
 }
 
 /* NtQueryInformationToken(TokenHandle, TokenInformationClass, TokenInformation, TokenInformationLength, ReturnLength*) - 0x21 */
-static u64 sys_query_information_token(u64 tok, u64 cls, u64 buf, u64 len, u64 retlen) {
-    (void)tok;
-    if (len && buf && user_ptr_ok(buf, len)) {
-        u64 i;
-        for (i = 0; i < len; i++) ((volatile u8 *)buf)[i] = 0;
+static u32 token_sid_bytes(u8 *p, u8 count, u64 auth, const u32 *subs) {
+    u32 i;
+    p[0] = 1; p[1] = count;
+    for (i = 0; i < 6; i++) p[2 + i] = (u8)(auth >> (8 * (5 - i)));
+    for (i = 0; i < count; i++) {
+        u32 v = subs[i];
+        p[8 + i*4] = (u8)v; p[9 + i*4] = (u8)(v >> 8);
+        p[10 + i*4] = (u8)(v >> 16); p[11 + i*4] = (u8)(v >> 24);
     }
-    if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = (u32)len;
-    kprintf("[syscall] NtQueryInformationToken (#0x21) class=0x%llx len=0x%llx -> zeroed SUCCESS\n", cls, len);
+    return 8 + count * 4;
+}
+static u64 sys_query_information_token(u64 tok, u64 cls, u64 buf, u64 len, u64 retlen) {
+    u64 need = 0;
+    int is_sid_pair = 0, is_il = 0, fixed4 = -1, fixed8_zero = 0;
+    (void)tok;
+    switch (cls) {
+    case 1: /* TokenUser */
+    case 4: /* TokenOwner */
+    case 5: /* TokenPrimaryGroup */
+        need = 16 + 12; is_sid_pair = 1; break;
+    case 2: /* TokenGroups */
+    case 11: /* TokenRestrictedSids */
+        need = 8 + 16 + 12; break;
+    case 3: need = 4 + 8 * 24; break; /* TokenPrivileges: count 4 + 3*LUID_AND_ATTRIBUTES */
+    case 6: need = 8 + 12; break; /* TokenDefaultDacl (ACL minimal) */
+    case 7: need = 40; break; /* TokenSource */
+    case 8: need = 4; fixed4 = 1; break; /* TokenType = TokenPrimary */
+    case 9: need = 4; fixed4 = 1; break; /* TokenImpersonationLevel */
+    case 10: need = 56; break; /* TokenStatistics */
+    case 12: need = 4; fixed4 = 1; break; /* TokenSessionId */
+    case 13: need = 4 + 8 * 24; break;
+    case 14: need = 4; fixed4 = 0; break;
+    case 15: need = 4; fixed4 = 0; break;
+    case 16: need = 8 + 24; break;
+    case 17: need = 8; break;
+    case 18: need = 4; fixed4 = 1; break; /* TokenElevationType = Default */
+    case 19: need = 0; break; /* TokenLinkedToken unsupported */
+    case 20: need = 4; fixed4 = 0; break; /* TokenElevation */
+    case 21: need = 4; fixed4 = 0; break; /* TokenHasRestrictions */
+    case 22: need = 24; break; /* TokenAccessInformation */
+    case 23: need = 4; fixed4 = 0; break;
+    case 24: need = 4; fixed4 = 0; break;
+    case 25: need = 16 + 12; is_il = 1; break; /* TokenIntegrityLevel */
+    case 26: need = 4; fixed4 = 0; break;
+    case 27: /* TokenMandatoryPolicy */
+        need = 4;
+        if (len >= 4 && buf && user_ptr_ok(buf, 4)) {
+            if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 4;
+            *(volatile u32 *)buf = 1;
+            kprintf("[token] NtQueryInformationToken class=0x27 -> MandatoryPolicy SUCCESS\n");
+            return NT_STATUS_SUCCESS;
+        }
+        if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 4;
+        return (len < 4) ? 0xC0000004ULL : 0xC0000005ULL;
+
+    case 39: need = 16; break; /* TokenSecurityAttributes: V1 header, 0 attrs */
+    case 40: need = 4; fixed4 = 0; break; /* TokenIsRestricted */
+    case 28: need = 16 + 12; is_sid_pair = 1; break;
+    case 29: need = 4; fixed4 = 0; break; /* TokenIsAppContainer */
+    case 30: need = 8; break; /* TokenCapabilities (0 groups) */
+    case 31: need = 8; break; /* TokenAppContainerSid = NULL */
+    case 32: need = 4; fixed4 = 0; break;
+    case 41: need = 4; fixed4 = 0; break; /* TokenProcessTrustLevel */
+    case 42: need = 4; fixed4 = 0; break; /* TokenPrivateNameSpace */
+    case 43: need = 4; fixed4 = 0; break; /* TokenSingletonAttributes */
+    case 44: need = 4; fixed4 = 0; break; /* TokenBnoIsolation */
+    case 45: need = 4; fixed4 = 0; break; /* TokenChildProcessFlags */
+    case 46: need = 4; fixed4 = 0; break; /* TokenIsLessPrivilegedAppContainer */
+    case 47: need = 4; fixed4 = 0; break; /* TokenIsSandboxed */
+    case 48: need = 4; fixed4 = 0; break; /* TokenIsAppSilo */
+    default: need = 0; break;
+    }
+    if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = (u32)need;
+    if (need == 0 && cls >= 32) {
+        kprintf("[token] NtQueryInformationToken class=0x%llx -> INVALID_INFO_CLASS\n", cls);
+        return 0xC0000003ULL; /* STATUS_INVALID_INFO_CLASS */
+    }
+    if (len < need || !buf) {
+        kprintf("[token] NtQueryInformationToken class=0x%llx len=0x%llx need=0x%llx -> INFO_LENGTH_MISMATCH\n",
+                cls, len, need);
+        return 0xC0000004ULL; /* STATUS_INFO_LENGTH_MISMATCH */
+    }
+    if (!user_ptr_ok(buf, len)) return 0xC0000005ULL;
+    { u64 i; for (i = 0; i < len; i++) ((volatile u8 *)buf)[i] = 0; }
+    if (is_sid_pair) {
+        u32 subs[1]; subs[0] = 18; /* S-1-5-18 LocalSystem */
+        *(volatile u64 *)buf = buf + 16;
+        token_sid_bytes((u8 *)(buf + 16), 1, 5, subs);
+    } else if (is_il) {
+        u32 subs[1]; subs[0] = 0x2000; /* S-1-16-8192 Medium mandatory level */
+        *(volatile u64 *)buf = buf + 16;
+        *(volatile u32 *)(buf + 8) = 0;
+        token_sid_bytes((u8 *)(buf + 16), 1, 0x10, subs);
+    } else if (cls == 2 || cls == 11) {
+        u32 subs[1]; subs[0] = 0;
+        *(volatile u32 *)buf = 1; /* GroupCount */
+        *(volatile u64 *)(buf + 8) = buf + 24;
+        *(volatile u32 *)(buf + 16) = 4; /* SE_GROUP_ENABLED */
+        token_sid_bytes((u8 *)(buf + 24), 1, 1, subs); /* S-1-1-0 Everyone */
+    } else if (cls == 10) {
+        *(volatile u32 *)(buf + 48) = 1; /* TokenType = TokenPrimary */
+        *(volatile u32 *)(buf + 52) = 1; /* ImpersonationLevel = SecurityAnonymous */
+    } else if (fixed4 >= 0) {
+        *(volatile u32 *)buf = (u32)fixed4;
+    } else if (cls == 39) {
+        /* TOKEN_SECURITY_ATTRIBUTES_INFORMATION V1: Version=1, AttributeCount=0 */
+        *(volatile u16 *)buf = 1;
+        *(volatile u16 *)(buf + 2) = 0;
+        *(volatile u32 *)(buf + 4) = 0;
+        *(volatile u64 *)(buf + 8) = 0;
+    } else if (cls == 8) {
+        *(volatile u32 *)buf = 1;
+    }
+    kprintf("[token] NtQueryInformationToken class=0x%llx len=0x%llx need=0x%llx -> filled SUCCESS\n",
+            cls, len, need);
     return NT_STATUS_SUCCESS;
 }
-/* NtCreateSection(SectionHandle*, DesiredAccess, ObjectAttributes*, MaxSize*, SectionPageProtection, AllocationAttributes, FileHandle) - 0x4a */
+/* NtCreateSection(SectionHandle*, DesiredAccess, ObjectAttributes*, MaxSize*,
+ * SectionPageProtection, AllocationAttributes, FileHandle) - 0x4a
+ * File-backed read-only sections for Chromium's MemoryMappedFile (ICU data,
+ * resource paks).  The backing store is the NT10FS handle table entry. */
+#define SEC_MAX 512
+#define SEC_HANDLE_BASE 0x900000ULL
+static struct { u8 used; u64 file_handle; const u8 *data; u64 size; } g_sections[SEC_MAX];
 static u64 sys_create_section(u64 out_ptr, u64 access, u64 oa, u64 maxsize, u64 prot, u64 alloc) {
-    (void)access; (void)oa; (void)maxsize; (void)prot; (void)alloc;
-    if (out_ptr && user_ptr_ok(out_ptr, 8)) *(volatile u64 *)out_ptr = fake_handle_new();
+    u64 file_handle = 0, i;
+    fs_entry_t *e;
+    (void)access; (void)oa;
+    if (g_syscall_user_rsp) file_handle = *(volatile u64 *)(g_syscall_user_rsp + 0x38);
+    e = fs_handle_get(file_handle);
+    kprintf("[section] CreateSection out=0x%llx max=0x%llx prot=0x%llx alloc=0x%llx file=0x%llx -> %s size=0x%llx\n",
+            out_ptr, maxsize, prot, alloc, file_handle, e ? "FILE" : "NOFILE", e ? e->size : 0);
+    if (!out_ptr || !user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    for (i = 0; i < SEC_MAX; i++) if (!g_sections[i].used) break;
+    if (i == SEC_MAX) return NT_STATUS_NO_MEMORY;
+    g_sections[i].used = 1;
+    g_sections[i].file_handle = file_handle;
+    if (e) {
+        g_sections[i].data = e->data;
+        g_sections[i].size = e->size;
+    } else {
+        u64 sz = 0x10000ULL;
+        if (maxsize && user_ptr_ok(maxsize, 8)) {
+            u64 v = *(volatile u64 *)maxsize;
+            if (v) sz = v;
+        }
+        g_sections[i].data = 0;
+        g_sections[i].size = sz;
+    }
+    *(volatile u64 *)out_ptr = SEC_HANDLE_BASE + i * 4;
+    return NT_STATUS_SUCCESS;
+}
+static u64 sys_map_view_of_section(u64 sec_handle, u64 process, u64 base_ptr, u64 zero_bits,
+                                   u64 commit, u64 offset_ptr) {
+    u64 view_ptr = g_syscall_user_rsp ? *(volatile u64 *)(g_syscall_user_rsp + 0x38) : 0;
+    u64 prot = (g_syscall_user_rsp && user_ptr_ok(g_syscall_user_rsp + 0x50, 8)) ? *(volatile u64 *)(g_syscall_user_rsp + 0x50) : 2;
+    u64 idx, off = 0, want, bytes, pages, va, pflags, i;
+    (void)process; (void)zero_bits; (void)commit;
+    if (sec_handle < SEC_HANDLE_BASE || ((sec_handle - SEC_HANDLE_BASE) & 3)) return NT_STATUS_INVALID_HANDLE;
+    idx = (sec_handle - SEC_HANDLE_BASE) / 4;
+    if (idx >= SEC_MAX || !g_sections[idx].used) return NT_STATUS_INVALID_HANDLE;
+    if (!base_ptr || !user_ptr_ok(base_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    if (offset_ptr && user_ptr_ok(offset_ptr, 8)) off = *(volatile u64 *)offset_ptr;
+    if (off >= g_sections[idx].size) return NT_STATUS_INVALID_PARAMETER;
+    want = g_sections[idx].size - off;
+    if (view_ptr && user_ptr_ok(view_ptr, 8)) {
+        u64 rq = *(volatile u64 *)view_ptr;
+        if (rq && rq < want) want = rq;
+    }
+    bytes = want;
+    pages = (bytes + 0xFFFULL) >> 12;
+    if (pages == 0) pages = 1;
+    pflags = 0x7ULL | NX_BIT;
+    va = vmm_user_alloc_pages((pages > 0x800) ? 0x80000000ULL : 0, pages, pflags);
+    if (!va && pages > 0x800)
+        va = vmm_user_alloc_pages(0, pages, pflags); /* fixed hint 0x80000000 already in use */
+    if (!va) { kprintf("[section] MapView alloc FAIL pages=0x%llx\n", pages); return NT_STATUS_NO_MEMORY; }
+    for (i = 0; i < bytes; i++) ((volatile u8 *)va)[i] = g_sections[idx].data ? g_sections[idx].data[off + i] : 0;
+    {
+        u64 fp = protect_to_pte(prot);
+        if (fp) vmm_user_set_flags(va, fp);
+    }
+    *(volatile u64 *)base_ptr = va;
+    if (view_ptr && user_ptr_ok(view_ptr, 8)) *(volatile u64 *)view_ptr = pages << 12;
+    kprintf("[section] MapView sec=0x%llx off=0x%llx size=0x%llx -> base=0x%llx prot=0x%llx anon=%d\n",
+            sec_handle, off, pages << 12, va, prot, g_sections[idx].data == 0);
     return NT_STATUS_SUCCESS;
 }
 
@@ -2009,11 +2348,12 @@ static void print_user_stack_trace(void) {
     u64 rsp = g_syscall_user_rsp;
     int printed = 0;
     kprintf("  user stack trace (from rsp=0x%llx):\n", rsp);
-    for (u64 off = 0; off < 0x300 && printed < 14; off += 8) {
+    if (rsp) { kprintf("  raw rsp[0..31]:"); for (u64 o = 0; o < 0x100; o += 8) kprintf(" %llx", *(volatile u64 *)(rsp + o)); kprintf("\n"); }
+    for (u64 off = 0; off < 0x8000 && printed < 70; off += 8) {
         u64 v;
         if (!user_ptr_ok(rsp + off, 8)) break;
         v = *(volatile u64 *)(rsp + off);
-        if (v < 0x180000000ULL || v >= 0x202000000ULL) continue;
+        if (v < 0x180000000ULL || v >= 0x240000000ULL) continue;
         for (u32 i = 0; i < pe_module_count(); i++) {
             const char *nm = 0; u64 base = 0, sz = 0, ent = 0;
             if (!pe_module_get(i, &nm, &base, &sz, &ent)) continue;
@@ -2029,8 +2369,9 @@ static void print_user_stack_trace(void) {
 static void sys_terminate_process(u64 handle, u64 exit_status) {
     u64 ticks_during_ring3 = g_ticks - g_r3_entry_ticks;
     if (g_python_mode) {
-        kprintf("[python] original python.exe called NtTerminateProcess: handle=0x%llx exit_status=%llu, ticks_while_CPL3=%llu\n",
-                handle, exit_status, ticks_during_ring3);
+        kprintf("[python] original python.exe called NtTerminateProcess: handle=0x%llx exit_status=%llu, ticks_while_CPL3=%llu rip=0x%llx ret=0x%llx\n",
+                handle, exit_status, ticks_during_ring3, g_syscall_user_rip,
+                (g_syscall_user_rsp && user_ptr_ok(g_syscall_user_rsp, 8)) ? *(volatile u64 *)g_syscall_user_rsp : 0ULL);
         {
             u64 *rv = (u64 *)0x70030800ULL;
             kprintf("  dllmain ret: kb=%llx ucrt=%llx bcrypt=%llx vcrt=%llx vcrt1=%llx py=%llx\n",
@@ -2289,14 +2630,83 @@ static int sys_read_cstr(u64 ptr, char *out, unsigned cap) {
     out[n] = 0;
     return (int)n;
 }
+static struct { u64 base; char path[160]; } g_dyn_mod_paths[24];
+static int g_dyn_mod_path_count;
+static void dyn_record_module_path(u64 base, const char *path) {
+    int i;
+    if (!base || !path || !path[0]) return;
+    for (i = 0; i < g_dyn_mod_path_count; i++)
+        if (g_dyn_mod_paths[i].base == base) {
+            unsigned j = 0; while (path[j] && j + 1 < sizeof(g_dyn_mod_paths[i].path)) { g_dyn_mod_paths[i].path[j] = path[j]; j++; }
+            g_dyn_mod_paths[i].path[j] = 0; return;
+        }
+    if (g_dyn_mod_path_count >= (int)(sizeof(g_dyn_mod_paths)/sizeof(g_dyn_mod_paths[0]))) return;
+    g_dyn_mod_paths[g_dyn_mod_path_count].base = base;
+    { unsigned j = 0; while (path[j] && j + 1 < sizeof(g_dyn_mod_paths[0].path)) { g_dyn_mod_paths[g_dyn_mod_path_count].path[j] = path[j]; j++; }
+      g_dyn_mod_paths[g_dyn_mod_path_count].path[j] = 0; }
+    g_dyn_mod_path_count++;
+}
+static const char *dyn_lookup_module_path(u64 base) {
+    int i;
+    for (i = 0; i < g_dyn_mod_path_count; i++) if (g_dyn_mod_paths[i].base == base) return g_dyn_mod_paths[i].path;
+    return 0;
+}
+static int path_is_msedge_dll(const char *p) {
+    const char *n = "msedge.dll";
+    for (; *p; p++) {
+        const char *q = n; const char *r = p;
+        while (*q && *r == *q) { r++; q++; }
+        if (!*q) return 1;
+    }
+    return 0;
+}
 static u64 sys_dyn_load_library_wide(u64 path_ptr) {
     char path[512];
     u64 base = 0;
-    if (!sys_read_wide_ascii(path_ptr, path, sizeof(path))) return 0;
-    kprintf("[dynload] LoadLibraryW(\"%s\")\n", path);
+    if (!sys_read_wide_ascii(path_ptr, path, sizeof(path))) {
+        kprintf("[dynload] LoadLibraryW ptr=0x%llx UNREADABLE rip=0x%llx\n", path_ptr, g_syscall_user_rip);
+        return 0;
+    }
+    {
+        char shortp[81]; int si; u16 *wp = (u16 *)path_ptr;
+        for (si = 0; si < 80 && path[si]; si++) shortp[si] = path[si];
+        shortp[si] = 0;
+        kprintf("[dynload] LoadLibraryW(\"%s\") ptr=0x%llx rip=0x%llx ret=0x%llx\n", shortp, path_ptr,
+                g_syscall_user_rip,
+                (g_syscall_user_rsp && user_ptr_ok(g_syscall_user_rsp, 8)) ? *(volatile u64 *)g_syscall_user_rsp : 0);
+        if (path_ptr && user_ptr_ok(path_ptr, 16))
+            kprintf("[dynload] wraw=%x,%x,%x,%x,%x,%x,%x,%x\n", wp[0], wp[1], wp[2], wp[3], wp[4], wp[5], wp[6], wp[7]);
+    }
     if (pe_load_dynamic_module(path, &base) != 0) {
         kprintf("[dynload] LoadLibraryW(\"%s\") FAILED\n", path);
         return 0;
+    }
+    dyn_record_module_path(base, path);
+    if (path_is_msedge_dll(path)) {
+        /* Our RTL_USER_PROCESS_PARAMETERS / environment block lives in a static
+         * mmap region, not in ntdll's ProcessHeap.  RtlSetEnvironmentVar calls
+         * RtlSizeHeap(*Environment) and flags heap corruption on that pointer.
+         * Stub it to STATUS_SUCCESS so SetEnvironmentVariable is a no-op until
+         * ProcessParameters is backed by the real ProcessHeap. */
+        u64 cr0_save = 0;
+        static const u8 env_stub[6] = { 0xB8, 0x00, 0x00, 0x00, 0x00, 0xC3 };
+        __asm__ __volatile__("mov %%cr0,%0" : "=r"(cr0_save));
+        __asm__ __volatile__("mov %0,%%cr0" :: "r"(cr0_save & ~(1ULL << 16)) : "memory");
+        for (int i = 0; i < 6; i++) ((volatile u8 *)0x20004e160ULL)[i] = env_stub[i];
+        __asm__ __volatile__("mov %0,%%cr0" :: "r"(cr0_save) : "memory");
+        kprintf("[heapdbg] stubbed ntdll!RtlSetEnvironmentVar (RVA 0x4e160)\n");
+        /* Seed USER32.dll's gSharedHeap global (RVA 0xb1020).  User32's
+         * UserClientDllInitialize (win32u/winsrv dependent) has not run, so
+         * the global is still NULL; its class/ATOM helper calls
+         * RtlAllocateHeap(gSharedHeap,...) and would fault on a NULL handle. */
+        {
+            u64 ub = pe_find_module("user32.dll");
+            if (ub) {
+                *(volatile u64 *)(ub + 0xb1020) = 0x501d0000ULL;
+                kprintf("[heapdbg] seeded user32 gSharedHeap -> 0x501d0000 (slot=%llx)\n",
+                        *(volatile u64 *)(ub + 0xb1020));
+            }
+        }
     }
     kprintf("[dynload] LoadLibraryW(\"%s\") -> 0x%llx\n", path, base);
     return base;
@@ -2327,12 +2737,25 @@ static u64 sys_dyn_get_proc_address(u64 hmod, u64 name_ptr) {
     }
     return ok ? va : 0;
 }
+/* Round 25 r118: GetModuleHandleExW(PIN, L"C:\\Windows\\System32\\user32.dll", &h)
+ * arrives with a full path; pe_find_module matches only module base names, so
+ * strip any directory components and a leading \\??\\ device prefix first. */
+static const char *sys_mod_basename(const char *name) {
+    const char *p = name, *last = name;
+    if (!name) return name;
+    if (p[0] == '\\' && p[1] == '\\' && p[2] == '?' && p[3] == '\\') p += 4;
+    for (const char *q = p; *q; q++) {
+        if (*q == '\\' || *q == '/') last = q + 1;
+    }
+    return last;
+}
 static u64 sys_dyn_get_module_handle(u64 name_ptr) {
     char name[256];
     u64 base;
     if (!name_ptr) return pe_find_module("python.exe");
     if (!sys_read_wide_ascii(name_ptr, name, sizeof(name))) return 0;
     base = pe_find_module(name);
+    if (!base) base = pe_find_module(sys_mod_basename(name));
     kprintf("[dynload] GetModuleHandleW(\"%s\") -> 0x%llx\n", name, base);
     return base;
 }
@@ -2360,6 +2783,7 @@ static u64 sys_dyn_get_module_handle_ex(u64 flags, u64 name_or_addr, u64 out_ptr
         char name[256];
         if (sys_read_wide_ascii(name_or_addr, name, sizeof(name))) {
             base = pe_find_module(name);
+            if (!base) base = pe_find_module(sys_mod_basename(name));
             kprintf("[dynload] GetModuleHandleExW(flags=0x%llx, \"%s\") -> 0x%llx %s\n",
                     flags, name, base, base ? "OK" : "MISS");
         }
@@ -2375,6 +2799,10 @@ static u64 sys_dyn_get_module_filename(u64 hmod, u64 buf_ptr, u64 size_chars) {
     char full[160];
     unsigned k = 0, total, j;
     if (!buf_ptr || size_chars < 2) return 0;
+    /* GetModuleFileNameW(NULL, ...) means the main image; our module list has
+     * no base==0 entry, so resolve NULL to the main executable explicitly. */
+    if (hmod == 0) hmod = pe_find_module("python.exe");
+    if (!hmod) return 0;
     for (i = 0; i < n; i++) {
         if (!pe_module_get(i, &mname, &base, &msize, &entry)) break;
         if (base == hmod) break;
@@ -2382,6 +2810,20 @@ static u64 sys_dyn_get_module_filename(u64 hmod, u64 buf_ptr, u64 size_chars) {
     }
     if (!mname) return 0;
     {
+        const char *dp = dyn_lookup_module_path(hmod);
+        if (dp && dp[0] && hmod != pe_find_module("python.exe")) {
+            for (j = 0; dp[j] && k + 1 < sizeof(full); j++) full[k++] = dp[j];
+            full[k] = 0;
+            total = k;
+            goto gmf_have_full;
+        }
+        const char *ov = ps_get_image_path_override();
+        if (hmod == pe_find_module("python.exe") && ov && ov[0]) {
+            for (j = 0; ov[j] && k + 1 < sizeof(full); j++) full[k++] = ov[j];
+            full[k] = 0;
+            total = k;
+            goto gmf_have_full;
+        }
         int python_side = 0;
         const char *p = mname;
         if ((p[0]=='p'||p[0]=='P') && (p[1]=='y'||p[1]=='Y')) python_side = 1;
@@ -2395,6 +2837,7 @@ static u64 sys_dyn_get_module_filename(u64 hmod, u64 buf_ptr, u64 size_chars) {
         full[k] = 0;
     }
     total = 0; while (full[total]) total++;
+gmf_have_full:
     if (total + 1 > size_chars) total = (unsigned)size_chars - 1;
     if (!user_ptr_ok(buf_ptr, (u64)(total + 1) * 2)) return 0;
     for (j = 0; j < total; j++) *(volatile u16 *)(buf_ptr + (u64)j * 2) = (u16)(u8)full[j];
@@ -2403,21 +2846,105 @@ static u64 sys_dyn_get_module_filename(u64 hmod, u64 buf_ptr, u64 size_chars) {
     return total;
 }
 
+static u64 sys_open_directory_object(u64 out, u64 access, u64 oa) {
+    char nm[160]; nm[0] = 0;
+    sys_get_oa_name(oa, nm, sizeof(nm));
+    u64 h = fake_handle_new();
+    if (out && user_ptr_ok(out, 8)) *(volatile u64 *)out = h;
+    kprintf("[obj] NtOpenDirectoryObject \"%s\" access=0x%llx -> handle=0x%llx\n", nm, access, h);
+    return NT_STATUS_SUCCESS;
+}
+
+/* Round 25 r138: ApiSetQueryApiSetPresence(PCUNICODE_STRING, PBOOLEAN).
+ * gdi32.dll's CreateFontIndirectW first asks whether the full GDI host
+ * API set "ext-ms-win-gdi-internal-desktop-l1-1-0" is present (see
+ * gdi32!0xaf8c -> 0xb5b0 -> IAT api-ms-win-core-apiquery-l1-1-0.dll).
+ * That api-ms DLL resolves to KernelBase.dll which does not export the
+ * symbol, so the previous generic zero stub made gdi32 latch state=2
+ * ("GDI not available") and return NULL fonts forever.  Answer truthfully
+ * for the API sets that NT10 actually hosts (gdi32full.dll / ucrtbase /
+ * kernelbase) instead. */
+static int nt10_prefix_ci(const char *s, const char *pfx) {
+    while (*pfx) {
+        char a = *s++, b = *pfx++;
+        if (a >= 'A' && a <= 'Z') a = (char)(a + 32);
+        if (b >= 'A' && b <= 'Z') b = (char)(b + 32);
+        if (a != b) return 0;
+    }
+    return 1;
+}
+
+static u64 sys_apiset_query_presence(u64 name_ptr, u64 present_ptr) {
+    u16 len = 0;
+    u64 buf = 0;
+    char nm[128];
+    u32 i, n;
+    int present = 0;
+    if (!name_ptr || !user_ptr_ok(name_ptr, 16)) return 0xC000000DULL;
+    len = *(volatile u16 *)name_ptr;
+    buf = *(volatile u64 *)(name_ptr + 8);
+    if (len > 126) len = 126;
+    if (!buf || !user_ptr_ok(buf, len)) return 0xC000000DULL;
+    n = (u32)(len / 2);
+    for (i = 0; i < n; i++) {
+        u16 ch = *(volatile u16 *)(buf + (u64)i * 2);
+        nm[i] = (ch && ch < 128) ? (char)ch : '?';
+    }
+    nm[n] = 0;
+    if (nt10_prefix_ci(nm, "ext-ms-win-gdi-") ||
+        nt10_prefix_ci(nm, "ext-ms-win-rtcore-gdi-") ||
+        nt10_prefix_ci(nm, "api-ms-win-core-") ||
+        nt10_prefix_ci(nm, "api-ms-win-crt-"))
+        present = 1;
+    if (present_ptr && user_ptr_ok(present_ptr, 1))
+        *(volatile u8 *)present_ptr = present ? 1 : 0;
+    kprintf("[apiset] QueryPresence(\"%s\") -> present=%d\n", nm, present);
+    return 0;
+}
+
 __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6) {
     if (g_python_mode) kprintf("[sys-trace] nr=0x%llx stage=%llu\n", nr, *(volatile u64 *)0x70030848ULL);
     /* Win32k USER/GDI service range: desktop adapter gate (not installed). */
     if (nr >= 0x1000 && nr < 0x2000)
         return reactos_desktop_syscall(nr, a1, a2, a3, a4, a5, a6);
     switch (nr) {
+    case 0x05: { /* NtCallbackReturn(Result, ResultLength, CallbackStatus) */
+        extern u64 w32k_callback_return(void);
+        return w32k_callback_return();
+    }
     case 0x33: return sys_open_file(a1, a2, a3, a4, a5, a6);
     case 0x1f0: return sys_dyn_load_library_wide(a1);
     case 0x1f1: return sys_dyn_get_proc_address(a1, a2);
+    case 0x58: return sys_open_directory_object(a1, a2, a3);
+    case 0x10b: { /* NtLockFile */
+        if (a5 && user_ptr_ok(a5, 16)) { *(volatile u64 *)a5 = 0; *(volatile u64 *)(a5 + 8) = 0; }
+        kprintf("[lock] NtLockFile handle=0x%llx -> SUCCESS\n", a1);
+        return NT_STATUS_SUCCESS;
+    }
+    case 0xb5: { /* NtCreateNamedPipeFile: fake handle + IO_STATUS_BLOCK */
+        char nm[160]; nm[0] = 0;
+        sys_get_oa_name(a3, nm, sizeof(nm));
+        u64 h = fake_handle_new();
+        if (a1 && user_ptr_ok(a1, 8)) *(volatile u64 *)a1 = h;
+        if (a4 && user_ptr_ok(a4, 16)) { *(volatile u64 *)a4 = 0; *(volatile u64 *)(a4 + 8) = 0; }
+        kprintf("[pipe] NtCreateNamedPipeFile \"%s\" access=0x%llx -> handle=0x%llx\n", nm, a2, h);
+        return NT_STATUS_SUCCESS;
+    }
+    case 0x164: /* NtQueryWnfStateData */ return 0xC0000225ULL; /* STATUS_NOT_FOUND */
+    case 0x20: { /* NtReleaseMutant(Handle, PreviousCount*) */
+        if (a2 && user_ptr_ok(a2, 4)) *(volatile u32 *)a2 = 0;
+        return NT_STATUS_SUCCESS;
+    }
     case 0x1f2: { kprintf("[dynload] FreeLibrary(0x%llx) -> 1 (modules retained)\n", a1); return 1; }
     case 0x1f5: return sys_dyn_get_module_handle(a1);
     case 0x1f6: return sys_dyn_get_module_filename(a1, a2, a3);
     case 0x1f7: return sys_dyn_load_library_ansi(a1);
     case 0x1f8: return sys_dyn_get_module_handle_ex(a1, a2, a3);
     case 0x1f9: return sys_dll_get_handle_a(a1);
+    case 0x1fa: return sys_apiset_query_presence(a1, a2);
+    case 0x1fb: /* debug utrace (retaddr, arg) */
+        kprintf("[utrace] ret=0x%llx arg=0x%llx\n", a1, a2);
+        return 0;
     case 0x5c: /* NtSetInformationObject: accept handle flag changes (inherit/protect) */
         return NT_STATUS_SUCCESS;
     case 0x121: /* NtOpenKeyEx */ return sys_open_key(a1, a2, a3, a4);
@@ -2435,6 +2962,8 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x06: return sys_read_file(a1, a2, a3, a4, a5, a6);
     case 0x08: return sys_write_file(a1, a2, a3, a4, a5, a6);
     case 0x3d: return sys_query_attributes_file(a1, a2);
+    case 0x3f: return sys_copy_virtual_memory(a1, a2, a3, a4, a5, 0); /* NtReadVirtualMemory */
+    case 0x3a: return sys_copy_virtual_memory(a1, a2, a3, a4, a5, 1); /* NtWriteVirtualMemory */
     case 0x49: return sys_query_volume_information_file(a1, a2, a3, a4, a5);
     case 0x25: return sys_query_information_thread(a1, a2, a3, a4, a5);
     case 0x142: kprintf("[NtQueryDebugFilterState] comp=0x%llx level=%llu -> 0\n", a1, a2); return 0;
@@ -2443,6 +2972,53 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x12: return sys_open_key(a1, a2, a3, 0);
     case 0x1d: return sys_create_key(a1, a2, a3, a4, a5, a6);
     case 0x17: return sys_query_value_key(a1, a2, a3, a4, a5, a6);
+    case 0x167: {
+        u32 code = 0; u64 addr = 0;
+        if (a1 && user_ptr_ok(a1, 0x18)) {
+            code = *(volatile u32 *)a1;
+            addr = *(volatile u64 *)(a1 + 0x10);
+        }
+        kprintf("[raise] NtRaiseException code=0x%x addr=0x%llx first=%llu ctx=0x%llx\n",
+                code, addr, a3, a2);
+        if (a1 && user_ptr_ok(a1, 0x60)) {
+            u64 np = *(volatile u64 *)(a1 + 0x18);
+            kprintf("[raise] numparams=%llu args=%llx,%llx,%llx raw=%llx,%llx,%llx,%llx\n",
+                    np, *(volatile u64 *)(a1 + 0x20), *(volatile u64 *)(a1 + 0x28), *(volatile u64 *)(a1 + 0x30),
+                    *(volatile u64 *)(a1), *(volatile u64 *)(a1 + 8), *(volatile u64 *)(a1 + 0x10), *(volatile u64 *)(a1 + 0x18));
+        }
+        if (a2 && user_ptr_ok(a2, 0x100)) {
+            u64 ursp = *(volatile u64 *)(a2 + 0x98);
+            int ri;
+            kprintf("[raise] ctx.rip=0x%llx ctx.rsp=0x%llx ctx.rbp=0x%llx\n",
+                    *(volatile u64 *)(a2 + 0xf8), ursp, *(volatile u64 *)(a2 + 0xa0));
+            if (ursp && user_ptr_ok(ursp, 0x100)) {
+                kprintf("[raise] ctxraw:");
+                for (ri = 0; ri < 40; ri++) kprintf(" %llx", *(volatile u64 *)(ursp + (u64)ri * 8));
+                kprintf("\n");
+                kprintf("[raise] msedge-ret:");
+                for (ri = 0; ri < 500; ri++) {
+                    u64 v = *(volatile u64 *)(ursp + (u64)ri * 8);
+                    if (v >= 0x202701000ULL && v < 0x20440bf2eULL)
+                        kprintf(" [%d]%llx", ri, v);
+                }
+                kprintf("\n");
+            }
+        }
+        extern u64 g_syscall_user_rsp;
+        if (g_syscall_user_rsp && user_ptr_ok(g_syscall_user_rsp, 0x400)) {
+            int ri;
+            kprintf("[raise] mstack:");
+            for (ri = 0; ri < 160; ri++) {
+                u64 v = *(volatile u64 *)(g_syscall_user_rsp + (u64)ri * 8);
+                if ((v >= 0x202700000ULL && v < 0x220000000ULL) ||
+                    (v >= 0x200300000ULL && v < 0x200600000ULL) ||
+                    (v >= 0x180000000ULL && v < 0x181000000ULL))
+                    kprintf(" %llx", v);
+            }
+            kprintf("\n");
+        }
+        return NT_STATUS_NOT_IMPLEMENTED;
+    }
     case 0x60: return sys_set_value_key(a1, a2, a3, a4, a5, a6);
     case 0x16: return sys_query_key(a1, a2, a3, a4, a5);
     case 0x32: return sys_enum_key(a1, a2, a3, a4, a5, a6);
@@ -2453,12 +3029,65 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x21: return sys_query_information_token(a1, a2, a3, a4, a5);
     case 0x48: return sys_create_event(a1, a2, a3, a4, a5);
     case 0x4A: return sys_create_section(a1, a2, a3, a4, a5, a6);
+    case 0x129: { /* NtOpenProcessToken(ProcessHandle, DesiredAccess, TokenHandle*) */
+        u64 h = fake_handle_new();
+        if (a3 && user_ptr_ok(a3, 8)) *(volatile u64 *)a3 = h;
+        kprintf("[token] NtOpenProcessToken proc=0x%llx access=0x%llx -> handle=0x%llx\n", a1, a2, h);
+        return NT_STATUS_SUCCESS;
+    }
+    case 0x2f: { /* NtOpenThreadTokenEx(ThreadHandle, DesiredAccess, OpenAsSelf, TokenHandle*, ...) */
+        u64 h = fake_handle_new();
+        if (a4 && user_ptr_ok(a4, 8)) *(volatile u64 *)a4 = h;
+        kprintf("[token] NtOpenThreadTokenEx thread=0x%llx access=0x%llx -> handle=0x%llx\n", a1, a2, h);
+        return NT_STATUS_SUCCESS;
+    }
+    case 0xb4: { /* NtCreateMutant(MutantHandle*, DesiredAccess, ObjectAttributes*, InitialOwner) */
+        u64 h = fake_handle_new();
+        if (a1 && user_ptr_ok(a1, 8)) *(volatile u64 *)a1 = h;
+        kprintf("[sync] NtCreateMutant access=0x%llx init=0x%llx -> handle=0x%llx\n", a2, a4, h);
+        return NT_STATUS_SUCCESS;
+    }
+    case 0xf5: /* NtGetCurrentProcessorNumberEx(ProcNumber*) */
+        if (a1 && user_ptr_ok(a1, 4)) *(volatile u32 *)a1 = 0;
+        return NT_STATUS_SUCCESS;
+    case 0xad: { /* NtCreateIoCompletion(IoCompletionHandle*, DesiredAccess, ObjectAttributes*, Count) */
+        u64 h = fake_handle_new();
+        if (a1 && user_ptr_ok(a1, 8)) *(volatile u64 *)a1 = h;
+        kprintf("[iocp] NtCreateIoCompletion access=0x%llx count=0x%llx -> handle=0x%llx\n", a2, a4, h);
+        return NT_STATUS_SUCCESS;
+    }
+    case 0xc2: { /* NtCreateThreadEx(ThreadHandle*, DesiredAccess, OA*, Process, Start, Arg, Flags,...) */
+        u64 h = fake_handle_new();
+        if (a1 && user_ptr_ok(a1, 8)) *(volatile u64 *)a1 = h;
+        { u64 ursp = g_syscall_user_rsp;
+          kprintf("[thread] NtCreateThreadEx start=0x%llx arg=0x%llx flags=0x%llx -> handle=0x%llx (stub, thread not scheduled) ret=0x%llx rsp28=%llx rsp30=%llx rsp38=%llx\n",
+                a5, a6, (u64)(*(volatile u64 *)(ursp + 0x38)), h,
+                (u64)(*(volatile u64 *)ursp), (u64)(*(volatile u64 *)(ursp + 0x28)),
+                (u64)(*(volatile u64 *)(ursp + 0x30)), (u64)(*(volatile u64 *)(ursp + 0x38))); }
+        return NT_STATUS_SUCCESS;
+    }
+    case 0x162: /* NtQuerySystemInformationEx(class, query, qlen, out, olen, retlen*) */
+        if (a1 == 0 || a1 == 1 || a1 == 0x32)
+            return sys_query_system_information(a1, a4, a5, a6);
+        if (a1 == 0x6b)
+            return sys_query_logical_processor_ex(a2, a3, a4, a5, a6);
+        if (a4 && a5 && user_ptr_ok(a4, a5)) { for (u64 i = 0; i < a5; i++) ((volatile u8 *)a4)[i] = 0; }
+        if (a6 && user_ptr_ok(a6, 4)) *(volatile u32 *)a6 = (u32)a5;
+        kprintf("[sysinfo] NtQuerySystemInformationEx class=0x%llx qlen=0x%llx olen=0x%llx -> zeroed SUCCESS\n", a1, a3, a5);
+        return NT_STATUS_SUCCESS;
+    case 0x28: return sys_map_view_of_section(a1, a2, a3, a4, a5, a6);
+    case 0x2A: return NT_STATUS_SUCCESS; /* NtUnmapViewOfSection */
     case 0xC0: return sys_create_semaphore(a1, a2, a3, a4, a5);
     case 0x0D:
         if (a2 == 0x0A) { kprintf("[syscall] NtSetInformationThread(ThreadHideFromDebugger) -> ok\n"); return NT_STATUS_SUCCESS; }
         kprintf("[syscall] NtSetInformationThread class=0x%llx -> STATUS_SUCCESS\n", a2);
         return NT_STATUS_SUCCESS;
-    case 0x18: return sys_allocate_virtual_memory(a1, a2, a3, a4, a5, a6);
+    case 0x18: {
+        u64 r = sys_allocate_virtual_memory(a1, a2, a3, a4, a5, a6);
+        if (g_python_mode) kprintf("[a18] args=%llx,%llx,%llx,%llx,%llx,%llx -> 0x%llx rip=0x%llx\n",
+                                   a1, a2, a3, a4, a5, a6, r, g_syscall_user_rip);
+        return r;
+    }
     case 0x19: {
         u64 r = sys_query_information_process(a1, a2, a3, a4, a5);
         kprintf("[qip] class=0x%llx len=0x%llx -> %llx (stage=%llu)\n", a2, a4, r, *(volatile u64 *)0x70030848ULL);
@@ -2509,6 +3138,21 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0xf0: /* NtFreezeTransactions */ return NT_STATUS_NOT_IMPLEMENTED;
     case 0x1c3: /* NtThawTransactions */ return NT_STATUS_NOT_IMPLEMENTED;
     default: break;
+    }
+    if (nr == 0x40 && a3 && user_ptr_ok(a3, 0x30)) {
+        u64 us = *(volatile u64 *)(a3 + 0x10);
+        if (us && user_ptr_ok(us, 16)) {
+            u16 ln = *(volatile u16 *)(us + 0);
+            u64 bp = *(volatile u64 *)(us + 8);
+            char nb[128]; u32 i = 0, n = ln / 2;
+            if (n > 100) n = 100;
+            if (bp && user_ptr_ok(bp, (u64)n * 2)) {
+                for (i = 0; i < n; i++) { u16 c = *(volatile u16 *)(bp + (u64)i * 2); nb[i] = (c < 128) ? (char)c : '?'; }
+            }
+            nb[i] = 0;
+            kprintf("[open-event-dbg] OA len=0x%x root=0x%llx name_len=%u \"%s\"\n",
+                    (u32)*(volatile u32 *)(a3 + 0), *(volatile u64 *)(a3 + 8), (u32)ln, nb);
+        }
     }
     kprintf("[syscall] unhandled nr=0x%llx args=0x%llx,0x%llx,0x%llx,0x%llx,0x%llx,0x%llx -> STATUS_NOT_IMPLEMENTED\n",
             nr, a1, a2, a3, a4, a5, a6);
@@ -2599,6 +3243,30 @@ void python_attempt(void) {
     }
     code = (u8 *)code_va;
     p = 0;
+    /* Probe: trap ntdll RtlpHeapReportCorruptionOnce so the exception dump
+     * shows which heap operation detected corruption. */
+    {
+        u64 nd = pe_find_module("ntdll.dll");
+        if (nd) {
+            u64 cr0;
+            __asm__ __volatile__("mov %%cr0,%0" : "=r"(cr0));
+            __asm__ __volatile__("mov %0,%%cr0" :: "r"(cr0 & ~(1ULL << 16)) : "memory");
+            *(volatile u8 *)(nd + 0x108180ULL) = 0xCC;
+            __asm__ __volatile__("mov %0,%%cr0" :: "r"(cr0) : "memory");
+        }
+    }
+    /* Seed USER32's gSharedHeap global before its UserClientDllInitialize runs. */
+    {
+        u64 ub = pe_find_module("user32.dll");
+        if (ub) {
+            u64 cr0;
+            __asm__ __volatile__("mov %%cr0,%0" : "=r"(cr0));
+            __asm__ __volatile__("mov %0,%%cr0" :: "r"(cr0 & ~(1ULL << 16)) : "memory");
+            *(volatile u64 *)(ub + 0xb1020) = 0x501d0000ULL;
+
+            __asm__ __volatile__("mov %0,%%cr0" :: "r"(cr0) : "memory");
+        }
+    }
     /* Create the process heap with ntdll's real RtlCreateHeap and store it at PEB+0x30. */
     {
         u64 ntdll = pe_find_module("ntdll.dll");
@@ -2714,7 +3382,8 @@ void python_attempt(void) {
             "sqlite3.dll", "libcrypto-3.dll", "libssl-3.dll",
             "_socket.pyd", "select.pyd", "_ssl.pyd", "_hashlib.pyd",
             "_sqlite3.pyd", "_bz2.pyd", "pyexpat.pyd", "unicodedata.pyd",
-            "libffi-8.dll", "_ctypes.pyd", "msedge_elf.dll"
+            "libffi-8.dll", "_ctypes.pyd", "rpcrt4.dll", "sechost.dll", "ADVAPI32.dll", "gdi32full.dll", "gdi32.dll", "USER32.dll",
+            "msedge_elf.dll", "msedge.dll"
         };
         for (i = 0; i < sizeof(post_init_mods) / sizeof(post_init_mods[0]); i++) {
             u64 mbase = pe_find_module(post_init_mods[i]);
@@ -2723,7 +3392,8 @@ void python_attempt(void) {
              * Python runtime module is absent).  In Python mode the Edge DLL is
              * merely mapped by the loader selftest and its DllMain crashes on
              * missing Win32k/COM/WinRT; Python must keep running cleanly. */
-            if (strcmp(post_init_mods[i], "msedge_elf.dll") == 0 &&
+            if ((strcmp(post_init_mods[i], "msedge_elf.dll") == 0 ||
+                 strcmp(post_init_mods[i], "msedge.dll") == 0) &&
                 pe_find_module("python312.dll")) continue;
             if (!mbase || !m_entry) continue;
             kprintf("[python] post-init %s: DllMain @ 0x%llx (base 0x%llx)\n",
@@ -2820,8 +3490,34 @@ void python_attempt(void) {
 
     *(volatile u64 *)(user_rsp - 8) = 0; /* dummy return address at entry RSP */
     *(volatile u64 *)(user_rsp) = 0;
+    /* Edge probe: msedge.exe is mapped at the loader's fixed \compat\python.exe
+     * slot, but Edge verifies its module base name is msedge.exe (exit 13 at
+     * msedge.exe!0x1400617a0 otherwise). Present the true launch image name. */
+    if (!pe_find_module("python312.dll"))
+        ps_set_image_path_override("C:\\compat\\msedge.exe");
     ps_init_user_environment(base, stack_hi, stack_lo);
     if (!ps_get_teb()) { kprintf("[python] ps env failed\n"); qemu_exit(0x75); }
+    /* Populate USER32 handle table after ps_init_user_environment maps 0x7ff70000. */
+    {
+        u64 ub = pe_find_module("user32.dll");
+        if (ub) {
+        /* USER32 aliases gSharedInfo (pointer at +0xb1268) and the handle
+         * table base/stride globals (+0xb1038/+0xb1040).  Build a minimal
+         * SHAREDINFO + one handle-table entry for w32k_create_window's fake
+         * HWND 0x30100 so USER32's IsWindow/GetWindowThreadProcessId accept it. */
+        u64 sh = 0x7ff70000ULL;
+        *(volatile u64 *)(ub + 0xb1268) = sh;          /* SHAREDINFO */
+        *(volatile u64 *)(ub + 0xb1038) = sh + 0x400;  /* handle table base */
+        *(volatile u32 *)(ub + 0xb1040) = 8;           /* handle entry stride */
+        *(volatile u64 *)(sh + 0x8ULL) = 0x4000ULL;    /* HandleCount */
+        *(volatile u64 *)(sh + 0xc08ULL) = 0x104ULL;   /* entry+0x08: owner thread id */
+        *(volatile u64 *)(sh + 0xc10ULL) = 0x100ULL;   /* entry+0x10: owner process id */
+        *(volatile u8 *)(sh + 0xc18ULL) = 1;           /* entry+0x18: TYPE_WINDOW */
+        *(volatile u8 *)(sh + 0xc19ULL) = 0;           /* entry+0x19: not free */
+        *(volatile u16 *)(sh + 0xc1aULL) = 3;          /* entry+0x1a: hwnd high word */
+        kprintf("[heapdbg] fake gSharedInfo @0x%llx table @0x%llx\n", sh, sh + 0x400);
+        }
+    }
     g_python_mode = 1;
     g_r3_entry_ticks = g_ticks;
     kprintf("[python] entering ORIGINAL bootstrap stub at 0x%llx (stack rsp=0x%llx), then python.exe entry=0x%llx\n",

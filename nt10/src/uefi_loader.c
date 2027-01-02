@@ -141,6 +141,14 @@ struct _EFI_FILE_PROTOCOL {
     EFI_STATUS (EFIAPI *Close)(EFI_FILE_PROTOCOL *This);
     EFI_STATUS (EFIAPI *Delete)(EFI_FILE_PROTOCOL *This);
     EFI_STATUS (EFIAPI *Read)(EFI_FILE_PROTOCOL *This, u64 *BufferSize, void *Buffer);
+    EFI_STATUS (EFIAPI *Write)(EFI_FILE_PROTOCOL *This, u64 *BufferSize, void *Buffer);
+    EFI_STATUS (EFIAPI *GetPosition)(EFI_FILE_PROTOCOL *This, u64 *Position);
+    EFI_STATUS (EFIAPI *SetPosition)(EFI_FILE_PROTOCOL *This, u64 Position);
+    EFI_STATUS (EFIAPI *GetInfo)(EFI_FILE_PROTOCOL *This, EFI_GUID *InformationType,
+                                 u64 *BufferSize, void *Buffer);
+    EFI_STATUS (EFIAPI *SetInfo)(EFI_FILE_PROTOCOL *This, EFI_GUID *InformationType,
+                                 u64 BufferSize, void *Buffer);
+    EFI_STATUS (EFIAPI *Flush)(EFI_FILE_PROTOCOL *This);
 };
 
 typedef struct {
@@ -166,6 +174,8 @@ _Static_assert(sizeof(EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL) == 0x10, "ConOut vtable p
 static EFI_GUID gLoadedImageGuid = {0x5B1B31A1, 0x9562, 0x11d2,
                                      {0x8E, 0x3F, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B}};
 static EFI_GUID gSimpleFsGuid = {0x964e5b22, 0x6459, 0x11d2,
+                                 {0x8e, 0x39, 0x00, 0xa0, 0xc9, 0x69, 0x72, 0x3b}};
+static EFI_GUID gFileInfoGuid = {0x09576e92, 0x6d3f, 0x11d2,
                                  {0x8e, 0x39, 0x00, 0xa0, 0xc9, 0x69, 0x72, 0x3b}};
 
 static EFI_BOOT_SERVICES *gBS;
@@ -339,24 +349,46 @@ static EFI_STATUS load_optional_file(EFI_BOOT_SERVICES *bs, EFI_FILE_PROTOCOL *r
                                      u64 *out_addr, u64 *out_size) {
     EFI_FILE_PROTOCOL *file = 0;
     u8 *buf = 0;
-    u64 pages, total = 0;
+    u8 info[1024];
+    u64 pages, total = 0, fsize = 0, remaining;
     EFI_STATUS st;
     *out_addr = 0; *out_size = 0;
     st = root->Open(root, &file, path, 1, 0);
     if (st != EFI_SUCCESS || !file) return EFI_ERROR_BIT | 20;
-    if (max_bytes == 0 || max_bytes > (128ULL << 20)) { file->Close(file); return EFI_ERROR_BIT | 21; }
-    pages = (max_bytes + 4095) >> 12;
-    st = bs->AllocatePages(0, 2, pages, (u64 *)&buf);
+    if (max_bytes == 0 || max_bytes > (768ULL << 20)) { file->Close(file); return EFI_ERROR_BIT | 21; }
+    /* Round 25: allocate only the real file size (EFI_FILE_INFO.FileSize at
+     * offset 8) instead of zeroing the whole max_bytes budget.  This lets the
+     * Edge probe pack carry the 365 MiB msedge.dll without wasting RAM. */
+    memset(info, 0, sizeof(info));
+    {
+        u64 isz = sizeof(info);
+        st = file->GetInfo(file, &gFileInfoGuid, &isz, info);
+        if (st != EFI_SUCCESS) { file->Close(file); return EFI_ERROR_BIT | 24; }
+    }
+    fsize = *(volatile u64 *)(info + 8);
+    if (fsize > max_bytes) { file->Close(file); return EFI_ERROR_BIT | 21; }
+    pages = (fsize + 4095) >> 12;
+    if (pages == 0) pages = 1;
+    {
+        /* Keep every preloaded pack below 1 GiB so the kernel's low identity
+         * map (0..1 GiB) can read it while the high direct map only covers
+         * extra RAM; 2 GiB guests otherwise place the 399 MiB pack near the
+         * top of RAM where the kernel has no identity mapping. */
+        u64 max_addr = 0x3C000000ULL; /* 960 MiB - 1 */
+        st = bs->AllocatePages(1, 2, pages, &max_addr); /* AllocateMaxAddress */
+        buf = (u8 *)max_addr;
+    }
     if (st != EFI_SUCCESS || !buf) { file->Close(file); return EFI_ERROR_BIT | 22; }
     memset(buf, 0, pages * 4096);
-    while (1) {
-        u64 chunk = 0x10000;
-        if (total + chunk > max_bytes) chunk = max_bytes - total;
-        if (chunk == 0) { st = EFI_ERROR_BIT | 23; break; }
+    remaining = fsize;
+    while (remaining) {
+        u64 chunk = 0x100000;
+        if (chunk > remaining) chunk = remaining;
         st = file->Read(file, &chunk, buf + total);
         if (st != EFI_SUCCESS) break;
-        if (chunk == 0) break;
+        if (chunk == 0) { st = EFI_ERROR_BIT | 23; break; }
         total += chunk;
+        remaining -= chunk;
     }
     file->Close(file);
     if (st != EFI_SUCCESS) return st;
@@ -496,7 +528,8 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *ST) {
 
     {
         u64 img_pages = (size_image + 0xFFF) >> 12;
-        st = bs->AllocatePages(0, 1, img_pages, &new_base); /* EfiLoaderCode */
+        new_base = 0x3C000000ULL;
+        st = bs->AllocatePages(1, 1, img_pages, &new_base); /* AllocateMaxAddress, EfiLoaderCode */
         if (st != EFI_SUCCESS || !new_base) { log_kv_hex("loader: alloc image pages fail st=", st); return st; }
         memset((void *)new_base, 0, img_pages * 4096);
         memcpy((void *)new_base, pe, size_headers);
@@ -532,11 +565,12 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *ST) {
         log_kv_dec("loader: compat jvm.dll bytes = ", jvm_dll_size);
     else
         jvm_dll_addr = jvm_dll_size = 0;
-    if (load_optional_file(bs, root, L"\\compat\\modules.pak", 32ULL << 20, &compat_pack_addr, &compat_pack_size) == EFI_SUCCESS)
+    if (load_optional_file(bs, root, L"\\compat\\modules.pak", 768ULL << 20, &compat_pack_addr, &compat_pack_size) == EFI_SUCCESS) {
         log_kv_dec("loader: compat modules.pak bytes = ", compat_pack_size);
-    else
+        log_kv_hex("loader: compat modules.pak addr  = ", compat_pack_addr);
+    } else
         compat_pack_addr = compat_pack_size = 0;
-    if (load_optional_file(bs, root, L"\\compat\\rootfs.pak", 24ULL << 20, &rootfs_addr, &rootfs_size) == EFI_SUCCESS)
+    if (load_optional_file(bs, root, L"\\compat\\rootfs.pak", 160ULL << 20, &rootfs_addr, &rootfs_size) == EFI_SUCCESS)
         log_kv_dec("loader: compat rootfs.pak bytes = ", rootfs_size);
     else
         rootfs_addr = rootfs_size = 0;

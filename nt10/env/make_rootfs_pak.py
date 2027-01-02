@@ -24,10 +24,21 @@ def collect():
     p = os.path.join(ROOT, 'compat/downloads/edge/work/edge_payload/Chrome-bin/159.0.4402.78/msedge_elf.dll')
     if os.path.exists(p):
         files.append(('msedge_elf.dll', p))
+    if '--with-edge-data' in sys.argv:
+        ed = os.path.join(ROOT, 'compat/downloads/edge/work/edge_payload/Chrome-bin/159.0.4402.78')
+        for name in ('icudtl.dat', 'resources.pak', 'msedge_100_percent.pak',
+                     'msedge_200_percent.pak', 'v8_context_snapshot.bin'):
+            p = os.path.join(ed, name)
+            if os.path.exists(p):
+                files.append((name, p))
+        p = os.path.join(ed, 'Locales', 'en-US.pak')
+        if os.path.exists(p):
+            files.append(('en-US.pak', p))
     return files
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'build/compat/rootfs.pak')
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    out = args[0] if args else os.path.join(ROOT, 'build/compat/rootfs.pak')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     mods = collect()
     if len(mods) > 64:
@@ -37,7 +48,7 @@ def main():
     entries = []
     for name, path in mods:
         data = open(path, 'rb').read()
-        if data[:2] != b'MZ':
+        if data[:2] != b'MZ' and not name.endswith(('.dat', '.pak', '.bin')):
             raise SystemExit(f'not MZ: {path}')
         while (header_len + len(payload)) % 8:
             payload.append(0)

@@ -49,7 +49,7 @@ EXPORT u8 KeShouldYieldProcessor(void) { return 0; }
 static u64 ke_now_100ns(void)
 {
     u64 hz = g_timer_hz ? g_timer_hz : 1000;
-    return g_ticks * 10000000ULL / hz;
+    return (u64)(g_ticks ? g_ticks : 1) * 10000000ULL / hz;
 }
 EXPORT u64 KeQueryPerformanceCounter(u64 *freq)
 {
@@ -58,7 +58,7 @@ EXPORT u64 KeQueryPerformanceCounter(u64 *freq)
 }
 u64 KeQuerySystemTime(u64 *out)
 {
-    u64 v = 133500000000000000ULL + ke_now_100ns();
+    u64 v = 134428032000000000ULL + ke_now_100ns();
     if (out) *out = v;
     return v;
 }

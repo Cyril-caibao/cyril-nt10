@@ -519,6 +519,8 @@ __declspec(code_seg("INIT")) static void nt10_tool_probe(const u8 *d, u64 sz) {
     qemu_exit(0x60);
 }
 
+static NT10_BOOT_INFO g_boot_info_copy;
+
 __declspec(dllexport) __declspec(code_seg("PAGELK")) u64 KiSystemStartup(NT10_BOOT_INFO *bi) {
     u32 eax, ebx, ecx, edx;
     char vendor[13];
@@ -530,6 +532,11 @@ __declspec(dllexport) __declspec(code_seg("PAGELK")) u64 KiSystemStartup(NT10_BO
         kprintf("[boot] bad boot_info magic (bi=0x%llx)\n", (u64)bi);
         qemu_exit(1);
     }
+    /* The loader's boot_info lives on the UEFI stack, which may sit above the
+     * kernel's 1 GiB low identity window on 2 GiB guests.  Snapshot it into
+     * kernel .data before vmm_init() switches to the smaller low mapping. */
+    g_boot_info_copy = *bi;
+    bi = &g_boot_info_copy;
     eax = 0; ecx = 0;
     __asm__ __volatile__("cpuid" : "=a"(eax), "=b"(ebx), "=c"(ecx), "=d"(edx) : "a"(eax), "c"(ecx));
     vendor[0] = (char)(ebx & 0xFF); vendor[1] = (char)((ebx >> 8) & 0xFF);

@@ -203,11 +203,23 @@ void arch_enable_interrupts(void) {
     __asm__ __volatile__("sti");
 }
 
+static int um_range_ok(u64 a, u64 n) {
+    u64 p, e;
+    if (a < 0x10000ULL || a >= 0x800000000000ULL) return 0;
+    p = a & ~0xFFFULL;
+    e = (a + (n ? n : 1) - 1) & ~0xFFFULL;
+    if (e < p || e >= 0x800000000000ULL) return 0;
+    for (; p <= e; p += 0x1000ULL) {
+        if (!vmm_user_is_mapped(p)) return 0;
+    }
+    return 1;
+}
 void isr_dispatch(void *frame_ptr) {
     isr_frame_t *f = (isr_frame_t *)frame_ptr;
     u32 vec = (u32)f->vec;
     if (vec == 32) {
         g_ticks++;
+        { extern void ps_update_kuser_time(u64 ticks); ps_update_kuser_time(g_ticks); }
         pic_eoi(0);       /* EOI must happen before a possible context switch */
         { extern void reactos_ke_tick(void); reactos_ke_tick(); }
         sched_tick();     /* preemptive round-robin scheduler */
@@ -247,6 +259,117 @@ void isr_dispatch(void *frame_ptr) {
                 f->rax, f->rbx, f->rcx, f->rdx);
         kprintf("  rsi=0x%llx rdi=0x%llx rbp=0x%llx r8=0x%llx r9=0x%llx\n",
                 f->rsi, f->rdi, f->rbp, f->r8, f->r9);
+        kprintf("  r10=0x%llx r11=0x%llx r12=0x%llx r13=0x%llx r14=0x%llx r15=0x%llx\n",
+                f->r10, f->r11, f->r12, f->r13, f->r14, f->r15);
+        {
+            u32 mi;
+            kprintf("  ripmod: rip=0x%llx", f->rip);
+            for (mi = 0; mi < pe_module_count(); mi++) {
+                const char *mn = 0; u64 mb = 0, ms = 0, me = 0;
+                if (!pe_module_get(mi, &mn, &mb, &ms, &me)) break;
+                if (f->rip >= mb && f->rip < mb + ms) {
+                    kprintf(" %s+0x%llx", mn, f->rip - mb); break;
+                }
+            }
+            if (um_range_ok(f->rip, 16)) {
+                u32 bi;
+                kprintf(" bytes:");
+                for (bi = 0; bi < 16; bi++) kprintf(" %02x", *(volatile u8 *)(f->rip + bi));
+            }
+            kprintf("\n");
+        }
+        if (f->rsi >= 0x10000ULL && f->rsi < (1ULL << 47) && vmm_user_is_mapped(f->rsi + 0x50ULL))
+            kprintf("  mwdbg: rsi=0x%llx [rsi+0x50]=0x%llx\n", f->rsi, *(volatile u64 *)(f->rsi + 0x50ULL));
+        kprintf("  edge-globals: nowfn=0x%llx qpcfreq=%llu f43acd0=0x%llx f43acc0=0x%llx rdi[0..3]=%llx %llx %llx %llx\n",
+                *(volatile u64 *)(0x18042d9f0ULL), *(volatile u64 *)(0x18044e440ULL),
+                *(volatile u64 *)(0x18043acd0ULL), *(volatile u64 *)(0x18043acc0ULL),
+                *(volatile u64 *)(f->rdi), *(volatile u64 *)(f->rdi + 8),
+                *(volatile u64 *)(f->rdi + 0x10), *(volatile u64 *)(f->rdi + 0x18));
+        kprintf("  msedge-iat: slot=0x%llx dynapi6=0x%llx g1b=%x g2b=%x\n",
+                *(volatile u64 *)(0x217402588ULL), *(volatile u64 *)(0x7ff500c0ULL),
+                *(volatile u32 *)(0x218225d84ULL), *(volatile u32 *)(0x218225d9cULL));
+        kprintf("  msedge-lazy: gfn=%llx guard=%x handle=%llx g1=%x g2=%x tlsidx=%u epoch=%x tls0=%llx tls4=%x\n",
+                *(volatile u64 *)(0x218272f88ULL), *(volatile u32 *)(0x218272f90ULL),
+                *(volatile u64 *)(0x218225d90ULL), *(volatile u32 *)(0x218225d88ULL),
+                *(volatile u32 *)(0x218225d98ULL), *(volatile u32 *)(0x2181949e0ULL),
+                *(volatile u32 *)(0x218018008ULL), *(volatile u64 *)(0x7e004000ULL),
+                *(volatile u32 *)(0x7e004004ULL));
+        kprintf("  msedge-sysinfo: %llx %llx %llx %llx %llx %llx %llx %llx\n",
+                *(volatile u64 *)(0x217d25ca0ULL), *(volatile u64 *)(0x217d25ca8ULL),
+                *(volatile u64 *)(0x217d25cb0ULL), *(volatile u64 *)(0x217d25cb8ULL),
+                *(volatile u64 *)(0x217d25cc0ULL), *(volatile u64 *)(0x217d25cc8ULL),
+                *(volatile u64 *)(0x217d25cd0ULL), *(volatile u64 *)(0x217d25cd8ULL));
+        if (um_range_ok(f->rcx, 0x40)) {
+            kprintf("  rcxmem: %llx %llx %llx %llx %llx %llx %llx %llx\n",
+                    *(volatile u64 *)(f->rcx), *(volatile u64 *)(f->rcx + 8),
+                    *(volatile u64 *)(f->rcx + 0x10), *(volatile u64 *)(f->rcx + 0x18),
+                    *(volatile u64 *)(f->rcx + 0x20), *(volatile u64 *)(f->rcx + 0x28),
+                    *(volatile u64 *)(f->rcx + 0x30), *(volatile u64 *)(f->rcx + 0x38));
+        }
+        if (um_range_ok(f->rdx, 0x30)) {
+            kprintf("  rdxmem: %llx %llx %llx %llx %llx %llx\n",
+                    *(volatile u64 *)(f->rdx), *(volatile u64 *)(f->rdx + 8),
+                    *(volatile u64 *)(f->rdx + 0x10), *(volatile u64 *)(f->rdx + 0x18),
+                    *(volatile u64 *)(f->rdx + 0x20), *(volatile u64 *)(f->rdx + 0x28));
+        }
+        if (um_range_ok(f->rdi, 0x20)) {
+            u64 q0 = *(volatile u64 *)(f->rdi), q1 = *(volatile u64 *)(f->rdi + 8);
+            u64 q2 = *(volatile u64 *)(f->rdi + 0x10), q3 = *(volatile u64 *)(f->rdi + 0x18);
+            i64 flag = (i64)(signed char)(q3 >> 56);
+            const u8 *datap; u64 slen; char sb[160]; u64 si;
+            kprintf("  rdihdr: %llx %llx %llx %llx\n", q0, q1, q2, q3);
+            if (flag >= 0) { datap = (const u8 *)f->rdi; slen = (u64)flag; }
+            else { datap = (const u8 *)q0; slen = q1; }
+            if (slen > 150) slen = 150;
+            if (datap && um_range_ok((u64)datap, slen ? slen : 1)) {
+                for (si = 0; si < slen; si++) {
+                    u8 ch = datap[si];
+                    sb[si] = (ch >= 32 && ch < 127) ? (char)ch : '?';
+                }
+                sb[si] = 0;
+                kprintf("  rdistr(len=%llu): \"%s\"\n", slen, sb);
+            }
+        }
+        if (um_range_ok(f->rsi, 0x20)) {
+            kprintf("  rsihdr: %llx %llx %llx %llx\n",
+                    *(volatile u64 *)(f->rsi), *(volatile u64 *)(f->rsi + 8),
+                    *(volatile u64 *)(f->rsi + 0x10), *(volatile u64 *)(f->rsi + 0x18));
+        }
+        if (um_range_ok(f->rdi, 0x130)) {
+            u64 p108 = *(volatile u64 *)(f->rdi + 0x108);
+            kprintf("  rdiobj: +e0=%llx +108=%llx +128=%llx +100=%llx +110=%llx\n",
+                    *(volatile u64 *)(f->rdi + 0xe0), p108, *(volatile u64 *)(f->rdi + 0x128),
+                    *(volatile u64 *)(f->rdi + 0x100), *(volatile u64 *)(f->rdi + 0x110));
+            {
+                u64 wlen = *(volatile u64 *)(f->rdi + 8);
+                u64 wptr = *(volatile u64 *)(f->rdi);
+                if (wptr >= 0x10000ULL && wptr < 0x800000000000ULL && wlen > 0 && wlen < 64) {
+                    char wb[160]; u64 wi;
+                    for (wi = 0; wi < wlen && wi < 40; wi++) {
+                        u16 c = *(volatile u16 *)(wptr + wi * 2);
+                        wb[wi] = (c >= 32 && c < 127) ? (char)c : '?';
+                    }
+                    wb[wi] = 0;
+                    kprintf("  rdi-wstr(len=%llu): \"%s\"\n", wlen, wb);
+                }
+            }
+            if (um_range_ok(p108, 0x28)) {
+                kprintf("  [rdx]=%llx [rdx+8]=%llx [rdx+16]=%llx [rdx+24]=%llx [rdx+32]=%llx\n",
+                        *(volatile u64 *)(p108), *(volatile u64 *)(p108 + 8),
+                        *(volatile u64 *)(p108 + 16), *(volatile u64 *)(p108 + 24),
+                        *(volatile u64 *)(p108 + 32));
+            }
+        }
+        if (um_range_ok(0x501d0000ULL, 0x80)) {
+            kprintf("  heapmem@501d0000:");
+            for (int hi = 0; hi < 16; hi++) kprintf(" %llx", *(volatile u64 *)(0x501d0000ULL + (u64)hi * 8));
+            kprintf("\n");
+        }
+        if (um_range_ok(0x501d4c00ULL, 0x60)) {
+            kprintf("  heapmem@501d4c00:");
+            for (int hi = 0; hi < 12; hi++) kprintf(" %llx", *(volatile u64 *)(0x501d4c00ULL + (u64)hi * 8));
+            kprintf("\n");
+        }
         {
             int i;
             kprintf("  stack:");
@@ -258,6 +381,37 @@ void isr_dispatch(void *frame_ptr) {
             }
             kprintf("\n");
             {
+                u64 a; int cnt = 0; u32 mi2;
+                kprintf("  stackmods:");
+                for (a = f->rsp; a + 8 <= f->rsp + 0x1400ULL && a + 8 <= 0x70020000ULL; a += 8) {
+                    u64 v = *(volatile u64 *)a;
+                    if (v < 0x200000000ULL || v >= 0x220000000ULL) continue;
+                    for (mi2 = 0; mi2 < pe_module_count(); mi2++) {
+                        const char *mn = 0; u64 mb = 0, ms = 0, me = 0;
+                        if (!pe_module_get(mi2, &mn, &mb, &ms, &me)) break;
+                        if (v >= mb && v < mb + ms) {
+                            kprintf(" +%llx:%s+0x%llx", a - f->rsp, mn, v - mb);
+                            cnt++; break;
+                        }
+                    }
+                    if (cnt >= 70) break;
+                }
+                kprintf("\n");
+            }
+            if (um_range_ok(f->rdi, 0x5d0)) {
+                kprintf("  this568: %llx %llx %llx %llx %llx %llx %llx %llx %llx %llx %llx %llx eng=%x\n",
+                        *(volatile u64 *)(f->rdi + 0x568), *(volatile u64 *)(f->rdi + 0x570),
+                        *(volatile u64 *)(f->rdi + 0x578), *(volatile u64 *)(f->rdi + 0x580),
+                        *(volatile u64 *)(f->rdi + 0x588), *(volatile u64 *)(f->rdi + 0x590),
+                        *(volatile u64 *)(f->rdi + 0x598), *(volatile u64 *)(f->rdi + 0x5a0),
+                        *(volatile u64 *)(f->rdi + 0x5a8), *(volatile u64 *)(f->rdi + 0x5b0),
+                        *(volatile u64 *)(f->rdi + 0x5b8), *(volatile u64 *)(f->rdi + 0x5c0),
+                        *(volatile u32 *)(f->rdi + 0x5c8));
+                kprintf("  this4d0: %llx %llx %llx %llx\n",
+                        *(volatile u64 *)(f->rdi + 0x4d0), *(volatile u64 *)(f->rdi + 0x4d8),
+                        *(volatile u64 *)(f->rdi + 0x4e0), *(volatile u64 *)(f->rdi + 0x4e8));
+            }
+            if (um_range_ok(0x70030800ULL, 0x58)) {
                 u64 *rv = (u64 *)0x70030800ULL;
                 kprintf("  dllmain ret: kb=%llx ucrt=%llx bcrypt=%llx vcrt=%llx vcrt1=%llx py=%llx\n",
                         rv[0], rv[1], rv[2], rv[3], rv[4], rv[5]);

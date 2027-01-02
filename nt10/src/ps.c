@@ -30,9 +30,71 @@ void ps_set_cmdline_blob(u64 blob, u64 size) {
     }
 }
 
+/* Round 25: main image identity override.  The Edge launch probe maps
+ * msedge.exe at \compat\python.exe because the boot loader only knows that
+ * path, but msedge.exe verifies its own module name is "msedge.exe" (exit 13
+ * otherwise).  Let python_attempt() tell ps.c to present the real name via
+ * ProcessParameters.ImagePathName and PEB.Ldr entries. */
+static char g_image_path_override[128];
+void ps_set_image_path_override(const char *s) {
+    u64 i = 0;
+    if (!s || !s[0]) { g_image_path_override[0] = 0; return; }
+    while (s[i] && i + 1 < sizeof(g_image_path_override)) {
+        g_image_path_override[i] = s[i];
+        i++;
+    }
+    g_image_path_override[i] = 0;
+    kprintf("[ps] image path override: %s\n", g_image_path_override);
+}
+const char *ps_get_image_path_override(void) { return g_image_path_override; }
+static const char *ps_image_path(void) {
+    return g_image_path_override[0] ? g_image_path_override : "C:\\Python312\\python.exe";
+}
+static const char *ps_path_basename(const char *p) {
+    const char *b = p;
+    while (*p) { if (*p == '\\' || *p == '/') b = p + 1; p++; }
+    return b;
+}
+static void ps_path_dirname(const char *p, char *out, u64 cap) {
+    const char *last = 0; u64 i = 0;
+    while (p[i] && i + 1 < cap) {
+        if (p[i] == '\\' || p[i] == '/') last = p + i;
+        out[i] = p[i]; i++;
+    }
+    if (last) i = (u64)(last - p);
+    out[i] = 0;
+}
+
 static u64 g_teb_va;
 static u64 g_peb_va = NT10_PEB_VA;
 static u64 g_kuser_va = NT10_KUSER_VA;
+
+/* Keep the time fields of KUSER_SHARED_DATA fresh: user mode reads them directly
+ * (GetSystemTimeAsFileTime / GetTickCount / RtlQueryPerformanceCounter fast path). */
+static int g_kuser_ready;
+void ps_update_kuser_time(u64 ticks)
+{
+    volatile u32 *k;
+    if (!g_kuser_ready) return;   /* PIT test runs before user env is mapped */
+    k = (volatile u32 *)g_kuser_va;
+    u64 t = ticks ? ticks : 1;
+    u64 cr0_save = 0;
+    u64 qpc = t * 100000ULL;                 /* 100 Hz PIT -> 100 ns */
+    u64 sys = 134428032000000000ULL + qpc;   /* 2027-01-02 UTC base */
+    u32 ms = (u32)(t * 10ULL);               /* 100 Hz -> milliseconds */
+    u32 hi;
+    /* KUSER page is mapped read-only (P=1,U=1,W=0); clear CR0.WP for this brief
+     * kernel update (we are in the timer ISR or boot path, IF already clear). */
+    __asm__ __volatile__("mov %%cr0,%0" : "=r"(cr0_save));
+    __asm__ __volatile__("mov %0,%%cr0" :: "r"(cr0_save & ~(1ULL << 16)) : "memory");
+    k[0x08/4] = (u32)qpc; hi = (u32)(qpc >> 32); k[0x0C/4] = hi; k[0x10/4] = hi;
+    k[0x14/4] = (u32)sys; hi = (u32)(sys >> 32); k[0x18/4] = hi; k[0x1C/4] = hi;
+    k[0x00/4] = ms;                          /* TickCountLowDeprecated */
+    k[0x320/4] = ms; hi = 0; k[0x324/4] = hi; k[0x328/4] = hi; /* TickCount */
+    k[0x2E4/4] = ms;                         /* LastSystemRITEventTickCount */
+    __asm__ __volatile__("mov %0,%%cr0" :: "r"(cr0_save) : "memory");
+}
+
 
 static void wr16(u64 addr, u16 v) { *(volatile u16 *)addr = v; }
 static void wr32(u64 addr, u32 v) { *(volatile u32 *)addr = v; }
@@ -40,7 +102,11 @@ static void wr64(u64 addr, u64 v) { *(volatile u64 *)addr = v; }
 
 
 #define NT10_LDR_VA    0x7FFD0000ULL
-#define NT10_LDR_PAGES 4ULL
+/* r135: 4 pages (0x4000) was exhausted once gdi32full.dll + msvcp_win.dll
+ * were added to the edge module pack (37 modules -> entries 0x100+37*0x140
+ * = 0x2F40, UTF-16 names/paths overflowed past 0x7FFD4000 during boot).
+ * Grow to 8 pages: 0x7FFD0000..0x7FFD8000, still below TEB 0x7FFDE000. */
+#define NT10_LDR_PAGES 8ULL
 #define NT10_DDAG_VA   0x7FFA0000ULL
 #define NT10_APISET_VA 0x7FFB0000ULL
 #define NT10_APISET_PAGES 16ULL
@@ -72,6 +138,7 @@ static u32 ps_hash_basename(const char *name) {
     return h;
 }
 
+static u32 strlen_u(const char *s) { u32 n = 0; while (s[n]) n++; return n; }
 static u32 ascii_to_utf16(u64 dst, const char *s) {
     u32 n = 0;
     while (s[n]) {
@@ -138,13 +205,17 @@ static void ps_build_loader_data(u64 peb) {
         wr64(NT10_DDAG_VA + i * 0x40ULL + 0x00, e + 0xA0);
         wr64(NT10_DDAG_VA + i * 0x40ULL + 0x08, e + 0xA0);
         wr32(NT10_DDAG_VA + i * 0x40ULL + 0x38, 9); /* State = LdrDdagStateActive(9) */
-        /* BaseDllName (+0x58): UTF-16 module name */
-        buf = str;
-        bytes = ascii_to_utf16(buf, name);
-        str += (bytes + 2ULL + 7ULL) & ~7ULL;
-        wr16(e + 0x58, (u16)bytes);
-        wr16(e + 0x5A, (u16)(bytes + 2));
-        wr64(e + 0x60, buf);
+        /* BaseDllName (+0x58): UTF-16 module name.  The main image may carry
+         * an override identity (Edge probe presents itself as msedge.exe). */
+        {
+            const char *dllname = ps_ieq_python(name) ? ps_path_basename(ps_image_path()) : name;
+            buf = str;
+            bytes = ascii_to_utf16(buf, dllname);
+            str += (bytes + 2ULL + 7ULL) & ~7ULL;
+            wr16(e + 0x58, (u16)bytes);
+            wr16(e + 0x5A, (u16)(bytes + 2));
+            wr64(e + 0x60, buf);
+        }
         if (ps_ieq_python(name)) {
             u64 ntd = pe_find_module("ntdll.dll");
             if (ntd) {
@@ -153,13 +224,19 @@ static void ps_build_loader_data(u64 peb) {
             }
         }
         /* FullDllName (+0x48) */
-        if (ps_starts_ci(name, "python") || ps_starts_ci(name, "vcruntime"))
-            for (k = 0; "C:\\Python312\\"[k]; k++) full[k] = "C:\\Python312\\"[k];
-        else
-            for (k = 0; "C:\\Windows\\System32\\"[k]; k++) full[k] = "C:\\Windows\\System32\\"[k];
-        {
-            const char *nn = name;
-            while (*nn) full[k++] = *nn++;
+        if (ps_ieq_python(name)) {
+            const char *ip = ps_image_path();
+            k = 0;
+            while (ip[k] && k + 1 < sizeof(full)) { full[k] = ip[k]; k++; }
+        } else {
+            if (ps_starts_ci(name, "python") || ps_starts_ci(name, "vcruntime"))
+                for (k = 0; "C:\\Python312\\"[k]; k++) full[k] = "C:\\Python312\\"[k];
+            else
+                for (k = 0; "C:\\Windows\\System32\\"[k]; k++) full[k] = "C:\\Windows\\System32\\"[k];
+            {
+                const char *nn = name;
+                while (*nn && k + 1 < sizeof(full)) full[k++] = *nn++;
+            }
         }
         full[k] = 0;
         buf = str;
@@ -505,6 +582,12 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
     wr64(peb + 0xB0, NT10_NLS_STUB_VA);/* UnicodeCaseTableData (synthetic header) */
     wr32(peb + 0xB8, 1);               /* NumberOfProcessors */
     wr32(peb + 0xBC, 0);               /* NtGlobalFlag */
+    /* PEB->LoaderLock (x64 offset 0x110) must point at a valid RTL_CRITICAL_SECTION. */
+    wr64(peb + 0x110, peb + 0x800);
+    wr64(peb + 0x800, 0);               /* DebugInfo */
+    wr32(peb + 0x808, 0xffffffff);      /* LockCount = -1 */
+    wr32(peb + 0x80c, 0);               /* RecursionCount */
+    wr32(peb + 0x810, 0);               /* OwningThread */
     wr32(peb + 0x118, 10);             /* OSMajorVersion */
     wr32(peb + 0x11C, 0);              /* OSMinorVersion */
     wr16(peb + 0x120, 19045);          /* OSBuildNumber */
@@ -535,11 +618,8 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
     wr32(kuser + 0x3A8, (u32)pmm_total_pages()); /* NumberOfPhysicalPages */
     wr32(kuser + 0x04, 0x0FA00000);    /* TickCountMultiplier */
     wr64(kuser + 0x300, 10000000ULL);  /* QpcFrequency (10 MHz) */
-    {
-        u64 qpc = g_ticks * 100000ULL;
-        wr32(kuser + 0x08, (u32)qpc); wr32(kuser + 0x0C, (u32)(qpc >> 32)); wr32(kuser + 0x10, (u32)(qpc >> 32));
-        wr32(kuser + 0x14, (u32)qpc); wr32(kuser + 0x18, (u32)(qpc >> 32)); wr32(kuser + 0x1C, (u32)(qpc >> 32));
-    }
+    g_kuser_ready = 1;
+    ps_update_kuser_time(g_ticks);
     {   /* NtSystemRoot = L"C:\\Windows" */
         static const u16 root[] = {'C',':','\\','W','i','n','d','o','w','s',0};
         u32 ri;
@@ -647,9 +727,13 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
                 while (default_cmdstr[clen]) { cmdstr[clen] = default_cmdstr[clen]; clen++; }
                 cmdstr[clen] = 0;
             }
-            n = ascii_to_utf16(image_path, "C:\\Python312\\python.exe");
+            const char *imgp = ps_image_path();
+            const char *titp = ps_path_basename(imgp);
+            char curd[128];
+            ps_path_dirname(imgp, curd, sizeof(curd));
+            n = ascii_to_utf16(image_path, imgp);
             n = ascii_to_utf16(cmdline, cmduse);
-            n = ascii_to_utf16(curdir, "C:\\Python312");
+            n = ascii_to_utf16(curdir, curd);
             {
                 /* Populate a minimal Windows environment block (UTF-16, double NUL). */
                 static const char *const env_vars[] = {
@@ -681,7 +765,7 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
                 wr32(pp + 0x3F0, (u32)(ep - env + 2ULL)); /* EnvironmentSize */
                 kprintf("[ps] environment block @0x%llx (%llu bytes)\n", env, ep - env + 2ULL);
             }
-            n = ascii_to_utf16(title, "python.exe");
+            n = ascii_to_utf16(title, titp);
             n = ascii_to_utf16(desktop, "WinSta0\\Default");
             (void)n;
             wr32(pp + 0x00, 0x3000); /* MaximumLength */
@@ -696,10 +780,10 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
             wr64(pp + 0x28, 0x104);  /* StandardOutput */
             wr64(pp + 0x30, 0x108);  /* StandardError */
             {
-                u16 len_cur = (u16)(12 * 2); /* "C:\\Python312" */
-                u16 len_img = (u16)(23 * 2); /* "C:\\Python312\\python.exe" */
+                u16 len_cur = (u16)(strlen_u(curd) * 2);
+                u16 len_img = (u16)(strlen_u(imgp) * 2);
                 u16 len_cmd = (u16)(clen * 2); /* quoted exe + -c script */
-                u16 len_tit = (u16)(10 * 2);
+                u16 len_tit = (u16)(strlen_u(titp) * 2);
                 u16 len_dsk = (u16)(15 * 2);
                 wr16(pp + 0x38, len_cur); wr16(pp + 0x3A, len_cur + 2); wr64(pp + 0x40, curdir);
                 wr16(pp + 0x50, 0); wr16(pp + 0x52, 0); wr64(pp + 0x58, 0);
@@ -714,9 +798,27 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
                     u32 ci;
                     for (ci = 0; ci <= clen; ci++) *(volatile char *)(ansi + ci) = cmduse[ci];
                     if (kb) {
+                        /* KernelBase DllMain also aborted before caching the system
+                         * directory strings used by GetSystemDirectoryW /
+                         * GetSystemWindowsDirectoryW (verified from kernelbase RVAs:
+                         * 0x2b7d18/0x2b7d20 = len/ptr, 0x2b7d08/0x2b7d10 = len/ptr).
+                         * Without these, PathService(DIR_SYSTEM) fails -> Chromium
+                         * PinSystemLibrary returns ERROR_NOT_FOUND and user32 lazy
+                         * GetModuleHandleExW stays NULL. */
+                        u64 sw = str + 0x1800, wd = str + 0x1880;
+                        static const char sysdir_a[] = "C:\\Windows\\System32";
+                        static const char windir_a[] = "C:\\Windows";
+                        u32 k2;
+                        for (k2 = 0; k2 <= 19; k2++) wr16(sw + (u64)k2 * 2, (u16)(u8)sysdir_a[k2]);
+                        for (k2 = 0; k2 <= 10; k2++) wr16(wd + (u64)k2 * 2, (u16)(u8)windir_a[k2]);
+                        wr16(kb + 0x2b7d18ULL, (u16)(19 * 2)); /* SystemDirectory chars=19 */
+                        wr64(kb + 0x2b7d20ULL, sw);
+                        wr16(kb + 0x2b7d08ULL, (u16)(10 * 2)); /* WindowsDirectory chars=10 */
+                        wr64(kb + 0x2b7d10ULL, wd);
                         wr64(kb + 0x2b7f58ULL, cmdline); /* GetCommandLineW result */
                         wr64(kb + 0x2b7f68ULL, ansi);    /* GetCommandLineA result */
-                        kprintf("[ps] KernelBase GetCommandLineW=0x%llx A=0x%llx\n", cmdline, ansi);
+                        kprintf("[ps] KernelBase GetCommandLineW=0x%llx A=0x%llx sysdir=0x%llx windir=0x%llx\n",
+                                cmdline, ansi, sw, wd);
                     }
                 }
                 wr64(pp + 0x80, env);
@@ -732,7 +834,7 @@ void ps_init_user_environment(u64 image_base, u64 stack_base, u64 stack_limit) {
                 wr16(pp + 0xE0, 0); wr16(pp + 0xE2, 0); wr64(pp + 0xE8, 0);
             }
             wr64(peb + 0x20, pp);
-            kprintf("[ps] ProcessParameters=0x%llx (image=%llu cmd=%llu curdir=%llu)\n", pp, (u64)23*2, (u64)25*2, (u64)12*2);
+            kprintf("[ps] ProcessParameters=0x%llx (image=%s cmd=%s curdir=%s)\n", pp, imgp, cmduse, curd);
         } else {
             kprintf("[ps] ProcessParameters mapping FAILED\n");
         }
