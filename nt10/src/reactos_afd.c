@@ -227,7 +227,9 @@ static err_t afd_tcp_accept_cb(void *arg, struct tcp_pcb *newpcb, err_t err)
     aep->connected = 1;
     aep->tpcb = newpcb;
     aep->local_ip = lep->local_ip;
-    aep->local_port = lep->local_port;
+    aep->local_port = lep->local_port ? lep->local_port : newpcb->local_port;
+    aep->remote_ip = afd_ip_to_host(&newpcb->remote_ip);
+    aep->remote_port = newpcb->remote_port;
     tcp_arg(newpcb, aep);
     tcp_recv(newpcb, afd_tcp_recv_cb);
     tcp_sent(newpcb, afd_tcp_sent_cb);
@@ -483,6 +485,8 @@ unsigned int afd_get_events(unsigned int h)
             ev |= AFD_EVENT_WRITE;
         if (ep->type == AFD_SOCK_DGRAM) ev |= AFD_EVENT_WRITE;
     }
+    if (ep->type == AFD_SOCK_DGRAM && ep->upcb && ep->state != AFD_ST_ERROR)
+        ev |= AFD_EVENT_WRITE;
     if (ep->type == AFD_SOCK_STREAM && ep->listening && ep->accept_count > 0)
         ev |= AFD_EVENT_ACCEPT;
     if (ep->connected) ev |= AFD_EVENT_CONNECT;
@@ -509,6 +513,46 @@ int afd_select(unsigned int *handles, const unsigned int *want,
         if (ready) return (int)ready;
         if ((unsigned int)(sys_now() - start) >= timeout_ms) return 0;
     }
+}
+
+int afd_get_peer(unsigned int h, unsigned int *ip_host, unsigned short *port)
+{
+    afd_endpoint *ep = afd_ep(h);
+    if (!ep) return AFD_STATUS_INVALID;
+    if (ep->remote_ip == 0 && ep->tpcb) ep->remote_ip = afd_ip_to_host(&ep->tpcb->remote_ip);
+    if (ep->remote_port == 0 && ep->tpcb) ep->remote_port = ep->tpcb->remote_port;
+    if (ip_host) *ip_host = ep->remote_ip;
+    if (port) *port = ep->remote_port;
+    return 0;
+}
+
+int afd_get_local(unsigned int h, unsigned int *ip_host, unsigned short *port)
+{
+    afd_endpoint *ep = afd_ep(h);
+    if (!ep) return AFD_STATUS_INVALID;
+    if (ep->local_port == 0 && ep->tpcb) ep->local_port = ep->tpcb->local_port;
+    if (ep->local_ip == 0 && ep->tpcb) ep->local_ip = afd_ip_to_host(&ep->tpcb->local_ip);
+    if (ip_host) *ip_host = ep->local_ip;
+    if (port) *port = ep->local_port;
+    return 0;
+}
+
+unsigned int afd_pending_bytes(unsigned int h)
+{
+    afd_endpoint *ep = afd_ep(h);
+    return ep ? ep->rx_len : 0;
+}
+
+int afd_is_error(unsigned int h)
+{
+    afd_endpoint *ep = afd_ep(h);
+    return ep && ep->state == AFD_ST_ERROR;
+}
+
+int afd_socket_type(unsigned int h)
+{
+    afd_endpoint *ep = afd_ep(h);
+    return ep ? ep->type : 0;
 }
 
 void afd_close(unsigned int h)

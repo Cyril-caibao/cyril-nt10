@@ -47,6 +47,11 @@ int afd_select(unsigned int *handles, const unsigned int *want,
                unsigned int count, unsigned int timeout_ms, unsigned int *revents);
 void afd_close(unsigned int h);
 void afd_poll_once(void);
+int afd_get_peer(unsigned int h, unsigned int *ip_host, unsigned short *port);
+int afd_get_local(unsigned int h, unsigned int *ip_host, unsigned short *port);
+unsigned int afd_pending_bytes(unsigned int h);
+int afd_is_error(unsigned int h);
+int afd_socket_type(unsigned int h);
 
 int reactos_afd_selftest(void);
 

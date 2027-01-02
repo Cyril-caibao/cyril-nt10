@@ -1,0 +1,3 @@
+1.10.12.501#dev
+[23:34:35] [WARNING] your sqlmap version is outdated
+PYTHON_ATTEMPT_EXIT status=0

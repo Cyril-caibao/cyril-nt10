@@ -1,0 +1,26 @@
+QEMU exit=1
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50065000 size=0x9000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50011000 size=0x7000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50019000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501dd000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50300000 size=0x4000 type=0x8000
+[syscall] NtSetInformationThread(ThreadHideFromDebugger) -> ok
+[syscall] NtSetInformationThread(ThreadHideFromDebugger) -> ok
+[dynload] LoadLibraryW("api-ms-win-appmodel-runtime-l1-1-2")
+[dynload] api-ms-win-appmodel-runtime-l1-1-2 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-appmodel-runtime-l1-1-2") FAILED
+[dynload] GetModuleHandleExW(flags=0x0, "mscoree.dll") -> 0x0 MISS
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=1, ticks_while_CPL3=75
+  dllmain ret: kb=c0000000 ucrt=1 bcrypt=1 vcrt=1 vcrt1=1 py=1
+  user stack trace (from rsp=0x7001fe08):
+    [rsp+0x0] ntdll.dll+0x5da24 (0x20005da24)
+    [rsp+0x10] python.exe+0x1200 (0x180001200)
+    [rsp+0x18] python.exe+0x1200 (0x180001200)
+    [rsp+0x30] ucrtbase.dll+0x205bc (0x2006205bc)
+    [rsp+0x50] ucrtbase.dll+0xf0e40 (0x2006f0e40)
+    [rsp+0x60] ucrtbase.dll+0x2045f (0x20062045f)
+    [rsp+0x78] python.exe+0x21e0 (0x1800021e0)
+    [rsp+0x88] ntdll.dll+0x2 (0x200000002)
+    [rsp+0xb0] python.exe+0x1297 (0x180001297)
+    [rsp+0x100] python.exe+0x12a0 (0x1800012a0)
+PYTHON_ATTEMPT_EXIT status=1

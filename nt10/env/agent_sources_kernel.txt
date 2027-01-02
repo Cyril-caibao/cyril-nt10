@@ -2,3 +2,4 @@
 # Example: reactos_afd
 reactos_afd
 reactos_com
+reactos_ws2

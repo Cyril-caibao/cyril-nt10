@@ -4,6 +4,7 @@
 #include "nt10.h"
 #include "reactos_registry.h"
 #include "reactos_desktop.h"
+#include "reactos_ws2.h"
 #ifndef NULL
 #define NULL ((void *)0)
 #endif
@@ -2485,6 +2486,13 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x9c: return sys_compare_signing_levels(a1, a2);
     case 0x1b5: return sys_shutdown_system(a1);
     case 0x10f: return sys_make_permanent_object(a1);
+    case 0x1e0: { /* NT10 custom: ws2_32 -> AFD bridge */
+        u64 wargs[8];
+        int wi;
+        if (!a2 || !user_ptr_ok(a2, sizeof(wargs))) return (u64)-1;
+        for (wi = 0; wi < 8; wi++) wargs[wi] = *(volatile u64 *)(a2 + (u64)wi * 8);
+        return reactos_ws2_dispatch((unsigned int)a1, wargs);
+    }
     case 0x1d0: /* NtVdmControl */ return NT_STATUS_NOT_IMPLEMENTED;
     case 0xf0: /* NtFreezeTransactions */ return NT_STATUS_NOT_IMPLEMENTED;
     case 0x1c3: /* NtThawTransactions */ return NT_STATUS_NOT_IMPLEMENTED;
