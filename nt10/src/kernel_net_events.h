@@ -35,6 +35,7 @@ u32 nt10_kobj_query_semaphore(u64 handle, u32 *cur_out, u32 *max_out);
 u64 nt10_kobj_create_mutant(u32 initial_owner, const char *name);
 u64 nt10_kobj_open_mutant(const char *name);
 u32 nt10_kobj_release_mutant(u64 handle, u32 *prev_out);
+u32 nt10_kobj_abandon_thread(u32 tid);
 u32 nt10_kobj_query_mutant(u64 handle, u32 *count_out, u32 *owned_by_caller,
                            u32 *abandoned_out, u32 *owner_tid_out);
 /* I/O completion port objects (selective ReactOS IoCompletion semantics). */
@@ -45,6 +46,10 @@ u32 nt10_kobj_remove_io_completion(u64 handle, const i64 *rel_timeout_100ns,
                                    u64 *key_out, u64 *apc_out, u32 *status_out,
                                    u64 *info_out);
 u32 nt10_kobj_query_io_completion(u64 handle, u32 *depth_out, u32 *count_out);
+/* Associate a file/socket handle with an IOCP (FILE_COMPLETION_INFORMATION). */
+u32 nt10_kobj_iocp_bind_file(u64 file_handle, u64 iocp_handle, u64 key);
+u32 nt10_kobj_iocp_unbind_file(u64 file_handle);
+u32 nt10_kobj_iocp_post_file(u64 file_handle, u64 apc_ctx, u32 status, u64 info);
 /* Wait for a single event, semaphore or mutant; timeout is a relative 100ns
  * interval, NULL means infinite. Returns NTSTATUS_WAIT_0 (0), 0x80
  * STATUS_ABANDONED_WAIT_0, or 0x102 STATUS_TIMEOUT. */

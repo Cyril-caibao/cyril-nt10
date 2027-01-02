@@ -105,12 +105,15 @@ typedef struct afd_native_ctx {
     nt10_kobj *event_obj;      /* referenced kernel event object (real wait) */
     u32 event_select_mask;     /* AFD_EVENT_SELECT Events */
     u32 event_disabled_mask;   /* events consumed by ENUM_NETWORK_EVENTS */
+    u64 tdi_addr_handle;       /* NT10-native AFD address handle (QUERY_HANDLES) */
+    u64 tdi_conn_handle;       /* NT10-native AFD connection handle (QUERY_HANDLES) */
     struct afd_native_ctx *next_ctx;
 } afd_native_ctx;
 
 static PDEVICE_OBJECT g_afd_dev;
 static int g_afd_init_state; /* 0=uninit 1=ok -1=failed */
 static afd_native_ctx *g_afd_ctx_list;
+static u64 g_afd_handle_seq;
 
 static u16 rd16(const u8 *p) { return (u16)((u16)p[0] | ((u16)p[1] << 8)); }
 static u32 rd32(const u8 *p)
@@ -325,6 +328,9 @@ static NTSTATUS afd_dispatch_create(PDEVICE_OBJECT dev, PIRP irp)
     c->max_send_size = AFD_PLINLINE_SMALL - 1;
     c->receive_window = AFD_PLINLINE_SMALL;
     c->send_window = AFD_PLINLINE_SMALL;
+    g_afd_handle_seq++;
+    c->tdi_addr_handle = 0xAFD00000ULL | (g_afd_handle_seq & 0x000FFFFFULL);
+    c->tdi_conn_handle = 0xAFDC0000ULL | (g_afd_handle_seq & 0x000FFFFFULL);
     c->next_ctx = g_afd_ctx_list;
     g_afd_ctx_list = c;
     fo->FsContext = c;
@@ -739,6 +745,25 @@ static NTSTATUS afd_ioctl_address_list_query(PIRP irp, u8 *inbuf, u32 inlen,
     return afd_done(irp, STATUS_SUCCESS, need);
 }
 
+/* AFD_QUERY_HANDLES (0x12037): in ULONG flags (AFD_QUERY_ADDRESS_HANDLE=1,
+ * AFD_QUERY_CONNECTION_HANDLE=2), out AFD_HANDLE_INFO { HANDLE Address; HANDLE
+ * Connection; }.  NT10's AFD is a native lwIP driver rather than a TDI client,
+ * so these are stable NT10-native opaque handle identifiers generated per AFD
+ * endpoint (not fake TDI pointers). */
+static NTSTATUS afd_ioctl_query_handles(PIRP irp, afd_native_ctx *c, u8 *inbuf, u32 inlen,
+                                        u8 *outbuf, u32 outlen)
+{
+    if (!outbuf || outlen < 16) return afd_done(irp, STATUS_BUFFER_TOO_SMALL, 16);
+    u32 what = (inbuf && inlen >= 4) ? rd32(inbuf) : 3u;
+    u64 ah = (what & 0x1u) ? c->tdi_addr_handle : 0;
+    u64 ch = (what & 0x2u) ? c->tdi_conn_handle : 0;
+    memset(outbuf, 0, 16);
+    wr64(outbuf + 0, ah);
+    wr64(outbuf + 8, ch);
+    kprintf("[afd] QUERY_HANDLES flags=0x%x -> addr=0x%llx conn=0x%llx\n", what, ah, ch);
+    return afd_done(irp, STATUS_SUCCESS, 16);
+}
+
 static NTSTATUS afd_ioctl_query_recv_info(PIRP irp, afd_native_ctx *c, u8 *outbuf, u32 outlen)
 {
     if (!outbuf || outlen < 8) return afd_done(irp, STATUS_BUFFER_TOO_SMALL, 8);
@@ -886,7 +911,7 @@ static NTSTATUS afd_ioctl_dispatch(PIRP irp, u32 code, u8 *inbuf, u32 inlen,
     case AFD_IO_ENUM_ADDRESS_LIST:
         st = afd_ioctl_address_list_query(irp, inbuf, inlen, outbuf, outlen); break;
     case AFD_IO_QUERY_HANDLES:
-        st = afd_done(irp, STATUS_NOT_SUPPORTED, 0); break;
+        st = afd_ioctl_query_handles(irp, c, inbuf, inlen, outbuf, outlen); break;
     default:
         kprintf("[afd] ioctl code=0x%x unsupported\n", code);
         st = afd_done(irp, STATUS_NOT_SUPPORTED, 0); break;

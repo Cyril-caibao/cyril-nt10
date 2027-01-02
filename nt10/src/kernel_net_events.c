@@ -77,6 +77,20 @@ typedef struct {
 
 static kobj_iocp_state g_iocps[KOBJ_IOCP_MAX];
 
+/* File-handle -> IOCP association (FileCompletionInformation=30 /
+ * FileReplaceCompletionInformation=61).  Each entry keeps a reference on the
+ * IOCP object so the port stays alive while the file/socket handle is open. */
+#define KOBJ_IOCP_BIND_MAX 64
+typedef struct {
+    volatile u32 used;
+    u32 pad;
+    u64 file_handle;
+    nt10_kobj *port;
+    u64 key;
+} kobj_iocp_bind;
+
+static kobj_iocp_bind g_iocp_binds[KOBJ_IOCP_BIND_MAX];
+
 typedef struct {
     volatile u32 used;
     u32 flags; /* HANDLE_FLAG_INHERIT (1) / HANDLE_FLAG_PROTECT_FROM_CLOSE (2) */
@@ -586,6 +600,31 @@ u32 nt10_kobj_release_mutant(u64 handle, u32 *prev_out)
     return 0;
 }
 
+/* Called from the syscall exit paths (NtTerminateThread / NtTerminateProcess)
+ * because sched.c is a read-only shared file.  Any mutant owned by the exiting
+ * thread becomes abandoned: ownership is cleared, abandoned=1 is latched, and
+ * waiters are woken; the next waiter receives STATUS_ABANDONED_WAIT_0. */
+u32 nt10_kobj_abandon_thread(u32 tid)
+{
+    u32 n = 0;
+    if (!tid) return 0;
+    u64 flags = kobj_irq_save();
+    for (u32 i = 0; i < KOBJ_MAX_OBJECTS; i++) {
+        nt10_kobj *o = &g_kobjs[i];
+        if (!kobj_is_mutant(o) || !o->own_valid || o->owner_tid != tid) continue;
+        o->own_valid = 0;
+        o->owner_tid = 0;
+        o->recursion = 0;
+        o->abandoned = 1;
+        sched_wake_waiters_locked(o, 1);
+        kobj_wake_multi_waiters_locked(o);
+        n++;
+    }
+    kobj_irq_restore(flags);
+    if (n) kprintf("[kobj] thread %u exited: abandoned %u mutant(s)\n", tid, n);
+    return n;
+}
+
 u32 nt10_kobj_query_mutant(u64 handle, u32 *count_out, u32 *owned_by_caller,
                            u32 *abandoned_out, u32 *owner_tid_out)
 {
@@ -874,16 +913,13 @@ u64 nt10_kobj_open_io_completion(const char *name)
     return kobj_handle_alloc(o);
 }
 
-u32 nt10_kobj_set_io_completion(u64 handle, u64 key, u64 apc, u32 status, u64 info)
+static u32 kobj_iocp_post_obj(nt10_kobj *o, u64 key, u64 apc, u32 status, u64 info)
 {
-    nt10_kobj *o = kobj_ref_any(handle);
-    if (!o) return 0xC0000008u;
-    if (!kobj_is_iocp(o)) { nt10_kobj_put(o); return 0xC0000008u; }
+    if (!o || !kobj_is_iocp(o)) return 0xC0000008u;
     u64 flags = kobj_irq_save();
     kobj_iocp_state *st = &g_iocps[o->iocp_idx];
     if (!st->used || st->count >= KOBJ_IOCP_QUEUE_MAX) {
         kobj_irq_restore(flags);
-        nt10_kobj_put(o);
         return 0xC000009Au; /* STATUS_INSUFFICIENT_RESOURCES: queue full */
     }
     kobj_iocp_packet *p = &st->q[st->tail];
@@ -892,8 +928,93 @@ u32 nt10_kobj_set_io_completion(u64 handle, u64 key, u64 apc, u32 status, u64 in
     st->count++;
     sched_wake_waiters_locked(o, 0); /* one removal waiter per queued packet */
     kobj_irq_restore(flags);
-    nt10_kobj_put(o);
     return 0;
+}
+
+u32 nt10_kobj_set_io_completion(u64 handle, u64 key, u64 apc, u32 status, u64 info)
+{
+    nt10_kobj *o = kobj_ref_any(handle);
+    if (!o) return 0xC0000008u;
+    if (!kobj_is_iocp(o)) { nt10_kobj_put(o); return 0xC0000008u; }
+    u32 st = kobj_iocp_post_obj(o, key, apc, status, info);
+    nt10_kobj_put(o);
+    return st;
+}
+
+u32 nt10_kobj_iocp_bind_file(u64 file_handle, u64 iocp_handle, u64 key)
+{
+    if (!file_handle) return 0xC0000008u;
+    if (!iocp_handle) return nt10_kobj_iocp_unbind_file(file_handle) ? 0u : 0xC0000008u;
+    nt10_kobj *port = kobj_ref_any(iocp_handle);
+    if (!port || !kobj_is_iocp(port)) {
+        if (port) nt10_kobj_put(port);
+        return 0xC0000008u;
+    }
+    u64 flags = kobj_irq_save();
+    int slot = -1;
+    nt10_kobj *old_port = NULL;
+    for (u32 i = 0; i < KOBJ_IOCP_BIND_MAX; i++) {
+        if (g_iocp_binds[i].used && g_iocp_binds[i].file_handle == file_handle) {
+            slot = (int)i;
+            old_port = g_iocp_binds[i].port;
+            break;
+        }
+    }
+    if (slot < 0) {
+        for (u32 i = 0; i < KOBJ_IOCP_BIND_MAX; i++) {
+            if (!g_iocp_binds[i].used) { slot = (int)i; break; }
+        }
+    }
+    if (slot < 0) {
+        kobj_irq_restore(flags);
+        nt10_kobj_put(port);
+        return 0xC000009Au; /* no free association slots */
+    }
+    g_iocp_binds[slot].file_handle = file_handle;
+    g_iocp_binds[slot].port = port;
+    g_iocp_binds[slot].key = key;
+    __atomic_store_n(&g_iocp_binds[slot].used, 1u, __ATOMIC_RELEASE);
+    kobj_irq_restore(flags);
+    if (old_port) nt10_kobj_put(old_port);
+    return 0;
+}
+
+u32 nt10_kobj_iocp_unbind_file(u64 file_handle)
+{
+    if (!file_handle) return 0;
+    nt10_kobj *old_port = NULL;
+    u64 flags = kobj_irq_save();
+    for (u32 i = 0; i < KOBJ_IOCP_BIND_MAX; i++) {
+        if (g_iocp_binds[i].used && g_iocp_binds[i].file_handle == file_handle) {
+            old_port = g_iocp_binds[i].port;
+            g_iocp_binds[i].port = NULL;
+            g_iocp_binds[i].file_handle = 0;
+            g_iocp_binds[i].key = 0;
+            __atomic_store_n(&g_iocp_binds[i].used, 0u, __ATOMIC_RELEASE);
+            break;
+        }
+    }
+    kobj_irq_restore(flags);
+    if (old_port) nt10_kobj_put(old_port);
+    return old_port ? 1u : 0u;
+}
+
+u32 nt10_kobj_iocp_post_file(u64 file_handle, u64 apc_ctx, u32 status, u64 info)
+{
+    if (!file_handle) return 0xC0000008u;
+    nt10_kobj *port = NULL;
+    u64 key = 0;
+    u64 flags = kobj_irq_save();
+    for (u32 i = 0; i < KOBJ_IOCP_BIND_MAX; i++) {
+        if (g_iocp_binds[i].used && g_iocp_binds[i].file_handle == file_handle) {
+            port = g_iocp_binds[i].port;
+            key = g_iocp_binds[i].key;
+            break;
+        }
+    }
+    kobj_irq_restore(flags);
+    if (!port) return 0xC0000008u; /* no IOCP bound to this file handle */
+    return kobj_iocp_post_obj(port, key, apc_ctx, status, info);
 }
 
 u32 nt10_kobj_remove_io_completion(u64 handle, const i64 *rel_timeout_100ns,
@@ -1129,6 +1250,15 @@ static u64 kobj_mut_wait_worker(void *arg)
     return 0;
 }
 
+static u64 kobj_mut_hold_worker(void *arg)
+{
+    kobj_mut_worker_arg *a = (kobj_mut_worker_arg *)arg;
+    if (!a || !a->handle) return 1;
+    a->wait_status = nt10_kobj_wait_handle(a->handle, NULL);
+    thread_sleep(a->delay_ticks ? a->delay_ticks : 10);
+    return 0;
+}
+
 static u64 kobj_mut_release_worker(void *arg)
 {
     kobj_mut_worker_arg *a = (kobj_mut_worker_arg *)arg;
@@ -1280,6 +1410,33 @@ int kernel_net_events_selftest(void)
             if (tid >= 0) thread_join(tid, &ex4);
             if (wb.wait_status != 0 || wb.release_status != 0) ok = 0;
             if (nt10_kobj_release_mutant(m, &prev) != KOBJ_STATUS_MUTANT_NOT_OWNED) ok = 0;
+        }
+        /* thread exit abandonment: worker owns a mutant, main abandons by tid,
+         * next wait returns STATUS_ABANDONED_WAIT_0 (0x80) and acquires it */
+        if (ok) {
+            u64 ma = nt10_kobj_create_mutant(0, NULL);
+            if (!ma) ok = 0;
+            if (ok) {
+                kobj_mut_worker_arg wa2;
+                memset(&wa2, 0, sizeof(wa2));
+                wa2.handle = ma;
+                wa2.delay_ticks = 20;
+                int tid = thread_create("kobj-ab", kobj_mut_hold_worker, &wa2, 12);
+                if (tid < 0) ok = 0;
+                thread_sleep(3);
+                if (ok && nt10_kobj_query_mutant(ma, &cnt, &owned, &ab, &otid) != 0) ok = 0;
+                if (ok && (owned != 0 || ab != 0 || otid == 0 || otid != (u32)tid)) ok = 0;
+                if (ok && nt10_kobj_abandon_thread(otid) < 1) ok = 0;
+                if (ok && nt10_kobj_query_mutant(ma, &cnt, &owned, &ab, &otid) != 0) ok = 0;
+                if (ok && (cnt != 0 || owned != 0 || ab != 1)) ok = 0;
+                u32 wst = nt10_kobj_wait_handle(ma, &(i64){0});
+                if (wst != KOBJ_STATUS_ABANDONED_WAIT_0) ok = 0;
+                if (ok && nt10_kobj_query_mutant(ma, &cnt, &owned, &ab, &otid) != 0) ok = 0;
+                if (ok && (cnt != 1 || owned != 1 || ab != 0)) ok = 0;
+                if (ok && nt10_kobj_release_mutant(ma, &prev) != 0) ok = 0;
+                if (tid >= 0) thread_join(tid, &ex);
+            }
+            if (ma) nt10_kobj_close(ma);
         }
         if (m) nt10_kobj_close(m);
         if (m2) nt10_kobj_close(m2);

@@ -3,6 +3,7 @@
  * The entry path is the real SYSCALL/SYSRET MSR ABI (nt10_syscall_entry). */
 #include "nt10.h"
 #include "reactos_registry.h"
+#include "reactos_vfat.h"
 #include "reactos_desktop.h"
 #include "reactos_ws2.h"
 #include "reactos_com.h"
@@ -20,6 +21,8 @@ extern void nt10_io_init(void);
 extern int afd_native_init(void);
 extern void nt10_ramfs_set_payload(u64 zip, u64 zipsz, u64 pth, u64 pthsz);
 extern void nt10_ramfs_set_tree(const u8 *tree, u64 treesz);
+extern int nt10_ramfs_read_file(const char *path, u8 **out, u64 *out_size);
+extern int nt10_ramfs_write_file(const char *path, const u8 *data, u64 size);
 extern int nt10_io_sys_create(const char *low_path, u64 access, u64 share, u64 disp, u64 opts, u64 attrs, u64 *out_handle, u64 *out_info);
 extern int nt10_io_sys_create_ea(const char *low_path, u64 access, u64 share, u64 disp, u64 opts, u64 attrs, const void *ea, u32 ealen, u64 *out_handle, u64 *out_info);
 extern int nt10_io_sys_open(const char *low_path, u64 access, u64 share, u64 opts, u64 *out_handle, u64 *out_info);
@@ -36,6 +39,11 @@ extern int nt10_io_query_full_attributes(const char *low_path, void *info, u32 l
 extern int nt10_io_query_attributes(const char *low_path, void *info, u32 len);
 extern int nt10_io_close_handle(u64 handle);
 extern u64 nt10_io_file_handle_dup(u64 handle);
+extern u64 nt10_io_handle_valid(u64 handle);
+extern u32 nt10_io_handle_query_name(u64 handle, char *out, u32 cap);
+extern u32 nt10_kobj_iocp_bind_file(u64 file_handle, u64 iocp_handle, u64 key);
+extern u32 nt10_kobj_iocp_unbind_file(u64 file_handle);
+extern u32 nt10_kobj_iocp_post_file(u64 file_handle, u64 apc_ctx, u32 status, u64 info);
 static void fs_iosb(u64 iosb, u64 status, u64 info);
 #define NT10_IO_HANDLE_BASE 0x50000ULL
 #define NT10_IO_HANDLE_LIMIT (NT10_IO_HANDLE_BASE + 64ULL * 4ULL)
@@ -986,7 +994,7 @@ static u64 sys_wait_multiple(u64 count, u64 handles_ptr, u64 wait_type, u64 aler
 
 
 static u64 sys_device_io_control(u64 handle, u64 event, u64 apc, u64 ctx, u64 iosb, u64 code) {
-    (void)event; (void)apc; (void)ctx;
+    (void)event; (void)apc;
     u64 ursp = g_syscall_user_rsp;
     u64 inbuf = *(volatile u64 *)(ursp + 0x38);
     u32 inlen = (u32)*(volatile u64 *)(ursp + 0x40);
@@ -1002,7 +1010,10 @@ static u64 sys_device_io_control(u64 handle, u64 event, u64 apc, u64 ctx, u64 io
         u32 done = 0;
         int ist = nt10_io_device_ioctl(fo, code, (void *)inbuf, inlen, (void *)outbuf, outlen, &done);
         fs_iosb(iosb, (u64)(u32)ist, (ist >= 0) ? (u64)done : 0);
-        kprintf("[fs/io] DeviceIoControl handle=0x%llx code=0x%llx -> status=0x%x info=%u\n", handle, code, (u32)ist, done);
+        if (nt10_kobj_iocp_post_file(handle, ctx, (u32)ist, (ist >= 0) ? (u64)done : 0) == 0)
+            kprintf("[fs/io] DeviceIoControl handle=0x%llx code=0x%llx -> status=0x%x info=%u (IOCP posted)\n", handle, code, (u32)ist, done);
+        else
+            kprintf("[fs/io] DeviceIoControl handle=0x%llx code=0x%llx -> status=0x%x info=%u\n", handle, code, (u32)ist, done);
         return (u64)(u32)ist;
     }
     kprintf("[NtDeviceIoControlFile] handle=0x%llx code=0x%llx in=0x%llx/%llu out=0x%llx/%llu iosb=0x%llx\n",
@@ -1042,6 +1053,12 @@ static void qo_copy_utf16(u64 dst, const char *s, u32 nchars)
     *(volatile u16 *)(dst + (u64)nchars * 2) = 0;
 }
 
+static int fs_handle_query_name(u64 h, char *out, u32 cap);
+
+/* Generic NtQueryObject support for kernel dispatcher objects and for NT10's
+ * file / registry handles (io manager file handle, legacy rootfs handle,
+ * registry key handle).  ObjectTypesInformation (class 3) still enumerates the
+ * 4 dispatcher object types. */
 static u64 sys_query_object(u64 handle, u64 cls64, u64 info, u32 len, u64 retlen_ptr) {
     u32 cls = (u32)cls64;
     u32 rl_ok = (retlen_ptr && user_ptr_ok(retlen_ptr, 4)) ? 1 : 0;
@@ -1080,7 +1097,7 @@ static u64 sys_query_object(u64 handle, u64 cls64, u64 info, u32 len, u64 retlen
         }
         return NT_STATUS_SUCCESS;
     }
-    if (cls == 4) { /* ObjectHandleFlagInformation: HANDLE_FLAG_INHERIT, HANDLE_FLAG_PROTECT_FROM_CLOSE */
+    if (cls == 4) { /* ObjectHandleFlagInformation */
         if (!info || len < 2) return NT_STATUS_INFO_LENGTH_MISMATCH;
         if (!user_ptr_ok(info, 2)) return NT_STATUS_ACCESS_VIOLATION;
         u32 hfl = nt10_kobj_handle_kind(handle) ? nt10_kobj_get_handle_flags(handle) : 0;
@@ -1089,19 +1106,61 @@ static u64 sys_query_object(u64 handle, u64 cls64, u64 info, u32 len, u64 retlen
         if (rl_ok) *(volatile u32 *)retlen_ptr = 2;
         return NT_STATUS_SUCCESS;
     }
+
     u32 kind = nt10_kobj_handle_kind(handle);
-    if (!kind) {
-        kprintf("[syscall] NtQueryObject handle=0x%llx class=%lu len=%u -> NOT_IMPLEMENTED (non-kobj)\n",
-                handle, cls, len);
-        return NT_STATUS_NOT_IMPLEMENTED;
+    u32 total_objs = 0, total_handles = 0;
+    const char *tname = "Unknown";
+    u32 tlen = 7;
+    u16 wname[320];
+    u32 nchars = 0;
+    memset(wname, 0, sizeof(wname));
+
+    if (kind) {
+        u32 hc = 0, rc = 0, k2 = 0;
+        char nm[64];
+        if (nt10_kobj_object_info(handle, &k2, &hc, &rc, nm, sizeof(nm)) != 0)
+            return NT_STATUS_INVALID_HANDLE;
+        u32 nlen = 0; while (nm[nlen] && nlen < 63) nlen++;
+        tname = qo_type_name(kind, &tlen);
+        nt10_kobj_type_stats(kind, &total_objs, &total_handles);
+        for (u32 i = 0; i < nlen; i++) wname[i] = (u16)(u8)nm[i];
+        nchars = nlen;
+        (void)hc; (void)rc;
+    } else {
+        NT10_REG_KEY *rk = nt10_reg_handle_key(handle, NULL);
+        if (rk) {
+            WCHAR path[300];
+            u32 pb = 0;
+            tname = "Key"; tlen = 3;
+            if (nt10_reg_key_full_path(rk, path, sizeof(path), &pb) == 0 && pb >= 2) {
+                u32 n = pb / 2;
+                if (n > 290) n = 290;
+                for (u32 i = 0; i < n; i++) wname[i] = (u16)path[i];
+                nchars = n;
+            }
+        } else if (nt10_io_handle_valid(handle)) {
+            char nm[96];
+            tname = "File"; tlen = 4;
+            nm[0] = 0;
+            (void)nt10_io_handle_query_name(handle, nm, sizeof(nm));
+            u32 n = 0; while (nm[n] && n < 90) { wname[n] = (u16)(u8)nm[n]; n++; }
+            nchars = n;
+        } else {
+            char legacy_nm[64];
+            legacy_nm[0] = 0;
+            if (fs_handle_query_name(handle, legacy_nm, sizeof(legacy_nm))) {
+                tname = "File"; tlen = 4;
+                u32 n = 0; while (legacy_nm[n] && n < 40) { wname[n] = (u16)(u8)legacy_nm[n]; n++; }
+                nchars = n;
+            } else {
+                kprintf("[syscall] NtQueryObject handle=0x%llx class=%lu len=%u -> INVALID_HANDLE (unknown handle)\n",
+                        handle, cls, len);
+                return NT_STATUS_INVALID_HANDLE;
+            }
+        }
     }
-    u32 hc = 0, rc = 0, k2 = 0;
-    char nm[64];
-    if (nt10_kobj_object_info(handle, &k2, &hc, &rc, nm, sizeof(nm)) != 0)
-        return NT_STATUS_INVALID_HANDLE;
-    u32 nlen = 0; while (nm[nlen]) nlen++;
-    u32 tlen = 0; const char *tname = qo_type_name(kind, &tlen);
-    u32 name_sz = 16 + (nlen + 1) * 2;
+
+    u32 name_sz = 16 + (nchars + 1) * 2;
     u32 type_sz = 0x68 + (tlen + 1) * 2;
 
     if (cls == 0) { /* OBJECT_BASIC_INFORMATION (56 bytes) */
@@ -1111,26 +1170,24 @@ static u64 sys_query_object(u64 handle, u64 cls64, u64 info, u32 len, u64 retlen
         if (!user_ptr_ok(info, need)) return NT_STATUS_ACCESS_VIOLATION;
         memset((void *)info, 0, need);
         *(volatile u32 *)(info + 0x00) = 0;          /* Attributes */
-        *(volatile u32 *)(info + 0x04) = 0x001F0003; /* GrantedAccess (dispatcher) */
-        *(volatile u32 *)(info + 0x08) = hc;          /* HandleCount */
-        *(volatile u32 *)(info + 0x0C) = rc;          /* PointerCount */
-        *(volatile u32 *)(info + 0x10) = 0;           /* PagedPoolCharge */
-        *(volatile u32 *)(info + 0x14) = 0;           /* NonPagedPoolCharge */
-        *(volatile u32 *)(info + 0x24) = nlen ? name_sz : 0; /* NameInfoSize */
-        *(volatile u32 *)(info + 0x28) = type_sz;     /* TypeInfoSize */
-        *(volatile u32 *)(info + 0x2C) = 0;           /* SecurityDescriptorSize */
+        *(volatile u32 *)(info + 0x04) = 0x001F0003; /* GrantedAccess */
+        *(volatile u32 *)(info + 0x08) = 1;          /* HandleCount */
+        *(volatile u32 *)(info + 0x0C) = 1;          /* PointerCount */
+        *(volatile u32 *)(info + 0x24) = nchars ? name_sz : 0;
+        *(volatile u32 *)(info + 0x28) = type_sz;
         return NT_STATUS_SUCCESS;
     }
     if (cls == 1) { /* OBJECT_NAME_INFORMATION */
-        const u32 need = nlen ? name_sz : 18;
+        const u32 need = nchars ? name_sz : 18;
         if (rl_ok) *(volatile u32 *)retlen_ptr = need;
         if (!info || len < need) return NT_STATUS_BUFFER_TOO_SMALL;
         if (!user_ptr_ok(info, need)) return NT_STATUS_ACCESS_VIOLATION;
         memset((void *)info, 0, need);
-        *(volatile u16 *)(info + 0x00) = (u16)(nlen * 2);
-        *(volatile u16 *)(info + 0x02) = (u16)((nlen + 1) * 2);
+        *(volatile u16 *)(info + 0x00) = (u16)(nchars * 2);
+        *(volatile u16 *)(info + 0x02) = (u16)((nchars + 1) * 2);
         *(volatile u64 *)(info + 0x08) = info + 0x10;
-        qo_copy_utf16(info + 0x10, nm, nlen);
+        for (u32 i = 0; i < nchars; i++) *(volatile u16 *)(info + 0x10 + (u64)i * 2) = wname[i];
+        *(volatile u16 *)(info + 0x10 + (u64)nchars * 2) = 0;
         return NT_STATUS_SUCCESS;
     }
     if (cls == 2) { /* OBJECT_TYPE_INFORMATION */
@@ -1142,17 +1199,16 @@ static u64 sys_query_object(u64 handle, u64 cls64, u64 info, u32 len, u64 retlen
         *(volatile u16 *)(info + 0x02) = (u16)((tlen + 1) * 2);
         *(volatile u64 *)(info + 0x08) = info + 0x68;
         qo_copy_utf16(info + 0x68, tname, tlen);
-        u32 objs = 0, hs = 0;
-        nt10_kobj_type_stats(kind, &objs, &hs);
-        *(volatile u32 *)(info + 0x10) = objs;  /* TotalNumberOfObjects */
-        *(volatile u32 *)(info + 0x14) = hs;    /* TotalNumberOfHandles */
-        *(volatile u32 *)(info + 0x28) = objs;  /* HighWaterNumberOfObjects */
-        *(volatile u32 *)(info + 0x2C) = hs;    /* HighWaterNumberOfHandles */
-        *(volatile u32 *)(info + 0x54) = 0x001F0003; /* ValidAccessMask */
-        *(volatile u8 *)(info + 0x5A) = (u8)kind;    /* TypeIndex */
+        *(volatile u32 *)(info + 0x10) = total_objs;
+        *(volatile u32 *)(info + 0x14) = total_handles;
+        *(volatile u32 *)(info + 0x28) = total_objs;
+        *(volatile u32 *)(info + 0x2C) = total_handles;
+        *(volatile u32 *)(info + 0x54) = 0x001F0003;
+        *(volatile u8 *)(info + 0x5A) = (u8)kind;
         return NT_STATUS_SUCCESS;
     }
-    kprintf("[syscall] NtQueryObject handle=0x%llx class=%lu len=%u -> NOT_IMPLEMENTED\n", handle, cls, len);
+    kprintf("[syscall] NtQueryObject handle=0x%llx class=%lu len=%u -> NOT_IMPLEMENTED (class)\n",
+            handle, cls, len);
     return NT_STATUS_NOT_IMPLEMENTED;
 }
 
@@ -1185,16 +1241,22 @@ typedef struct {
     u64 dir_index;
     u32 attrs;
     char name[48];
+    u8 *heap_data;      /* owned copy (VFAT/D: files), freed on close */
 } fs_entry_t;
 typedef struct {
     const u8 *data;
     u64 size;
     u32 attrs;
     char name[48];
+    u8 *heap_data;      /* owned buffer handed to fs_handle_new */
 } fs_lookup_t;
 static fs_entry_t g_fs_entries[FS_MAX];
 static const u8 *g_fs_pyzip;
 static u64 g_fs_pyzip_size;
+/* Round 31: read-only VFAT volume mounted on D: (image loaded into RAMFS). */
+static u8 *g_vfat_img;
+static nt10_vfat_vol g_vfat_vol;
+static int g_vfat_ready;
 static const u8 *g_fs_pypth;
 static u64 g_fs_pypth_size;
 
@@ -1206,6 +1268,55 @@ void nt10_set_py_files(u64 zip, u64 zipsz, u64 pth, u64 pthsz, u64 tree, u64 tre
     nt10_ramfs_set_payload(zip, zipsz, pth, pthsz);
     nt10_ramfs_set_tree((const u8 *)tree, treesz);
     kprintf("[fs] python312.zip=0x%llx/%llu python312._pth=0x%llx/%llu tree=0x%llx/%llu (io/ramfs payload updated)\n", zip, zipsz, pth, pthsz, tree, treesz);
+    /* Round 31: mount a FAT12/16/32 image from the RAMFS tree as drive D: */
+    {
+        static const char *vcands[] = { "vfat.img", "sqlmap\\vfat.img" };
+        u8 *vb = 0; u64 vsz = 0;
+        int have = 0; const char *vsrc = "";
+        for (u32 vi = 0; vi < 2 && !have; vi++) {
+            have = nt10_ramfs_read_file(vcands[vi], &vb, &vsz);
+            if (have) vsrc = vcands[vi];
+        }
+        if (have && vb && vsz) {
+            u32 mst = nt10_vfat_mount(vb, vsz, &g_vfat_vol);
+            if (mst == 0) {
+                g_vfat_img = vb; g_vfat_ready = 1;
+                kprintf("[vfat] mounted RAMFS image %s bytes=%llu as D: type=FAT%u bps=%u clusters=%u\n",
+                        vsrc, vsz, g_vfat_vol.fat_type, g_vfat_vol.bps, g_vfat_vol.nclusters);
+            } else {
+                kprintf("[vfat] mount failed status=0x%x bytes=%llu\n", mst, vsz);
+                kfree(vb);
+            }
+        } else {
+            kprintf("[vfat] no vfat.img in RAMFS tree; D: not mounted\n");
+        }
+    }
+    /* Boot-time registry hive restore: first a real Windows SYSTEM hive placed
+     * in the tree at Windows\System32\config\SYSTEM (regf), then NT10's own
+     * NTH1 snapshot nt10_hive.sav written by NtFlushKey. */
+    (void)nt10_reg_root();
+    {
+        static const char *cands[] = {
+            "Windows\\System32\\config\\SYSTEM",
+            "sqlmap\\Windows\\System32\\config\\SYSTEM",
+            "nt10_hive.sav",
+            "sqlmap\\nt10_hive.sav"
+        };
+        u8 *hb = 0; u64 hsz = 0;
+        int have = 0; const char *src = "";
+        for (u32 ci = 0; ci < 4 && !have; ci++) {
+            have = nt10_ramfs_read_file(cands[ci], &hb, &hsz);
+            if (have) src = cands[ci];
+        }
+        if (have && hb && hsz) {
+            u32 st = nt10_reg_hive_load(hb, hsz);
+            kprintf("[reg] hive auto-load source=%s bytes=%llu status=0x%x keys=%u values=%u\n",
+                    src, hsz, st, nt10_reg_count_keys(), nt10_reg_count_values());
+            kfree(hb);
+        } else {
+            kprintf("[reg] no hive image in RAMFS; using in-memory seeded registry\n");
+        }
+    }
 }
 
 static void fs_oa_lower(u64 oa, char *out, unsigned cap) {
@@ -1335,12 +1446,44 @@ static int zip_find_path(const char *rel, const u8 **data, u64 *size, u32 *attrs
     return 0;
 }
 
+/* Map "\??\D:\..." / "D:\..." onto the mounted VFAT volume; returns 1 if handled. */
+static int vfat_fs_lookup(const char *low, fs_lookup_t *r) {
+    const char *p = low;
+    if (!g_vfat_ready) return 0;
+    if (p[0] == '\\' && p[1] == '?' && p[2] == '?' && p[3] == '\\') p += 4;
+    else if (p[0] == '\\' && p[1] == '\\' && p[2] == '?' && p[3] == '\\') p += 4;
+    if (!((p[0] == 'd' || p[0] == 'D') && p[1] == ':')) return 0;
+    p += 2;
+    while (*p == '\\' || *p == '/') p++;
+    if (!*p) return 0; /* root directory handle not exposed yet */
+    nt10_vfat_entry ent;
+    memset(&ent, 0, sizeof(ent));
+    if (nt10_vfat_open(&g_vfat_vol, p, &ent) != 0 || ent.is_dir) return 1;
+    u8 *buf = 0;
+    if (ent.size) {
+        buf = (u8 *)kmalloc(ent.size);
+        if (!buf) return 1;
+        u32 got = 0;
+        if (nt10_vfat_read(&g_vfat_vol, &ent, 0, buf, ent.size, &got) != 0 || got != ent.size) {
+            kfree(buf); return 1;
+        }
+    }
+    r->data = buf; r->size = ent.size; r->attrs = FILE_ATTRIBUTE_NORMAL; r->heap_data = buf;
+    /* basename */
+    const char *b = p; for (const char *q = p; *q; q++) if (*q == '\\' || *q == '/') b = q + 1;
+    unsigned n = 0; while (b[n] && n < 47) { char c = b[n]; if (c >= 'A' && c <= 'Z') c = (char)(c + 32); r->name[n] = c; n++; }
+    r->name[n] = 0;
+    kprintf("[vfat] D: open \"%s\" -> %s size=%u\n", p, r->name, ent.size);
+    return 1;
+}
+
 static int fs_lookup(const char *low, fs_lookup_t *r) {
     const char *base = low;
     for (const char *p = low; *p; p++) if (*p == '\\' || *p == '/') base = p + 1;
     unsigned bn = 0; while (base[bn] && bn < 47) bn++;
     memset(r, 0, sizeof(*r)); r->attrs = FILE_ATTRIBUTE_NORMAL;
     for (unsigned i = 0; i < bn; i++) r->name[i] = base[i];
+    if (g_vfat_ready && vfat_fs_lookup(low, r)) return r->data || r->size ? 1 : 0;
     if (fs_has_suffix(low, "python312.zip") && g_fs_pyzip) {
         r->data = g_fs_pyzip; r->size = g_fs_pyzip_size; return 1;
     }
@@ -1399,6 +1542,7 @@ static u64 fs_handle_new(const fs_lookup_t *r) {
             g_fs_entries[i].pos = 0;
             g_fs_entries[i].dir_index = 0;
             g_fs_entries[i].attrs = r->attrs;
+            g_fs_entries[i].heap_data = r->heap_data;
             for (u32 k = 0; k < 47 && k < sizeof(r->name); k++) g_fs_entries[i].name[k] = r->name[k];
             return FS_HANDLE_BASE + (u64)i * 4;
         }
@@ -1411,6 +1555,17 @@ static fs_entry_t *fs_handle_get(u64 h) {
     u64 idx = (h - FS_HANDLE_BASE) / 4;
     if ((h - FS_HANDLE_BASE) % 4 || idx >= FS_MAX) return 0;
     return g_fs_entries[idx].used ? &g_fs_entries[idx] : 0;
+}
+
+static int fs_handle_query_name(u64 h, char *out, u32 cap) {
+    fs_entry_t *e = fs_handle_get(h);
+    if (!e) return 0;
+    if (cap) {
+        u32 i = 0;
+        for (; i + 1 < cap && e->name[i]; i++) out[i] = e->name[i];
+        out[i] = 0;
+    }
+    return 1;
 }
 
 static void fs_iosb(u64 iosb, u64 status, u64 info) {
@@ -1627,6 +1782,16 @@ static u64 sys_set_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64
         void *fo = nt10_io_file_from_handle(handle);
         if (!fo) return NT_STATUS_INVALID_HANDLE;
         if (info && len && !user_ptr_ok(info, len > 0x10000 ? 0x10000 : len)) return NT_STATUS_ACCESS_VIOLATION;
+        if (cls == 30 || cls == 61) { /* FileCompletionInformation / FileReplaceCompletionInformation */
+            if (!info || len < 16 || !user_ptr_ok(info, 16)) return NT_STATUS_INFO_LENGTH_MISMATCH;
+            u64 port = *(volatile u64 *)info;
+            u64 key = *(volatile u64 *)(info + 8);
+            u32 bst = nt10_kobj_iocp_bind_file(handle, port, key);
+            fs_iosb(iosb, (u64)bst, 0);
+            kprintf("[fs/io] SetInformationFile handle=0x%llx class=%u CompletionPort=0x%llx Key=0x%llx -> status=0x%x\n",
+                    handle, cls, port, key, bst);
+            return (u64)bst;
+        }
         int ist = nt10_io_set_info(fo, cls, (void *)info, (u32)(len > 0x10000 ? 0x10000 : len));
         if (ist == (int)0xC00000BB) ist = (int)0xC0000002;
         fs_iosb(iosb, (u64)(u32)ist, 0);
@@ -1999,7 +2164,10 @@ static u64 sys_read_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 buf
         u32 done = 0;
         int ist = nt10_io_read(fo, bop, (void *)buf, (u32)len, &done);
         fs_iosb(iosb, (u64)(u32)ist, ist == 0 ? (u64)done : 0);
-        kprintf("[fs/io] ReadFile handle=0x%llx len=%llu -> status=0x%x done=%u\n", handle, len, (u32)ist, done);
+        if (nt10_kobj_iocp_post_file(handle, ctx, (u32)ist, ist == 0 ? (u64)done : 0) == 0)
+            kprintf("[fs/io] ReadFile handle=0x%llx len=%llu -> status=0x%x done=%u (IOCP posted)\n", handle, len, (u32)ist, done);
+        else
+            kprintf("[fs/io] ReadFile handle=0x%llx len=%llu -> status=0x%x done=%u\n", handle, len, (u32)ist, done);
         return (u64)(u32)ist;
     }
     if (!e) {
@@ -2030,7 +2198,7 @@ static u64 sys_read_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 buf
 }
 
 static u64 sys_write_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 buf) {
-    (void)ev; (void)apc; (void)ctx;
+    (void)ev; (void)apc;
     u64 ursp = g_syscall_user_rsp;
     /* NtWriteFile.Length is a 32-bit ULONG; the upper dword on the user stack
      * slot is garbage left by the Win32 WriteFile wrapper.  Reading 64 bits
@@ -2052,7 +2220,10 @@ static u64 sys_write_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 bu
         u32 done = 0;
         int ist = nt10_io_write(fo, bop, (void *)buf, (u32)wlen, &done);
         fs_iosb(iosb, (u64)(u32)ist, ist == 0 ? (u64)done : 0);
-        kprintf("[fs/io] WriteFile handle=0x%llx len=%llu -> status=0x%x done=%u\n", handle, len, (u32)ist, done);
+        if (nt10_kobj_iocp_post_file(handle, ctx, (u32)ist, ist == 0 ? (u64)done : 0) == 0)
+            kprintf("[fs/io] WriteFile handle=0x%llx len=%llu -> status=0x%x done=%u (IOCP posted)\n", handle, len, (u32)ist, done);
+        else
+            kprintf("[fs/io] WriteFile handle=0x%llx len=%llu -> status=0x%x done=%u\n", handle, len, (u32)ist, done);
         return (u64)(u32)ist;
     }
     if (handle == 0x104 || handle == 0x108) {
@@ -2668,7 +2839,27 @@ static u64 sys_flush_key(u64 handle)
 {
     NT10_REG_KEY *key = nt10_reg_handle_key(handle, NULL);
     if (!key) return NT_STATUS_INVALID_HANDLE;
-    return NT_STATUS_SUCCESS; /* in-memory hive: all values already coherent */
+    /* Serialize the registry as NTH1 and persist it into RAMFS; no block
+     * device exists yet, so this survives only within the current boot. */
+    u64 need = 0;
+    u32 st = nt10_reg_hive_save(NULL, 0, &need);
+    if (st) return st;
+    if (!need || need > 64ULL * 1024 * 1024) return NT_STATUS_INSUFFICIENT_RESOURCES;
+    u8 *buf = (u8 *)kmalloc(need);
+    if (!buf) return NT_STATUS_INSUFFICIENT_RESOURCES;
+    u64 out = 0;
+    st = nt10_reg_hive_save(buf, need, &out);
+    if (st == 0) {
+        if (nt10_ramfs_write_file("nt10_hive.sav", buf, out)) {
+            kprintf("[reg] NtFlushKey: wrote nt10_hive.sav bytes=%llu keys=%u values=%u\n",
+                    out, nt10_reg_count_keys(), nt10_reg_count_values());
+        } else {
+            kprintf("[reg] NtFlushKey: RAMFS write nt10_hive.sav FAILED\n");
+            st = STATUS_ACCESS_DENIED;
+        }
+    }
+    kfree(buf);
+    return st;
 }
 
 /* NtQueryInformationToken(TokenHandle, TokenInformationClass, TokenInformation, TokenInformationLength, ReturnLength*) - 0x21 */
@@ -2751,6 +2942,7 @@ static void print_user_stack_trace(void) {
 
 static void sys_terminate_process(u64 handle, u64 exit_status) {
     u64 ticks_during_ring3 = g_ticks - g_r3_entry_ticks;
+    (void)nt10_kobj_abandon_thread((u32)sched_current_tid());
     if (g_python_mode) {
         kprintf("[python] original python.exe called NtTerminateProcess: handle=0x%llx exit_status=%llu, ticks_while_CPL3=%llu\n",
                 handle, exit_status, ticks_during_ring3);
@@ -2779,9 +2971,25 @@ static void sys_terminate_process(u64 handle, u64 exit_status) {
     qemu_exit(3);
 }
 
+/* NtTerminateThread(ThreadHandle, ExitStatus) - 0x53.
+ * NT10 user mode runs one thread per process today; terminating the current
+ * thread abandons its owned mutants and then exits the process (Windows exits
+ * the process when its last thread terminates). */
+static u64 sys_terminate_thread(u64 handle, u64 exit_status) {
+    u32 tid = (u32)sched_current_tid();
+    u32 ab = nt10_kobj_abandon_thread(tid);
+    kprintf("[syscall] NtTerminateThread (#0x53): handle=0x%llx exit_status=%llu tid=%u abandoned=%u\n",
+            handle, exit_status, tid, ab);
+    if (handle == (u64)-2 || handle == (u64)-1 || handle == 0 || handle == (u64)tid) {
+        sys_terminate_process(0, exit_status);
+    }
+    return NT_STATUS_SUCCESS;
+}
+
 static u64 sys_close(u64 handle) {
     fs_entry_t *e = fs_handle_get(handle);
     if (io_handle_is_new(handle)) {
+        (void)nt10_kobj_iocp_unbind_file(handle);
         int ist = nt10_io_close_handle(handle);
         kprintf("[fs/io] Close handle=0x%llx -> status=0x%x\n", handle, (u32)ist);
         return (u64)(u32)ist;
@@ -2789,7 +2997,10 @@ static u64 sys_close(u64 handle) {
     if (e) {
         kprintf("[fs] Close handle=0x%llx (%s)%s\n", handle, e->name,
                 e->permanent ? " (permanent object kept)" : "");
-        if (!e->permanent) memset(e, 0, sizeof(*e));
+        if (!e->permanent) {
+            if (e->heap_data) kfree(e->heap_data);
+            memset(e, 0, sizeof(*e));
+        }
         return NT_STATUS_SUCCESS;
     }
     if (nt10_reg_handle_close(handle)) {
@@ -3169,7 +3380,7 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x171: return sys_remove_io_completion_ex(a1, a2, (u32)a3, a4, a5, a6); /* NtRemoveIoCompletionEx */
     case 0x1a2: return sys_set_io_completion(a1, a2, a3, a4, a5); /* NtSetIoCompletion */
     case 0x1a3: /* NtSetIoCompletionEx(handle, packet_handle, key, apc, status, info) */
-        if (!a2) return NT_STATUS_INVALID_HANDLE;
+        if (!a2 || !nt10_io_handle_valid(a2)) return NT_STATUS_INVALID_HANDLE;
         return sys_set_io_completion(a1, a3, a4, a5, a6);
     case 0x55: return sys_create_file(a1, a2, a3, a4, a5, a6);
     case 0x10: return sys_query_object(a1, a2, a3, (u32)a4, a5);
@@ -3255,6 +3466,7 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x34: return sys_delay_execution(a1, a2);
     case 0xDC: return sys_display_string(a1);
     case 0x2C: sys_terminate_process(a1, a2); return NT_STATUS_SUCCESS;
+    case 0x53: return sys_terminate_thread(a1, a2); /* NtTerminateThread */
     case 0x3c: return sys_duplicate_object(a1, a2, a3, a4, a5, a6);
     case 0x47: return sys_add_atom(a1, a2, a3);
     case 0x14: return sys_find_atom(a1, a2, a3);

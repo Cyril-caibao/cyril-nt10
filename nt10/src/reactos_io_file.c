@@ -106,6 +106,32 @@ static void iof_free_file_object(PFILE_OBJECT fo)
     kfree(fo);
 }
 
+u64 nt10_io_handle_valid(u64 handle)
+{
+    return nt10_io_file_from_handle(handle) ? 1 : 0;
+}
+
+/* ASCII lowered path/name of an open file object; returns length. */
+u32 nt10_io_handle_query_name(u64 handle, char *out, u32 cap)
+{
+    PFILE_OBJECT fo = nt10_io_file_from_handle(handle);
+    const u16 *src = 0;
+    u32 n = 0;
+    if (cap) out[0] = 0;
+    if (!fo) return 0;
+    if (fo->NameBuffer && fo->NameBuffer[0]) src = fo->NameBuffer;
+    else if (fo->DeviceObject && fo->DeviceObject->DeviceObjectExtension)
+        src = (const u16 *)((NT10_DEVOBJ_EXTENSION *)fo->DeviceObject->DeviceObjectExtension)->DeviceNameBuffer;
+    if (!src) return 0;
+    for (; src[n] && n + 1 < cap; n++) {
+        u16 c = src[n];
+        if (c >= 'A' && c <= 'Z') c = (u16)(c - 'A' + 'a');
+        out[n] = (c < 128) ? (char)c : '?';
+    }
+    if (cap) out[n] = 0;
+    return n;
+}
+
 u64 nt10_io_file_handle_dup(u64 handle)
 {
     PFILE_OBJECT fo = nt10_io_file_from_handle(handle);

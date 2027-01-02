@@ -1053,3 +1053,51 @@ void nt10_ramfs_set_tree(const u8 *tree, u64 treesz)
     g_rf_tree = tree; g_rf_tree_sz = treesz;
     if (g_rf_root && tree && treesz) rf_apply_tree();
 }
+
+/* Kernel-internal helpers used by registry hive persistence.  Paths are
+ * RAMFS-relative (e.g. "nt10_hive.sav" or "Windows\\System32\\config\\SYSTEM"). */
+int nt10_ramfs_read_file(const char *path, u8 **out, u64 *out_size)
+{
+    if (out) *out = 0;
+    if (out_size) *out_size = 0;
+    if (!g_rf_root) return 0;
+    rf_node_t *n = rf_resolve(path);
+    if (!n || n->is_dir || !n->size || !n->payload) return 0;
+    u8 *b = (u8 *)kmalloc(n->size);
+    if (!b) return 0;
+    memcpy(b, n->payload, n->size);
+    if (out) *out = b; else kfree(b);
+    if (out_size) *out_size = n->size;
+    return 1;
+}
+
+int nt10_ramfs_write_file(const char *path, const u8 *data, u64 size)
+{
+    if (!g_rf_root || !path || !path[0]) return 0;
+    if (size > 64ULL * 1024 * 1024) return 0;
+    rf_node_t *n = rf_resolve(path);
+    if (!n) {
+        rf_node_t *parent = 0;
+        char base[RF_NAME_MAX];
+        if (!rf_resolve_parent(path, &parent, base, sizeof(base)) || !parent || !base[0]) return 0;
+        if (parent->is_dir == 0) return 0;
+        n = rf_node_alloc(parent, base, 0);
+        if (!n) return 0;
+    }
+    if (n->is_dir) return 0;
+    if (n->payload && !n->owned) return 0; /* read-only tree payload */
+    u64 alloc = rf_alloc_size(size);
+    u8 *nb = 0;
+    if (alloc) {
+        nb = (u8 *)kmalloc(alloc);
+        if (!nb) return 0;
+        memset(nb, 0, alloc);
+        if (data && size) memcpy(nb, data, size);
+    }
+    if (n->owned && n->payload) kfree(n->payload);
+    n->payload = nb;
+    n->owned = 1;
+    n->alloc = alloc;
+    n->size = size;
+    return 1;
+}
