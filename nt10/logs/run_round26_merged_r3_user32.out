@@ -1,0 +1,62 @@
+QEMU exit=1
+[python] patched BCryptGenRandom IAT -> RNG stub @0x70030e00 (slots=0)
+[ps] PEB.Ldr=0x7ffd0000 (4 modules, LDR_DATA_TABLE_ENTRY)
+[ps] PEB.ApiSetMap=0x7ffb0000 (entries=276, hashFactor=65599, v6)
+[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (0 static TLS modules)
+[ps] TLS bitmap init: ntdll base not found
+[ps] environment block @0x7ff92400 (1014 bytes)
+[ps] CommandLine len=440 text="C:\Python312\python.exe" -c "import re, collections, functools; print('stdlib-ok', re.sub('NT10','kernel','hello NT10'), collections.Counter('abracadabra').most_common(2), functools.reduce(lambda a,b:a+b, range(1,11)))"
+[ps] ProcessParameters=0x7ff90000 (image=46 cmd=50 curdir=24)
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x180001000
+[sys-trace] nr=0x10ae stage=0
+[sys-trace] nr=0x10ae stage=0
+[sys-trace] nr=0x1f3a stage=0
+[sys-trace] nr=0x1f25 stage=0
+[sys-trace] nr=0x1f34 stage=0
+[sys-trace] nr=0x1f23 stage=0
+[sys-trace] nr=0x1f22 stage=0
+[sys-trace] nr=0x1f34 stage=0
+[sys-trace] nr=0x1053 stage=0
+[sys-trace] nr=0x10c1 stage=0
+[sys-trace] nr=0x1053 stage=0
+[sys-trace] nr=0x1014 stage=0
+[sys-trace] nr=0x1014 stage=0
+[sys-trace] nr=0x100f stage=0
+[sys-trace] nr=0x1432 stage=0
+[sys-trace] nr=0x1001 stage=0
+[sys-trace] nr=0x1036 stage=0
+[sys-trace] nr=0x1001 stage=0
+[sys-trace] nr=0x100f stage=0
+[sys-trace] nr=0x1006 stage=0
+[sys-trace] nr=0x100d stage=0
+[sys-trace] nr=0x1036 stage=0
+[sys-trace] nr=0x100a stage=0
+[sys-trace] nr=0x10b0 stage=0
+[sys-trace] nr=0x1f06 stage=0
+[sys-trace] nr=0x108d stage=0
+[sys-trace] nr=0x10a7 stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x10b7 stage=0
+[sys-trace] nr=0x1108 stage=0
+[sys-trace] nr=0x100a stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x14ac stage=0
+[sys-trace] nr=0x1023 stage=0
+[sys-trace] nr=0x109a stage=0
+[sys-trace] nr=0x1f25 stage=0
+[sys-trace] nr=0xdc stage=0
+[r3] WIN32U_R3_PASS
+[syscall] NtDisplayString (#0xDC) handled: ustr=0x7001fda0 len=30
+[sys-trace] nr=0x2c stage=0
+[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=0, ticks_while_CPL3=1
+  dllmain ret: kb=0 ucrt=0 bcrypt=0 vcrt=0 vcrt1=0 py=0
+  user stack trace (from rsp=0x7001fdb8):
+    [rsp+0x0] python.exe+0x164b (0x18000164b)
+    [rsp+0x100] python.exe+0x1000 (0x180001000)
+    [rsp+0x110] python.exe+0x1009 (0x180001009)
+PYTHON_ATTEMPT_EXIT status=0
+R3_USER32_PASS

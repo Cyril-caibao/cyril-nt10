@@ -324,3 +324,27 @@ QEMU 自测 / 回归证据：
 - **验证**：导出 3,332（无新导出）、33 节、66 重定位块/10,230 项、GFIDS 3,973；QEMU M1 `kernel selftest failures=0`、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`；Python `stdlib-ok ... 55`/exit 0；sqlmap `1.10.12.501#dev`/exit 0；Edge 仍 `msedge_elf.dll+0x290b34` vector=13、无截图；Nmap 仍 `UNSUPPORTED_MACHINE`。
 - 最终产物：`dist/nt10krnl.exe` 1,116,816 B SHA-256 `2073cdec43f39982291175a8e01dceaf53d64d5da14460d8e0dd22a6f2808816`。
 - 边界：消息队列仅内核全局队列，无每线程输入队列/键鼠驱动/explorer/显示驱动/合成；用户态 user32/gdi32/win32u 与 NtUser/NtGdi syscall 桥未实装；字体文本未实现；WoW64/i386、MSI/COM/SCM/WMI、AFD/Winsock/TLS、virtio-net、完整 CMLIB/regf、FAT/VFAT 仍缺；无 Edge 界面截图。
+
+## 16. 第二十三轮（2027-01-02，当前最新）：内核 AFD 端点层、软件显示表面与桌面合成
+
+本轮继续在自研 NT10 PE10 内核上做可独立验证的定向移植：
+
+- **AFD 端点层**（`src/reactos_afd.c`，语义参考 ReactOS `drivers/network/afd/`）：在已编入的 lwIP 2.2.0 上实现 16 端点表、状态机与等待标志、TCP stream（bind/listen/accept/connect/send/recv/EOF/would-block）与 UDP datagram（bind/sendto/recv/peer）；`nt10_afd_pump` 驱动 `netif_poll_all()`+`sys_check_timeouts()`。自测 TCP 127.0.0.1:24711 ping/pong/EOF 与 UDP 127.0.0.1:24712 全部 PASS。
+- **软件显示表面/合成**（`src/win32k_display.c`，语义参考 ReactOS `win32ss/drv/eng` 与 `ntuser/desktop.c`）：32/24/16bpp DIB primary surface，绘制桌面背景/任务栏/开始按钮，枚举可见顶层与子窗口（子窗口按父矩形裁剪）并输出边框；新增 `w32k_window_rect`/`w32k_set_window_rect`。自测像素断言全部 PASS。
+- **验证**：导出 3,332、33 节、66 重定位块/10,230 项、GFIDS 4,009；QEMU M1 `failures=0`、`NT10_R3_SYSCALL_PASS`、`NT10_SELFTEST_PASS`，`[reactos-afd] PASS`、`[win32k-display] PASS`；Python `stdlib-ok ... 55`/exit 0；sqlmap `1.10.12.501#dev`/exit 0；Edge 仍 `msedge_elf.dll+0x290b34` vector=13、无截图；Nmap 仍 `UNSUPPORTED_MACHINE`。
+- 最终产物：`dist/nt10krnl.exe` 1,128,080 B SHA-256 `520816783a363c6af4dec2deb75a2b945c502e8cac55ad05c92a282e073829c4`。
+- 边界：AFD 仅内核 API，无用户态 Winsock/TLS/virtio-net；显示层仅软件 DIB 合成，无 GOP/framebuffer 输出/显示驱动/输入/explorer/每线程消息队列/字体文本/用户态 user32/gdi32/win32u syscall 桥；WoW64/i386、MSI/COM/SCM/WMI、完整 CMLIB/regf、FAT/VFAT 仍缺；无 Edge 界面截图。
+
+
+## 17. 第二十四轮（2027-01-02，当前最新）：47-bit 用户地址空间 + 大地址保留（修复 Edge PartitionAlloc vector=13）
+
+本轮针对 Edge 探针 `msedge_elf.dll+0x290b34` 的 `NT10_USER_EXCEPTION vector=13` 做根因修复：
+
+- **根因**：`msedge_elf.dll` 中 PartitionAlloc 初始化通过 `VirtualAlloc(hint, ~32 GiB, MEM_RESERVE, PAGE_NOACCESS)` 保留地址空间笼子；内核 `sys_allocate_virtual_memory()` 在纯保留分支前仍有 `aligned_size > 0x10000000`（256 MiB）硬上限，返回 `STATUS_NO_MEMORY`，Chromium 进入 OOM fastfail 的 `int3`（vector=13）路径。
+- **47-bit 用户页表**（`src/mm.c`）：用户态地址范围从 `PML4[0]`（512 GiB）扩展到低半 47-bit（128 TiB，`PML4[0..255]`），按需分配 PDPT；`vmm_user_pte`/`vmm_map_user_page` 支持 47-bit；拒绝拆分 supervisor 1 GiB/2 MiB 大页。
+- **大范围遍历优化**（`src/mm.c`）：`range_has_mapped_user()`、`vmm_user_unmap_range()` 按页表层级跳过缺失项；32 GiB 检查/释放不再逐 4 KiB 迭代 800 万页；已存在 supervisor 大页视为占用。
+- **大地址保留策略**（`src/mm.c`）：hint 路径允许到 47-bit；无 hint 小请求继续使用 `0x50000000..0x5F000000`，>240 MiB 请求在 `4 GiB..512 GiB` 搜索。
+- **系统调用接口**（`src/syscall.c`）：`sys_allocate_virtual_memory()` 将 `alloc_type`/`protect` 截断为 32 位；纯 `MEM_RESERVE` 上限放宽到 47-bit 并记录 REJECT/FAIL；`MEM_COMMIT` 与 `MEM_RESERVE|MEM_COMMIT` 仍保留 256 MiB 物理提交上限。
+- **自测**（`src/nt10krnl.c`）：新增 `test_user_large_reserve()`，验证 32 GiB 保留、2 页提交、释放解除映射与 16 GiB 重新保留，全部 PASS。
+- **验证**：导出 3,332、33 节、66 重定位块/10,230 项、GFIDS 4,010；QEMU M1 `failures=0`、`NT10_SELFTEST_PASS`；Python exit 0；sqlmap `1.10.12.501#dev`/exit 0；Edge 探针保留 32 GiB/16 GiB 成功、`msedge_elf.dll` DllMain 完成、`NT10_USER_EXCEPTION` 为 0（`vector=13` 不再出现），但 `msedge.exe` 入口主动 `NtTerminateProcess(exit_status=13)`，Edge 尚未真正启动、无界面截图；Nmap 仍 `UNSUPPORTED_MACHINE`。
+- 最终产物：`dist/nt10krnl.exe` 1,128,592 B SHA-256 `d8596b31e90e72c516bd66482fdf180c7792a7c3ade92f7592d5edbae835b84c`。

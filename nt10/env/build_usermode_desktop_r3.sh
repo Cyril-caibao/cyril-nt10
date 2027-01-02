@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the freestanding ring3 probe exe + single-module NT10PK01 pack used to
+# Build the freestanding ring3 probe exe + three-module NT10PK01 pack used to
 # exercise nt10_user32.dll / nt10_gdi32.dll / nt10_win32u.dll on the live NT10
 # syscall path (booted as \compat\python.exe).
 set -euo pipefail

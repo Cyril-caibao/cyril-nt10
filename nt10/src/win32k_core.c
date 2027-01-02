@@ -412,6 +412,18 @@ int w32k_window_get_rect(u64 hwnd, i32 *l, i32 *t, i32 *r, i32 *b)
     return 1;
 }
 
+/* Compatibility aliases added by the remote AFD/display round (kept in the
+ * merged desktop core alongside w32k_window_get_rect/set_rect). */
+int w32k_window_rect(u64 hwnd, i32 *left, i32 *top, i32 *right, i32 *bottom)
+{
+    return w32k_window_get_rect(hwnd, left, top, right, bottom);
+}
+
+int w32k_set_window_rect(u64 hwnd, i32 left, i32 top, i32 right, i32 bottom)
+{
+    return w32k_window_set_rect(hwnd, left, top, right, bottom);
+}
+
 int w32k_window_set_parent(u64 hwnd, u64 new_parent, u64 *old_parent)
 {
     u32 pi;

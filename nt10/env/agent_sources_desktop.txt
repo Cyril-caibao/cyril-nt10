@@ -1,7 +1,6 @@
 # Agent-DesktopUser owned kernel/user-mode sources (one basename under nt10/src per line, no .c).
 # Round 23: Win32k USER/GDI core, software display compositor, input router,
 # Explorer shell, bitmap font, and real-win32u-number syscall dispatcher.
-win32k_display
 win32k_input
 win32k_explorer
 win32k_syscall

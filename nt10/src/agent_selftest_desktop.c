@@ -21,7 +21,7 @@ int nt10_agent_selftest_desktop(void)
 {
     int fail = 0;
 
-    fail += win32k_display_selftest();
+    /* win32k_display_selftest is invoked by shared reactos_port_selftest(). */
     fail += win32k_input_selftest();
     fail += win32k_explorer_selftest();
     fail += win32k_syscall_selftest();
