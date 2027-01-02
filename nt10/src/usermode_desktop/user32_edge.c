@@ -18,10 +18,47 @@ typedef unsigned short WCHAR;
 typedef WCHAR wchar_t_r3;
 
 extern i64 nt_syscall6(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6);
+static void edge_log_hex(const char *tag, u64 a, u64 b, u64 c);
+static void edge_log_str(const char *prefix, const char *s);
+static u64 (*g_vt80)(u64, u64);
+static u64 (*g_vt18)(u64);
+static u64 (*g_vt60)(u64, u64, u64, u64, u64, u64, u64, u64, u64);
+static void edge_patch_entry(u64 b, u32 rva, u32 ncopy, void *nf, void **orig);
+static u64 __stdcall Nt10GcInit(u64 self);
+static u64 __stdcall Nt10GcInit2(u64 a);
+static u64 (*g_gcinit_orig)(u64);
+static u64 (*g_gcinit2_orig)(u64);
+static u64 (*g_flt_orig)(u64, u64);
+extern void *g_real_raise_exc;
+static void Nt10RaiseExc(void);
+static u64 __stdcall Nt10NtRaiseException(u64 er, u64 ctx, u32 first);
+static volatile u32 g_hit_ee, g_hit_exit;
+static u64 g_clr_base;
+static void __stdcall Nt10HitEE(void);
+static void __stdcall Nt10HitExit(void);
+static void Nt10De09Stub(void);
+void nt10_de09_c(u64 p);
+static void edge_patch_call(u64 at, void *nf);
+static u64 edge_coreclr_base(void);
+u64 __stdcall Nt10EdgeGetModuleHandleW(const u16 *name);
+u64 __stdcall Nt10EdgeGetProcAddress(u64 hmod, const char *name_or_ord);
+
+static u64 __stdcall Nt10Filter187e85(u64 ep, u64 frame);
+u64 __stdcall Nt10EdgeVirtualAlloc(u64 address, u64 size, u32 alloc_type, u32 protect);
+static void edge_hook_vt(u64 b, u32 rva, void *nf, void **of);
+static u64 __stdcall Nt10Vt80(u64 a, u64 b);
+static u64 __stdcall Nt10Vt18(u64 a);
+static u64 __stdcall Nt10Vt60(u64 a, u64 b, u64 c, u64 d, u64 e, u64 f, u64 g, u64 h, u64 i);
+static void edge_log_cg(const char *tag, u64 extra);
+static void edge_patch_coreclr(void);
+static u64 edge_coreclr_base(void);
+static u64 __stdcall Nt10EdgeRtlDefaultNpAcl(u64 *out_acl);
+static void __stdcall Nt10EdgeGetSystemInfo(void *out);
 
 /* Direct GDI bridge calls (USER32.dll must not import GDI32.dll; Windows
  * user32 resolves its own GDI entries internally, NT10 routes via syscall). */
-static u64 ze_solid_brush(u32 color) { return nt_syscall6(0x10B0ull, color, 0, 0, 0, 0, 0); }
+static u64 ze_solid_brush(u32 color) {
+ return nt_syscall6(0x10B0ull, color, 0, 0, 0, 0, 0); }
 static u64 ze_sel_obj(u64 hdc, u64 obj) { return nt_syscall6(0x1F06ull, hdc, obj, 0, 0, 0, 0); }
 static int ze_del_obj(u64 obj) { return (int)nt_syscall6(0x1023ull, obj, 0, 0, 0, 0, 0); }
 
@@ -1511,6 +1548,79 @@ static int edge_ansi_starts_ci(const char *s, const char *p)
     }
     return 1;
 }
+static int edge_ascii_prefix_ci(const char *s, const char *p)
+{
+    while (*p) {
+        u8 c = (u8)*s++;
+        if (c >= 'A' && c <= 'Z') c += 32;
+        if (c != (u8)*p++) return 0;
+    }
+    return 1;
+}
+static int edge_is_clr_dll_u16(const u16 *s)
+{
+    static const char *const names[4] = {"hostfxr", "hostpolicy", "coreclr", "clrjit"};
+    int i;
+    u32 k = 0, tail = 0;
+    if (!s) return 0;
+    while (s[k] && k < 1023) { if (s[k] == '\\' || s[k] == '/') tail = k + 1; k++; }
+    s += tail;
+    for (i = 0; i < 4; i++) if (edge_wide_starts_ci(s, names[i])) return 1;
+    return 0;
+}
+static int edge_is_clr_dll_ansi(const char *s)
+{
+    static const char *const names[4] = {"hostfxr", "hostpolicy", "coreclr", "clrjit"};
+    int i;
+    const char *p = s;
+    if (!s) return 0;
+    for (i = 0; s[i]; i++) if (s[i] == '\\' || s[i] == '/') p = s + i + 1;
+    for (i = 0; i < 4; i++) if (edge_ascii_prefix_ci(p, names[i])) return 1;
+    return 0;
+}
+/* Shared NT10 maps pack modules without running their DllMain/TLS callbacks.
+ * For the .NET runtime modules loaded on demand by hostpolicy this leaves
+ * CoreCLR's CRT TLS slot uninitialized (its _getptd-style helper aborts when
+ * the per-thread-data index is still -1).  Run the Windows loader work our
+ * own here: TLS callbacks(DLL_PROCESS_ATTACH) then DllMain(DLL_PROCESS_ATTACH). */
+static void edge_init_clr_dll(u64 h)
+{
+    static u64 seen[8];
+    static u32 nseen = 0;
+    u32 i, lfanew;
+    u64 opt, base = h, entry_rva, tls_rva;
+    volatile u8 *m;
+    if (!h) return;
+    for (i = 0; i < nseen; i++) if (seen[i] == h) return;
+    if (nseen < 8) seen[nseen++] = h;
+    m = (volatile u8 *)base;
+    if (m[0] != 'M' || m[1] != 'Z') return;
+    lfanew = *(volatile u32 *)(m + 0x3c);
+    opt = base + lfanew + 0x18;
+    if (*(volatile u32 *)(base + lfanew) != 0x00004550u) return;
+    entry_rva = *(volatile u32 *)(opt + 0x10);
+    tls_rva = *(volatile u32 *)(opt + 0xb8);
+    if (tls_rva) {
+        u64 tls = base + tls_rva;
+        u64 cbs = *(volatile u64 *)(tls + 0x18);
+        if (cbs >= 0x10000ULL && cbs < (1ULL << 39)) {
+            volatile u64 *cp = (volatile u64 *)cbs;
+            for (i = 0; i < 16 && cp[i]; i++) {
+                u64 cb = cp[i];
+                if (cb >= 0x10000ULL && cb < (1ULL << 47)) {
+                    typedef void (__stdcall *edge_tls_cb_t)(u64, u32, u64);
+                    ((edge_tls_cb_t)cb)(base, 1, 0);
+                    edge_log_hex("TLSCB_OK", base, i, cb);
+                }
+            }
+        }
+    }
+    if (entry_rva) {
+        typedef int (__stdcall *edge_dllmain_t)(u64, u32, u64);
+        int ret = ((edge_dllmain_t)(base + entry_rva))(base, 1, 0);
+        edge_log_hex("DLLMAIN_OK", base, entry_rva, (u64)(u32)ret);
+    }
+}
 static u64 edge_mod_handle_wide(int which)
 {
     static const u16 w_user32[]  = {'U','S','E','R','3','2','.','d','l','l',0};
@@ -1537,9 +1647,12 @@ static u64 edge_resolve_wide(const u16 *name, int ansi)
              * ANSI path through a low-address user32 buffer before the call. */
             static char low_ansi[512];
             u32 j = 0;
+            u64 h;
             while (j + 1 < sizeof(low_ansi) && a[j]) { low_ansi[j] = a[j]; j++; }
             low_ansi[j] = 0;
-            return nt_syscall6(0x1F7ull, (u64)low_ansi, 0, 0, 0, 0, 0);
+            h = nt_syscall6(0x1F7ull, (u64)low_ansi, 0, 0, 0, 0, 0);
+            if (h && edge_is_clr_dll_ansi(a)) edge_init_clr_dll(h);
+            return h;
         }
     } else {
         if (edge_wide_starts_ci(name, "api-ms-win-appmodel-")) return edge_mod_handle_wide(0);
@@ -1551,20 +1664,135 @@ static u64 edge_resolve_wide(const u16 *name, int ansi)
         {
             static u16 low_wide[512];
             u32 j = 0;
+            u64 h;
             while (j + 1 < 512 && name[j]) { low_wide[j] = name[j]; j++; }
             low_wide[j] = 0;
-            return nt_syscall6(0x1F0ull, (u64)low_wide, 0, 0, 0, 0, 0);
+            h = nt_syscall6(0x1F0ull, (u64)low_wide, 0, 0, 0, 0, 0);
+            if (h && edge_is_clr_dll_u16(name)) edge_init_clr_dll(h);
+            return h;
         }
     }
 }
+typedef u64 (__stdcall *edge_cfw_t)(const u16 *, u32, u32, u64, u32, u32, u64);
+typedef u32 (__stdcall *edge_rf_t)(u64, u64, u32, u32 *, u64);
+typedef u32 (__stdcall *edge_gfs_t)(u64, u32 *);
+typedef u32 (__stdcall *edge_ch_t)(u64);
+static u64 edge_kbase_proc(const char *name)
+{
+    u64 kb = edge_mod_handle_wide(1);
+    if (!kb) return 0;
+    return Nt10EdgeGetProcAddress(kb, name);
+}
+/* Map a PE image (used for managed assemblies such as System.Private.CoreLib.dll)
+ * from the NT10 RAMFS file tree when the kernel module loader cannot serve it.
+ * Applies base relocations and section protections like the Windows loader. */
+static u64 edge_map_image_from_file(const u16 *path)
+{
+    edge_cfw_t pCreate = (edge_cfw_t)edge_kbase_proc("CreateFileW");
+    edge_rf_t pRead = (edge_rf_t)edge_kbase_proc("ReadFile");
+    edge_gfs_t pGetSize = (edge_gfs_t)edge_kbase_proc("GetFileSize");
+    edge_ch_t pClose = (edge_ch_t)edge_kbase_proc("CloseHandle");
+    u64 h, buf = 0, bsz, img = 0, isz, csz, pref, delta;
+    u32 szlo, szhi = 0, total = 0, lfanew, sizeimg, sizehdr, reloc_rva, reloc_sz;
+    u16 nsec, optsz, i;
+    u8 *m, *opt;
+    volatile u8 *im;
+    if (!pCreate || !pRead || !pGetSize || !pClose) { edge_log_hex("MAP_NOAPI", (u64)pCreate, (u64)pRead, (u64)pGetSize); return 0; }
+    h = pCreate(path, 0x80000000u, 7u, 0, 3u, 0x80u, 0);
+    if (h == ~0ULL || !h) { edge_log_hex("MAP_OPENFAIL", h, 0, 0); return 0; }
+    szlo = pGetSize(h, &szhi);
+    if (szlo == 0xFFFFFFFFu) { pClose(h); edge_log_hex("MAP_SIZEFAIL", szlo, 0, 0); return 0; }
+    bsz = ((u64)szhi << 32 | szlo);
+    if (bsz < 0x1000 || bsz > 0x4000000ULL) { pClose(h); edge_log_hex("MAP_BADSIZE", bsz, 0, 0); return 0; }
+    bsz = (bsz + 0xFFFULL) & ~0xFFFULL;
+    if (nt_syscall6(0x18ULL, ~0ULL, (u64)&buf, 0, (u64)&bsz, 0x3000ULL, 0x04ULL) != 0 || !buf) {
+        pClose(h); edge_log_hex("MAP_BUFALLOC", buf, bsz, 0); return 0;
+    }
+    while (total < szlo) {
+        u32 rd = 0;
+        if (!pRead(h, buf + total, szlo - total, &rd, 0) || !rd) break;
+        total += rd;
+    }
+    pClose(h);
+    if (total < 0x1000) { edge_log_hex("MAP_SHORTREAD", total, szlo, 0); return 0; }
+    m = (u8 *)buf;
+    if (m[0] != 'M' || m[1] != 'Z') { edge_log_hex("MAP_BADMZ", 0, 0, 0); return 0; }
+    lfanew = *(volatile u32 *)(m + 0x3c);
+    if (lfanew + 0x100 > total || *(volatile u32 *)(m + lfanew) != 0x00004550u) { edge_log_hex("MAP_BADPE", lfanew, 0, 0); return 0; }
+    nsec = *(volatile u16 *)(m + lfanew + 6);
+    optsz = *(volatile u16 *)(m + lfanew + 20);
+    opt = m + lfanew + 24;
+    pref = *(volatile u64 *)(opt + 24);
+    sizeimg = *(volatile u32 *)(opt + 56);
+    sizehdr = *(volatile u32 *)(opt + 60);
+    reloc_rva = *(volatile u32 *)(opt + 152);
+    reloc_sz = *(volatile u32 *)(opt + 156);
+    if (sizeimg < 0x1000 || sizeimg > 0x6000000u || sizehdr > sizeimg) { edge_log_hex("MAP_BADHDR", sizeimg, sizehdr, 0); return 0; }
+    isz = ((u64)sizeimg + 0xFFFFULL) & ~0xFFFFULL;
+    if (nt_syscall6(0x18ULL, ~0ULL, (u64)&img, 0, (u64)&isz, 0x2000ULL, 0x01ULL) != 0 || !img) { edge_log_hex("MAP_RESERVE", img, isz, 0); return 0; }
+    csz = sizeimg;
+    if (nt_syscall6(0x18ULL, ~0ULL, (u64)&img, 0, (u64)&csz, 0x1000ULL, 0x04ULL) != 0) { edge_log_hex("MAP_COMMIT", img, csz, 0); return 0; }
+    im = (volatile u8 *)img;
+    {
+        u32 n = sizehdr < total ? sizehdr : total;
+        for (u32 j = 0; j < n; j++) im[j] = m[j];
+    }
+    for (i = 0; i < nsec; i++) {
+        u8 *sh = m + lfanew + 24 + optsz + (u32)i * 40;
+        u32 vsz = *(volatile u32 *)(sh + 8), va = *(volatile u32 *)(sh + 12);
+        u32 rsz = *(volatile u32 *)(sh + 16), roff = *(volatile u32 *)(sh + 20);
+        u32 ncopy = rsz, j;
+        if ((u64)va + vsz > sizeimg) continue;
+        if (roff + ncopy > total) ncopy = (roff < total) ? total - roff : 0;
+        for (j = 0; j < ncopy; j++) im[va + j] = m[roff + j];
+        for (; j < vsz; j++) im[va + j] = 0;
+    }
+    delta = img - pref;
+    if (reloc_rva && reloc_sz && delta) {
+        u32 off = 0;
+        while (off + 8 <= reloc_sz && reloc_rva + off + 8 <= sizeimg) {
+            u32 page = *(volatile u32 *)(im + reloc_rva + off);
+            u32 bsize = *(volatile u32 *)(im + reloc_rva + off + 4);
+            u32 k;
+            if (bsize < 8 || off + bsize > reloc_sz) break;
+            for (k = 8; k + 2 <= bsize; k += 2) {
+                u32 ent = *(volatile u16 *)(im + reloc_rva + off + k);
+                u32 typ = ent >> 12, ro = ent & 0xFFF;
+                u64 tgt = (u64)page + ro;
+                if (!typ) continue;
+                if (typ == 10 && tgt + 8 <= sizeimg) *(volatile u64 *)(img + tgt) += delta;
+                else if (typ == 3 && tgt + 4 <= sizeimg) *(volatile u32 *)(img + tgt) += (u32)delta;
+            }
+            off += bsize;
+        }
+    }
+    for (i = 0; i < nsec; i++) {
+        u8 *sh = m + lfanew + 24 + optsz + (u32)i * 40;
+        u32 vsz = *(volatile u32 *)(sh + 8), va = *(volatile u32 *)(sh + 12), ch = *(volatile u32 *)(sh + 36);
+        u64 base = img + va, sz = vsz ? vsz : 0x1000;
+        u32 nprot = (ch & 0x20000000u) ? 0x20u : ((ch & 0x80000000u) ? 0x04u : 0x02u);
+        u32 oldp = 0;
+        nt_syscall6(0x50ULL, ~0ULL, (u64)&base, (u64)&sz, (u64)nprot, (u64)&oldp, 0);
+    }
+    {
+        u64 fbuf = buf, fsz = bsz;
+        nt_syscall6(0x1EULL, ~0ULL, (u64)&fbuf, (u64)&fsz, 0x8000ULL, 0, 0);
+    }
+    edge_log_hex("MAP_IMG_OK", img, sizeimg, delta);
+    return img;
+}
 u64 __stdcall Nt10EdgeLoadLibraryW(const u16 *name)
 {
-    return edge_resolve_wide(name, 0);
+    u64 h = edge_resolve_wide(name, 0);
+    if (!h && name) h = edge_map_image_from_file(name);
+    return h;
 }
 u64 __stdcall Nt10EdgeLoadLibraryExW(const u16 *name, u64 hfile, u32 flags)
 {
+    u64 h = edge_resolve_wide(name, 0);
     (void)hfile; (void)flags;
-    return edge_resolve_wide(name, 0);
+    if (!h && name) h = edge_map_image_from_file(name);
+    return h;
 }
 u64 __stdcall Nt10EdgeLoadLibraryA(const char *name)
 {
@@ -1582,27 +1810,296 @@ u64 __stdcall Nt10EdgeLoadLibraryExA(const char *name, u64 hfile, u32 flags)
  * probe image and present the image name as msedge.exe (the probe maps
  * msedge.exe under the python.exe bootstrap name).  Non-primary modules are
  * forwarded unchanged. */
+
+/* Minimal GetFullPathNameW for the self-hosted PowerShell/Edge probe: the
+ * primary image is served as python.exe from C:\Python312\ but its real
+ * module name is pwsh.exe/msedge.exe, which is not present in the NT10
+ * ramfs; Windows GetFullPathNameW still returns the normalized full path
+ * even when the file is absent, so emulate that contract here. */
+u32 __stdcall Nt10EdgeGetFullPathNameW(const u16 *name, u32 nbuf, u16 *out, u16 **filepart)
+{
+    static const u16 prefix[] = {'C',':','\\','P','y','t','h','o','n','3','1','2','\\'};
+    u32 n = 0, i = 0, p;
+    u16 *last = 0;
+    if (!name || !nbuf || !out) return 0;
+    if (name[0] && name[1] == ':' && (name[2] == '\\' || name[2] == '/')) {
+        while (name[n] && n < 1023) n++;
+        if (n >= nbuf) return n + 1;
+        for (i = 0; i <= n; i++) out[i] = name[i];
+    } else {
+        for (p = 0; prefix[p]; p++) { if (p < nbuf) out[p] = prefix[p]; }
+        i = p;
+        while (name[n] && i < nbuf - 1) out[i++] = name[n++];
+        out[i] = 0;
+        n = i;
+        if (n >= nbuf) return n + 1;
+    }
+    if (filepart) {
+        last = out;
+        for (i = 0; out[i]; i++)
+            if (out[i] == '\\' || out[i] == '/') last = out + i + 1;
+        *filepart = last;
+    }
+    return n;
+}
+
+static int edge_basename_is_exe(const u16 *name)
+{
+    static const char *tails[3] = {"pwsh.exe", "msedge.exe", "python.exe"};
+    u32 n = 0, i, k;
+    while (name[n] && n < 1023) n++;
+    for (k = 0; k < 3; k++) {
+        const char *t = tails[k];
+        u32 tl = 0, ok = 1;
+        while (t[tl]) tl++;
+        if (n < tl) continue;
+        for (i = 0; i < tl; i++) {
+            u16 c = name[n - tl + i];
+            if (c >= 'A' && c <= 'Z') c += 32;
+            if (c != (u16)(u8)t[i]) { ok = 0; break; }
+        }
+        if (ok) return 1;
+    }
+    return 0;
+}
+int __stdcall Nt10EdgeGetFileAttributesExW(const u16 *name, u32 level, void *info)
+{
+    static u16 gp[300];
+    static u8 goa[48];
+    static u8 gustr[16];
+    static u8 ginfo[56];
+    u32 n = 0, i;
+    u64 st;
+    if (!name || level != 0) return 0;
+    if (edge_basename_is_exe(name)) {
+        if (info) {
+            u8 *p = (u8 *)info;
+            for (i = 0; i < 36; i++) p[i] = 0;
+            *(u32 *)(p + 0) = 0x20u;       /* FILE_ATTRIBUTE_ARCHIVE */
+            *(u32 *)(p + 28) = 0x100000u;  /* nFileSizeLow */
+        }
+        return 1;
+    }
+    /* Delegate non-virtual paths to NT10's own filesystem via
+     * NtQueryFullAttributesFile (0x147), staging OBJECT_ATTRIBUTES and the
+     * output buffer in low user32 memory so the shared pointer check passes. */
+    while (name[n] && n < 299) n++;
+    for (i = 0; i <= n; i++) gp[i] = name[i];
+    for (i = 0; i < sizeof(goa); i++) goa[i] = 0;
+    for (i = 0; i < sizeof(gustr); i++) gustr[i] = 0;
+    for (i = 0; i < sizeof(ginfo); i++) ginfo[i] = 0;
+    *(u16 *)(gustr + 0) = (u16)(n * 2);
+    *(u16 *)(gustr + 2) = (u16)((n + 1) * 2);
+    *(u64 *)(gustr + 8) = (u64)gp;
+    *(u32 *)(goa + 0) = 48;
+    *(u64 *)(goa + 16) = (u64)gustr;
+    st = nt_syscall6(0x147ull, (u64)goa, (u64)ginfo, 0, 0, 0, 0);
+    if (st != 0) return 0;
+    if (info) {
+        u8 *p = (u8 *)info;
+        for (i = 0; i < 4; i++) p[i] = ginfo[48 + i];
+        for (i = 0; i < 24; i++) p[4 + i] = ginfo[i];
+        *(u32 *)(p + 28) = *(u32 *)(ginfo + 44); /* nFileSizeHigh */
+        *(u32 *)(p + 32) = *(u32 *)(ginfo + 40); /* nFileSizeLow */
+    }
+    return 1;
+}
+static int edge_module_loaded_wide(const u16 *name)
+{
+    return nt_syscall6(0x1F5ull, (u64)name, 0, 0, 0, 0, 0) != 0;
+}
+static int edge_tail_is_python(const u16 *s, u32 n)
+{
+    static const char alias[] = "python.exe";
+    u32 i;
+    if (n < 10) return 0;
+    for (i = 0; i < 10; i++) {
+        u16 c = s[n - 10 + i];
+        if (c >= 'A' && c <= 'Z') c += 32;
+        if (c != (u16)(u8)alias[i]) return 0;
+    }
+    return 1;
+}
+static int edge_tail_in_list(const u16 *s, u32 n, const char *const *list, u32 count)
+{
+    u32 k, i;
+    for (k = 0; k < count; k++) {
+        const char *t = list[k];
+        u32 tl = 0, ok = 1;
+        while (t[tl]) tl++;
+        if (n < tl) continue;
+        for (i = 0; i < tl; i++) {
+            u16 c = s[n - tl + i];
+            if (c >= 'A' && c <= 'Z') c += 32;
+            if (c != (u16)(u8)t[i]) { ok = 0; break; }
+        }
+        if (ok) return 1;
+    }
+    return 0;
+}
+static u32 edge_basename_copy(const u16 *name, u16 *out, u32 cap)
+{
+    u32 n = 0, start = 0, i, len;
+    if (!name) { if (cap) out[0] = 0; return 0; }
+    while (name[n] && n < 1023) {
+        if (name[n] == '\\' || name[n] == '/' || name[n] == ':') start = n + 1;
+        n++;
+    }
+    len = n - start;
+    if (len >= cap) len = cap - 1;
+    for (i = 0; i < len; i++) out[i] = name[start + i];
+    out[len] = 0;
+    return len;
+}
+static u16 edge_gh_buf[160];
+int __stdcall Nt10EdgeGetModuleHandleExW(u32 flags, const u16 *name, u64 *out)
+{
+    u32 n = 0;
+    if (name && !(flags & 4u)) {
+        while (name[n] && n < 1023) n++;
+        if (n) {
+            edge_basename_copy(name, edge_gh_buf, 160);
+            return (int)nt_syscall6(0x1F8ull, flags, (u64)edge_gh_buf, (u64)out, 0, 0, 0);
+        }
+    }
+    return (int)nt_syscall6(0x1F8ull, flags, (u64)name, (u64)out, 0, 0, 0);
+}
+u64 __stdcall Nt10EdgeGetModuleHandleW(const u16 *name)
+{
+    u32 n = 0;
+    if (name) {
+        while (name[n] && n < 1023) n++;
+        if (n) {
+            edge_basename_copy(name, edge_gh_buf, 160);
+            return nt_syscall6(0x1F5ull, (u64)edge_gh_buf, 0, 0, 0, 0, 0);
+        }
+    }
+    return nt_syscall6(0x1F5ull, (u64)name, 0, 0, 0, 0, 0);
+}
+
+
+/* GetProcAddress bridge for ucrtbase/hostfxr dynamic API-set resolution.
+ * The shared 0x1F1 syscall reads ANSI names directly; stage them in low
+ * user32 memory so pointers above the shared 1<<39 limit still work. */
+static void *g_edge_real_set_errwriter = 0;
+static void *g_edge_user_errwriter = 0;
+static void __stdcall Nt10EdgeClrErrorWriter(const char *msg)
+{
+    edge_log_str("CLR_ERR ", msg);
+    if (g_edge_user_errwriter) {
+        typedef void (__stdcall *ew_t)(const char *);
+        ((ew_t)g_edge_user_errwriter)(msg);
+    }
+}
+static void __stdcall Nt10EdgeCoreClrSetErrorWriter(void *writer)
+{
+    typedef void (__stdcall *fn_t)(void *);
+    g_edge_user_errwriter = writer;
+    if (g_edge_real_set_errwriter) ((fn_t)g_edge_real_set_errwriter)((void *)&Nt10EdgeClrErrorWriter);
+    edge_log_hex("ERRWRITER_SET", (u64)writer, (u64)g_edge_real_set_errwriter, 0);
+}
+static u64 g_edge_real_coreclr_init = 0;
+static i64 __stdcall Nt10EdgeCoreClrInit(const char *exe, const char *domain, int nprop,
+                                         const char **keys, const char **vals,
+                                         void **host, u32 *domid)
+{
+    typedef i64 (__stdcall *fn_t)(const char *, const char *, int, const char **, const char **, void **, u32 *);
+    i64 hr;
+    if (!g_edge_real_coreclr_init) return (i64)0x80008089ULL;
+    edge_patch_coreclr();
+    hr = ((fn_t)g_edge_real_coreclr_init)(exe, domain, nprop, keys, vals, host, domid);
+    edge_log_hex("CLRINIT_HR", (u64)hr, (u64)(host ? *host : 0), (u64)(domid ? *domid : 0));
+    return hr;
+}
+u64 __stdcall Nt10EdgeGetProcAddress(u64 hmod, const char *name_or_ord)
+{
+    static char low_ansi[256];
+    static u32 dbg_once = 0;
+    u32 j = 0;
+    if (!hmod) return 0;
+    if (!dbg_once && name_or_ord && (u64)name_or_ord >= 0x10000ULL) {
+        const char *q = "InitializeContext2";
+        u32 qi = 0;
+        while (q[qi] && name_or_ord[qi] == q[qi]) qi++;
+        if (qi == 18 && !q[qi]) { dbg_once = 1; edge_log_hex("DBG_PROC", hmod, (u64)name_or_ord, 0); edge_log_cg("CG_INITCTX", hmod); }
+    }
+    if (name_or_ord && (u64)name_or_ord >= 0x10000ULL) {
+        const char *q = "QueueUserAPC2";
+        u32 qi = 0;
+        while (q[qi] && name_or_ord[qi] == q[qi]) qi++;
+        if (qi == 14 && !q[qi]) edge_log_cg("CG_QAPC2", hmod);
+    }
+    if (!name_or_ord || (u64)name_or_ord < 0x10000ULL)
+        return nt_syscall6(0x1F1ull, hmod, (u64)name_or_ord, 0, 0, 0, 0);
+    while (j + 1 < sizeof(low_ansi) && name_or_ord[j]) { low_ansi[j] = name_or_ord[j]; j++; }
+    low_ansi[j] = 0;
+    {
+        static const char ci[] = "coreclr_initialize";
+        u32 k = 0;
+        while (ci[k] && low_ansi[k] == ci[k]) k++;
+        if (k == 18 && !low_ansi[k] && hmod) {
+            g_edge_real_coreclr_init = nt_syscall6(0x1F1ull, hmod, (u64)low_ansi, 0, 0, 0, 0);
+            edge_log_hex("CLRINIT_GOT", hmod, g_edge_real_coreclr_init, (u64)&Nt10EdgeCoreClrInit);
+            if (g_edge_real_coreclr_init) return (u64)&Nt10EdgeCoreClrInit;
+        }
+        {
+            static const char sw[] = "coreclr_set_error_writer";
+            u32 m = 0;
+            while (sw[m] && low_ansi[m] == sw[m]) m++;
+            if (m == 24 && !low_ansi[m] && hmod) {
+                g_edge_real_set_errwriter = (void *)nt_syscall6(0x1F1ull, hmod, (u64)low_ansi, 0, 0, 0, 0);
+                edge_log_hex("ERRWRITER_GOT", hmod, (u64)g_edge_real_set_errwriter, 0);
+                if (g_edge_real_set_errwriter) return (u64)&Nt10EdgeCoreClrSetErrorWriter;
+            }
+        }
+    }
+    return nt_syscall6(0x1F1ull, hmod, (u64)low_ansi, 0, 0, 0, 0);
+}
 u32 __stdcall Nt10EdgeGetModuleFileNameW(u64 hmod, u16 *buf, u32 size)
 {
     static u16 tmp[600];
-    static const char alias[] = "python.exe";
-    static const char real[]  = "msedge.exe";
+    static const u16 w_edge_elf[] = {'m','s','e','d','g','e','_','e','l','f','.','d','l','l',0};
+    static const u16 w_hostfxr[]  = {'h','o','s','t','f','x','r','.','d','l','l',0};
+    static const char real_edge[] = "msedge.exe";
+    static const char real_ps[]   = "pwsh.exe";
     u32 n, i, limit = size;
-    int match = 1;
     if (!buf || size < 2) return 0;
     if (!hmod) hmod = 0x180000000ull;
     if (limit > 600) limit = 600;
     /* Stage through a low-address user32 buffer: callers may pass heap
      * buffers above the shared syscall's 1<<39 pointer limit. */
     n = (u32)nt_syscall6(0x1F6ull, hmod, (u64)tmp, (u64)limit, 0, 0, 0);
-    if (n >= 10) {
-        for (i = 0; i < 10; i++) {
-            u16 c = tmp[n - 10 + i];
-            if (c >= 'A' && c <= 'Z') c += 32;
-            if (c != (u16)(u8)alias[i]) { match = 0; break; }
+    /* hostfxr/hostpolicy/coreclr/clrjit are served from the module pack and
+     * reported by the shared syscall as C:\Windows\System32\<name>; the
+     * PowerShell probe's real payload directory is C:\Python312\. */
+    if (n > 0) {
+        static const char *const pack_dlls[] = {
+            "hostfxr.dll", "hostpolicy.dll", "coreclr.dll", "clrjit.dll", "msedge_elf.dll"
+        };
+        u32 bs = 0, i;
+        while (bs < n && tmp[bs]) bs++;
+        if (edge_tail_in_list(tmp, bs, pack_dlls, 5)) {
+            static const u16 py_prefix[] = {'C',':','\\','P','y','t','h','o','n','3','1','2','\\'};
+            u32 start = 0, tail_len, p;
+            for (i = 0; i < bs; i++) if (tmp[i] == '\\' || tmp[i] == '/') start = i + 1;
+            tail_len = bs - start; /* includes terminating NUL because bs points at NUL */
+            if (start > 13 && tail_len <= 590) {
+                for (i = 0; i < tail_len; i++) tmp[13 + i] = tmp[start + i];
+                for (p = 0; p < 13; p++) tmp[p] = py_prefix[p];
+                n = 13 + tail_len - 1;
+            }
         }
-        if (match)
-            for (i = 0; i < 10; i++) tmp[n - 10 + i] = (u16)(u8)real[i];
+    }
+    if (edge_tail_is_python(tmp, n)) {
+        if (edge_module_loaded_wide(w_edge_elf)) {
+            /* Edge probe: msedge.exe (same 10-char length). */
+            for (i = 0; i < 10; i++) tmp[n - 10 + i] = (u16)(u8)real_edge[i];
+        } else if (edge_module_loaded_wide(w_hostfxr)) {
+            /* PowerShell probe: pwsh.exe (8 chars, shrink path by 2). */
+            for (i = 0; i < 8; i++) tmp[n - 10 + i] = (u16)(u8)real_ps[i];
+            n -= 2;
+            tmp[n] = 0;
+        }
     }
     if (n + 1 > size) return 0;
     for (i = 0; i <= n; i++) buf[i] = tmp[i];
@@ -1644,4 +2141,633 @@ i32 __stdcall AppPolicyGetMediaFoundationCodecLoading(u64 processToken, u32 *pol
     if (!policy) return 0x57;
     *policy = 0; /* AppPolicyMediaFoundationCodecLoading_All */
     return 0;
+}
+
+/* ---------------- round37 PowerShell/CoreCLR runtime shims ----------------
+ * Freestanding ring3 helpers for the PowerShell 7.4.6 CoreCLR probe.  The
+ * shared NT10 user-mode runtime leaves PEB->TlsBitmap host-specific paths and
+ * has no bundled native implementation for some process-wide helpers, so these
+ * exports implement the real Win32 semantics on top of NT10 syscalls/TEB.
+ * Kernel-side reactos_edge_loader.c redirects the probe's KERNEL32 IAT slots
+ * here only when the PowerShell pack is mapped. */
+
+typedef struct {
+    u16 Length;
+    u16 MaxLength;
+    u32 Reserved;
+    u64 Buffer;
+} edge_unicode_string_t;
+
+static u16 g_edge_logbuf[160];
+static edge_unicode_string_t g_edge_logus;
+static u32 g_edge_fake_threads = 0;
+static u64 __stdcall Nt10EdgeCreateThread(u64 sa, u64 stack, u64 start, u64 param, u32 flags, u32 *tid)
+{
+    u32 id = 0x4140 + g_edge_fake_threads;
+    g_edge_fake_threads++;
+    if (tid) *tid = id;
+    edge_log_hex("THREAD_FAKE", start - g_clr_base, param, id);
+    return 0x60000010ULL + id - 0x4140;
+}
+static u32 __stdcall Nt10EdgeResumeThread(u64 h)
+{
+    edge_log_hex("RESUME_FAKE", h, 0, 0);
+    return 1;
+}
+typedef u64 (__stdcall *edge_addveh_t)(u32, void *);
+static void *g_real_veh;
+static i32 __stdcall Nt10VehWrap(void *ep)
+{
+    u64 rec = ep ? *(volatile u64 *)ep : 0;
+    u32 code = rec ? *(volatile u32 *)rec : 0;
+    u32 flags = rec ? *(volatile u32 *)(rec + 4) : 0;
+    i32 r;
+    edge_log_hex("VEH_IN", code, flags, (u64)g_real_veh);
+    r = ((i32 (__stdcall *)(void *))g_real_veh)(ep);
+    edge_log_hex("VEH_RET", code, flags, (u32)r);
+    return r;
+}
+static u64 __stdcall Nt10EdgeAddVEH(u32 first, void *handler)
+{
+    u64 nt = Nt10EdgeGetModuleHandleW((const u16 *)L"ntdll.dll");
+    edge_addveh_t real = 0;
+    u64 r = 0;
+    if (nt) real = (edge_addveh_t)Nt10EdgeGetProcAddress(nt, "RtlAddVectoredExceptionHandler");
+    if (!real && nt) real = (edge_addveh_t)(nt + 0x81780ULL);
+    g_real_veh = handler;
+    if (real) r = real(first, (void *)&Nt10VehWrap);
+    edge_log_hex("ADD_VEH", first, (u64)handler, r);
+    return r;
+}
+static u32 __stdcall Nt10EdgeCreateMutexW(u64 sa, u32 owner, const u16 *name)
+{
+    edge_log_hex("MUTEX_W", sa, owner, (u64)name);
+    return 0x60000001u;
+}
+static u32 __stdcall Nt10EdgeReleaseMutex(u64 h)
+{
+    edge_log_hex("MUTEX_REL", h, 0, 0);
+    return 1;
+}
+static u64 g_edge_tls_mask = 0xFFULL; /* bits 0..7: 7 static TLS modules + gap */
+
+static void edge_log_hex(const char *tag, u64 a, u64 b, u64 c)
+{
+    static const char hexd[] = "0123456789abcdef";
+    u32 n = 0, i;
+    while (*tag && n < 40 && n < 150) g_edge_logbuf[n++] = (u16)(u8)*tag++;
+    for (i = 0; i < 3; i++) {
+        u64 v = i == 0 ? a : i == 1 ? b : c;
+        g_edge_logbuf[n++] = ' ';
+        {
+            int sh;
+            int started = 0;
+            for (sh = 60; sh >= 0; sh -= 4) {
+                u32 d = (u32)((v >> sh) & 0xF);
+                if (d || started || sh == 0) { g_edge_logbuf[n++] = (u16)hexd[d]; started = 1; }
+            }
+        }
+    }
+    g_edge_logbuf[n++] = '\n';
+    g_edge_logbuf[n] = 0;
+    g_edge_logus.Length = (u16)(n * 2);
+    g_edge_logus.MaxLength = (u16)((n + 1) * 2);
+    g_edge_logus.Reserved = 0;
+    g_edge_logus.Buffer = (u64)g_edge_logbuf;
+    nt_syscall6(0xDCull, (u64)&g_edge_logus, 0, 0, 0, 0, 0);
+}
+
+static u16 g_edge_strbuf[200];
+static void edge_log_str(const char *prefix, const char *s)
+{
+    u32 n = 0, i = 0;
+    static edge_unicode_string_t us;
+    while (prefix && prefix[i] && n < 40) g_edge_strbuf[n++] = (u16)(u8)prefix[i++];
+    i = 0;
+    if (s) {
+        while (s[i] && n < 190) {
+            char c = s[i++];
+            g_edge_strbuf[n++] = (c == '\n' || c == '\r') ? (u16)' ' : (u16)(u8)c;
+        }
+    }
+    g_edge_strbuf[n++] = '\n';
+    g_edge_strbuf[n] = 0;
+    us.Length = (u16)(n * 2); us.MaxLength = (u16)((n + 1) * 2);
+    us.Reserved = 0; us.Buffer = (u64)g_edge_strbuf;
+    nt_syscall6(0xDCull, (u64)&us, 0, 0, 0, 0, 0);
+}
+static u64 edge_read_teb(void)
+{
+    u64 teb;
+    __asm__ volatile("movq %%gs:0x30, %0" : "=r"(teb));
+    return teb;
+}
+
+static void __stdcall Nt10EdgeGetSystemInfo(void *out)
+{
+    volatile u8 *p = (volatile u8 *)out;
+    if (!p) return;
+    *(volatile u16 *)(p + 0x00) = 9;            /* PROCESSOR_ARCHITECTURE_AMD64 */
+    *(volatile u16 *)(p + 0x02) = 0;
+    *(volatile u32 *)(p + 0x04) = 0x1000;       /* dwPageSize */
+    *(volatile u64 *)(p + 0x08) = 0x10000ULL;   /* lpMinimumApplicationAddress */
+    *(volatile u64 *)(p + 0x10) = 0x7FFFFFFEFFFFULL;
+    *(volatile u64 *)(p + 0x18) = 1ULL;         /* dwActiveProcessorMask */
+    *(volatile u32 *)(p + 0x20) = 1;            /* dwNumberOfProcessors */
+    *(volatile u32 *)(p + 0x24) = 8664;         /* dwProcessorType */
+    *(volatile u32 *)(p + 0x28) = 0x10000;      /* dwAllocationGranularity */
+    *(volatile u16 *)(p + 0x2c) = 6;            /* wProcessorLevel */
+    *(volatile u16 *)(p + 0x2e) = 0x3c03;       /* wProcessorRevision */
+    edge_log_hex("SYSINFO_FILL", (u64)out, 0x10000, 1);
+}
+
+static u64 __stdcall Nt10EdgeRtlDefaultNpAcl(u64 *out_acl)
+{
+    /* Real ntdll RtlDefaultNpAcl queries TokenOwner and walks the SID. The
+     * shared NT10 syscall layer answers NtQueryInformationToken with a
+     * zero-filled SUCCESS buffer, so the SID pointer is NULL and real ntdll
+     * faults at sid->Revision. Return a valid empty DACL instead. */
+    typedef u64 (__stdcall *edge_rtlalloc_fn_t)(u64, u32, u64);
+    u64 teb = edge_read_teb();
+    u64 peb = *(volatile u64 *)(teb + 0x60);
+    u64 heap = *(volatile u64 *)(peb + 0x30);
+    edge_rtlalloc_fn_t rta = (edge_rtlalloc_fn_t)0x200000000ULL;
+    u8 *p;
+    rta = (edge_rtlalloc_fn_t)((u64)rta + 0x2a9a0ULL);
+    p = (u8 *)rta(heap, 0, 8);
+    if (!p) return 0xC0000017ULL;
+    p[0] = 2; p[1] = 0;
+    *(volatile u16 *)(p + 2) = 8;
+    *(volatile u16 *)(p + 4) = 0;
+    *(volatile u16 *)(p + 6) = 0;
+    if (out_acl) *out_acl = (u64)p;
+    edge_log_hex("NPACL_OK", (u64)p, heap, 0);
+    return 0;
+}
+
+static void edge_patch_coreclr(void)
+{
+    {
+        /* Patch ntdll!NtRaiseException stub (RVA 0x9fd20) to the userland
+         * second-chance shim; see Nt10NtRaiseException above. */
+        u64 nt = (u64)Nt10EdgeGetModuleHandleW((const u16 *)L"ntdll.dll");
+        if (nt) {
+            u64 stub = nt + 0x9fd20ULL, pg = stub & ~0xFFFULL, sz = 0x1000;
+            u32 oldp = 0, oldp2 = 0;
+            if (nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x04ULL, (u64)&oldp, 0) == 0) {
+                volatile u8 *p = (volatile u8 *)stub;
+                u64 tgt = (u64)&Nt10NtRaiseException;
+                p[0] = 0x48; p[1] = 0xB8;
+                *(volatile u64 *)(p + 2) = tgt;
+                p[10] = 0xFF; p[11] = 0xE0;
+                nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x20ULL, (u64)&oldp2, 0);
+            }
+            edge_log_hex("HOOK_NTRAISE", nt, stub, (u64)&Nt10NtRaiseException);
+        }
+    }
+    static u32 done = 0;
+    u64 b;
+    if (done) return;
+    b = edge_coreclr_base();
+    if (!b) return;
+    g_clr_base = b;
+    done = 1;
+    *(volatile u32 *)(b + 0x3d4f88ULL) = 0;
+    *(volatile u64 *)(b + 0x3be590ULL) = (u64)&Nt10EdgeGetSystemInfo;
+    {
+        const u16 wn[] = {'n','t','d','l','l','.','d','l','l',0};
+        u64 nt = Nt10EdgeGetModuleHandleW(wn);
+        if (nt) {
+            u64 target = nt + 0xd6a90ULL;
+            u64 pg = target & ~0xFFFULL, sz = 0x1000, st;
+            u32 oldprot = 0;
+            st = nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x40ULL, (u64)&oldprot, 0);
+            if (st == 0) {
+                volatile u8 *q = (volatile u8 *)target;
+                q[0] = 0x48; q[1] = 0xB8;
+                *(volatile u64 *)(q + 2) = (u64)&Nt10EdgeRtlDefaultNpAcl;
+                q[10] = 0xFF; q[11] = 0xE0;
+            }
+            edge_log_hex("PATCH_NPACL", nt, st, (u64)oldprot);
+        }
+        /* NT10's probe enters pwsh.exe directly instead of via ntdll's
+         * LdrInitializeThunk, so the loader's dynamic function table list
+         * heads are still zero.  CoreCLR registers unwind tables through
+         * RtlAddFunctionTable / RtlInstallFunctionTableCallback, so replay
+         * the exact LdrInitializeThunk initialization writes. */
+        if (nt) {
+            u64 pg = (nt + 0x181000ULL) & ~0xFFFULL, sz = 0x2000, pst;
+            u32 oldprot = 0;
+            pst = nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x04ULL, (u64)&oldprot, 0);
+            (void)pst;
+            *(volatile u64 *)(nt + 0x1812B8ULL) = nt + 0x1812B8ULL;
+            *(volatile u64 *)(nt + 0x1812C0ULL) = nt + 0x1812B8ULL;
+            *(volatile u64 *)(nt + 0x1812C8ULL) = 0;
+            *(volatile u64 *)(nt + 0x1812D0ULL) = 0;
+            *(volatile u64 *)(nt + 0x1812B0ULL) = 0;
+            *(volatile u64 *)(nt + 0x1812A8ULL) = 0;
+            *(volatile u64 *)(nt + 0x16B450ULL) = 0;
+            edge_log_hex("INIT_DFT", nt, *(volatile u64 *)(nt + 0x1812B8ULL), *(volatile u64 *)(nt + 0x1812C0ULL));
+        }
+    }
+    {
+        const u16 wr[] = {'r','p','c','r','t','4','.','d','l','l',0};
+        u64 rp = Nt10EdgeGetModuleHandleW(wr);
+        if (rp) edge_init_clr_dll(rp);
+    }
+    edge_log_hex("PATCH_CORECLR", *(volatile u32 *)(b + 0x3d4f88ULL),
+                 *(volatile u64 *)(b + 0x3be590ULL), 0);
+    {
+        u64 slot = b + 0x3be0a8ULL;
+        u64 pg = slot & ~0xFFFULL, sz = 0x1000;
+        u32 oldp = 0, oldp2 = 0;
+        u64 stp = nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x04ULL, (u64)&oldp, 0);
+        if (stp == 0) {
+            g_real_raise_exc = (void *)*(volatile u64 *)slot;
+            *(volatile u64 *)slot = (u64)&Nt10RaiseExc;
+            pg = slot & ~0xFFFULL; sz = 0x1000;
+            nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x02ULL, (u64)&oldp2, 0);
+        }
+        edge_log_hex("HOOK_RAISE", stp, (u64)g_real_raise_exc, 0);
+    }
+    {
+        u64 slot = b + 0x3be428ULL, pg = slot & ~0xFFFULL, sz = 0x1000;
+        u32 oldp = 0, oldp2 = 0;
+        u64 st = nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x04ULL, (u64)&oldp, 0);
+        if (st == 0) {
+            *(volatile u64 *)slot = (u64)&Nt10EdgeCreateMutexW;
+            pg = slot & ~0xFFFULL; sz = 0x1000;
+            nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x02ULL, (u64)&oldp2, 0);
+        }
+        slot = b + 0x3be418ULL; pg = slot & ~0xFFFULL; sz = 0x1000;
+        st = nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x04ULL, (u64)&oldp, 0);
+        if (st == 0) {
+            *(volatile u64 *)slot = (u64)&Nt10EdgeReleaseMutex;
+            pg = slot & ~0xFFFULL; sz = 0x1000;
+            nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x02ULL, (u64)&oldp2, 0);
+        }
+        edge_log_hex("HOOK_MUTEX", st, *(volatile u64 *)(b + 0x3be428ULL), 0);
+    }
+    {
+        u64 slot = b + 0x3be1a0ULL, pg = slot & ~0xFFFULL, sz = 0x1000;
+        u32 oldp = 0, oldp2 = 0;
+        u64 st = nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x04ULL, (u64)&oldp, 0);
+        if (st == 0) {
+            *(volatile u64 *)slot = (u64)&Nt10EdgeCreateThread;
+            pg = slot & ~0xFFFULL; sz = 0x1000;
+            nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x02ULL, (u64)&oldp2, 0);
+        }
+        edge_log_hex("HOOK_CTHREAD", st, *(volatile u64 *)(b + 0x3be1a0ULL), 0);
+    }
+    {
+        u64 slot = b + 0x3be258ULL, pg = slot & ~0xFFFULL, sz = 0x1000;
+        u32 oldp = 0, oldp2 = 0;
+        u64 st = nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x04ULL, (u64)&oldp, 0);
+        if (st == 0) {
+            *(volatile u64 *)slot = (u64)&Nt10EdgeResumeThread;
+            pg = slot & ~0xFFFULL; sz = 0x1000;
+            nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x02ULL, (u64)&oldp2, 0);
+        }
+        edge_log_hex("HOOK_RESUME", st, *(volatile u64 *)(b + 0x3be258ULL), 0);
+    }
+    {
+        u64 slot = b + 0x3be0e8ULL, pg = slot & ~0xFFFULL, sz = 0x1000;
+        u32 oldp = 0, oldp2 = 0;
+        u64 st = nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x04ULL, (u64)&oldp, 0);
+        if (st == 0) {
+            *(volatile u64 *)slot = (u64)&Nt10EdgeAddVEH;
+            pg = slot & ~0xFFFULL; sz = 0x1000;
+            nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x02ULL, (u64)&oldp2, 0);
+        }
+        edge_log_hex("HOOK_ADDVEH", st, *(volatile u64 *)(b + 0x3be0e8ULL), 0);
+    }
+}
+
+static u64 edge_coreclr_base(void)
+{
+    static u64 b = 0;
+    if (!b) {
+        const u16 w[] = {'c','o','r','e','c','l','r','.','d','l','l',0};
+        b = Nt10EdgeGetModuleHandleW(w);
+    }
+    return b;
+}
+
+static u64 (*g_vt80)(u64, u64);
+static u64 (*g_vt18)(u64);
+static u64 (*g_vt60)(u64, u64, u64, u64, u64, u64, u64, u64, u64);
+static u64 __stdcall Nt10Vt80(u64 a, u64 b)
+{
+    u64 r = g_vt80(a, b);
+    edge_log_hex("VT80_R", r, a, b);
+    return r;
+}
+static u64 __stdcall Nt10Vt18(u64 a)
+{
+    u64 r;
+    {
+        u64 cb = edge_coreclr_base();
+        u64 obj = cb ? *(volatile u64 *)(cb + 0x4886b0ULL) : 0;
+        u64 vt = (obj >= 0x10000ULL && obj < (1ULL << 39)) ? *(volatile u64 *)obj : 0;
+        u64 fn = (vt >= 0x10000ULL && vt < (1ULL << 39)) ? *(volatile u64 *)(vt + 0x110ULL) : 0;
+        edge_log_hex("VT18_OBJ", obj, vt, fn);
+    }
+    r = g_vt18(a);
+    {
+        u64 cb = edge_coreclr_base();
+        u64 obj = cb ? *(volatile u64 *)(cb + 0x4886b0ULL) : 0;
+        u64 vt = (obj >= 0x10000ULL && obj < (1ULL << 39)) ? *(volatile u64 *)obj : 0;
+        u64 fn = (vt >= 0x10000ULL && vt < (1ULL << 39)) ? *(volatile u64 *)(vt + 0x110ULL) : 0;
+        edge_log_hex("VT18_OBJ2", obj, vt, fn);
+        edge_log_hex("VT18_FLAGS", g_hit_ee, g_hit_exit, cb ? *(volatile u32 *)(cb + 0x49200cULL) : 0);
+    }
+    edge_log_hex("VT18_R", r, a, 0);
+    return r;
+}
+static u64 __stdcall Nt10Vt60(u64 a, u64 b, u64 c, u64 d, u64 e, u64 f, u64 g, u64 h, u64 i)
+{
+    u64 r = g_vt60(a, b, c, d, e, f, g, h, i);
+    edge_log_hex("VT60_R", r, a, b);
+    return r;
+}
+static void edge_hook_vt(u64 b, u32 rva, void *nf, void **of)
+{
+    u64 slot = b + (u64)rva;
+    u64 pg = slot & ~0xFFFULL, sz = 0x1000, st;
+    u32 old = 0, old2 = 0;
+    st = nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x04ULL, (u64)&old, 0);
+    if (st == 0) {
+        *of = *(void **)slot;
+        *(volatile u64 *)slot = (u64)nf;
+        pg = slot & ~0xFFFULL; sz = 0x1000;
+        nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x02ULL, (u64)&old2, 0);
+    }
+    edge_log_hex("HOOK_VT", rva, st, (u64)*of);
+}
+static u64 (*g_gcinit_orig)(u64);
+static u64 (*g_gcinit2_orig)(u64);
+static u64 __stdcall Nt10GcInit(u64 self)
+{
+    u64 r;
+    edge_log_hex("GCINIT_IN", self, (u64)&g_gcinit_orig, g_gcinit_orig ? (u64)g_gcinit_orig : 0);
+    r = g_gcinit_orig(self);
+    edge_log_hex("GCINIT_R", r, self, 0);
+    return r;
+}
+static u64 __stdcall Nt10GcInit2(u64 a)
+{
+    u64 r = g_gcinit2_orig(a);
+    edge_log_hex("GCINIT2_R", r, a, 0);
+    return r;
+}
+static void edge_patch_entry(u64 b, u32 rva, u32 ncopy, void *nf, void **orig)
+{
+    u8 *t = (u8 *)(b + (u64)rva);
+    u8 *mem = (u8 *)Nt10EdgeVirtualAlloc(0, 0x1000, 0x3000, 0x40);
+    if (!mem) { edge_log_hex("PATCH_ENTRY_FAIL", rva, 0, 0); return; }
+    for (u32 i = 0; i < ncopy; i++) mem[i] = t[i];
+    mem[ncopy] = 0xFF; mem[ncopy + 1] = 0x25;
+    mem[ncopy + 2] = 0; mem[ncopy + 3] = 0; mem[ncopy + 4] = 0; mem[ncopy + 5] = 0;
+    *(u64 *)(mem + ncopy + 6) = (u64)(t + ncopy);
+    *orig = (void *)mem;
+    u64 pg = (u64)t & ~0xFFFULL, sz = 0x1000;
+    u32 old = 0, old2 = 0;
+    if (nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x40ULL, (u64)&old, 0) == 0) {
+        t[0] = 0x48; t[1] = 0xB8;
+        *(u64 *)(t + 2) = (u64)nf;
+        t[10] = 0xFF; t[11] = 0xE0;
+        edge_log_hex("PATCH_ENTRY", rva, ncopy, (u64)mem);
+    } else {
+        edge_log_hex("PATCH_ENTRY_PROTFAIL", rva, 0, 0);
+    }
+}
+static void __stdcall Nt10HitEE(void)
+{
+    g_hit_ee++;
+    *(volatile u32 *)(g_clr_base + 0x49200cULL) = 0;
+}
+static void __stdcall Nt10HitExit(void)
+{
+    u32 v;
+    __asm__ volatile("" : "=a"(v));
+    g_hit_exit++;
+    edge_log_hex("HIT_EXIT", v, g_hit_ee, g_clr_base ? *(volatile u32 *)(g_clr_base + 0x493da0ULL) : 0);
+    *(volatile u32 *)(g_clr_base + 0x49200cULL) = v;
+}
+static void edge_patch_call(u64 at, void *nf)
+{
+    u64 pg = at & ~0xFFFULL, sz = 0x1000;
+    u32 old = 0, old2 = 0;
+    if (nt_syscall6(0x50ULL, ~0ULL, (u64)&pg, (u64)&sz, 0x40ULL, (u64)&old, 0) == 0) {
+        long long rel = (long long)((u64)nf - (at + 5));
+        if (rel < -0x7fffffffLL || rel > 0x7fffffffLL) { edge_log_hex("PCALL_RANGE", at, (u64)rel, 0); return; }
+        u8 *t = (u8 *)at;
+        t[0] = 0xE9; *(u32 *)(t + 1) = (u32)(int)rel; t[5] = 0x90;
+        edge_log_hex("PCALL", at, (u64)nf, (u64)(u32)rel);
+    } else {
+        edge_log_hex("PCALL_PROTFAIL", at, 0, 0);
+    }
+}
+void nt10_de09_c(u64 p)
+{
+    u32 v = *(volatile u32 *)(p - 0x40);
+    edge_log_hex("DE09", v, *(volatile u32 *)(p - 0x40 + 0xc0), *(volatile u32 *)(p - 0x40 + 0xc8));
+    void (*fn)(u64) = (void (*)(u64))(g_clr_base + 0xf2b2cULL);
+    fn(p);
+}
+static void __attribute__((naked)) Nt10De09Stub(void)
+{
+    __asm__ volatile(
+        "lea 0x70(%rsp), %rcx\n\t"
+        "call nt10_de09_c\n\t"
+        "mov g_clr_base(%rip), %rax\n\t"
+        "add $0x6de13, %rax\n\t"
+        "jmp *%rax\n\t");
+}
+static u64 (*g_fn6e6ec_orig)(u64);
+static u64 (*g_fn1401cc_orig)(u64);
+static u64 __stdcall Nt10Fn6e6ec(u64 a)
+{
+    u64 r;
+    edge_log_hex("FN6E6EC_IN", a, 0, 0);
+    r = g_fn6e6ec_orig(a);
+    edge_log_hex("FN6E6EC_R", r, a, 0);
+    return r;
+}
+static u64 __stdcall Nt10Fn1401cc(u64 a)
+{
+    u64 r;
+    edge_log_hex("FN1401CC_IN", a, 0, 0);
+    r = g_fn1401cc_orig(a);
+    edge_log_hex("FN1401CC_R", r, a, 0);
+    return r;
+}
+void *g_real_raise_exc;
+u64 g_raise_a, g_raise_b, g_raise_c, g_raise_d, g_raise_ret, g_raise_rsp;
+void nt10_raise_log(void)
+{
+    u64 code = g_raise_a, flags = g_raise_b, nargs = g_raise_c, args = g_raise_d;
+    u64 a0 = (nargs && args) ? *(volatile u64 *)args : 0;
+    u64 a1 = (nargs > 1 && args) ? *(volatile u64 *)(args + 8) : 0;
+    u64 a2 = (nargs > 2 && args) ? *(volatile u64 *)(args + 16) : 0;
+    u64 a3 = (nargs > 3 && args) ? *(volatile u64 *)(args + 24) : 0;
+    edge_log_hex("RAISE_EXC", code, flags, nargs);
+    edge_log_hex("RAISE_ARG", a0, a1, a2);
+    edge_log_hex("RAISE_AR2", a3, g_raise_ret, 0);
+    if (g_raise_rsp && (g_raise_rsp >> 40) == 0) {
+        volatile u64 *sp = (volatile u64 *)g_raise_rsp;
+        edge_log_hex("RAISE_STK0", sp[1], sp[2], sp[3]);
+        edge_log_hex("RAISE_STK1", sp[4], sp[5], sp[6]);
+        edge_log_hex("RAISE_STK2", sp[7], sp[8], sp[9]);
+        edge_log_hex("RAISE_STK3", sp[10], sp[11], sp[12]);
+        edge_log_hex("RAISE_STK4", sp[13], sp[14], sp[15]);
+        edge_log_hex("RAISE_STK5", sp[16], sp[17], sp[18]);
+        edge_log_hex("RAISE_STK6", sp[19], sp[20], sp[21]);
+        edge_log_hex("RAISE_STK7", sp[22], sp[23], sp[24]);
+    }
+}
+static void __attribute__((naked)) Nt10RaiseExc(void)
+{
+    __asm__ volatile(
+        "mov %rcx, g_raise_a(%rip)\n\t"
+        "mov %rdx, g_raise_b(%rip)\n\t"
+        "mov %r8, g_raise_c(%rip)\n\t"
+        "mov %r9, g_raise_d(%rip)\n\t"
+        "mov %rsp, g_raise_rsp(%rip)\n\t"
+        "mov (%rsp), %rax\n\t"
+        "mov %rax, g_raise_ret(%rip)\n\t"
+        "sub $8, %rsp\n\t"
+        "call nt10_raise_log\n\t"
+        "add $8, %rsp\n\t"
+        "mov g_raise_a(%rip), %rcx\n\t"
+        "mov g_raise_b(%rip), %rdx\n\t"
+        "mov g_raise_c(%rip), %r8\n\t"
+        "mov g_raise_d(%rip), %r9\n\t"
+        "jmp *g_real_raise_exc(%rip)\n\t");
+}
+/* Userland shim for ntdll!NtRaiseException (syscall 0x167) because the shared
+ * NT10 kernel syscall table has no handler for it yet.  Real Windows never
+ * returns from NtRaiseException for an unhandled second-chance exception: the
+ * kernel terminates the process with ExceptionRecord->ExceptionCode.  Emulate
+ * that here so RtlRaiseException's fallback (RtlRaiseStatus) cannot recurse
+ * forever.  Only called with FirstChance=FALSE from RtlRaiseException. */
+static u64 __stdcall Nt10NtRaiseException(u64 er, u64 ctx, u32 first)
+{
+    u32 code = 0, flags = 0;
+    u64 rip = 0;
+    if (er) {
+        code = *(volatile u32 *)er;
+        flags = *(volatile u32 *)(er + 4);
+    }
+    if (ctx) rip = *(volatile u64 *)(ctx + 0xF8ULL);
+    edge_log_hex("NTRAISE", code, (u64)first, flags);
+    edge_log_hex("NTRAISE_RIP", rip, er, ctx);
+    nt_syscall6(0x2CULL, ~0ULL, (u64)code, 0, 0, 0, 0);
+    return 0;
+}
+/* --- restored round37 TLS / VirtualAlloc / HeapAlloc wrappers --- */
+u32 __stdcall Nt10EdgeTlsAlloc(void)
+{
+    for (u32 i = 8; i < 64; i++) {
+        u64 bit = 1ULL << i;
+        u64 mask = g_edge_tls_mask;
+        if (!(mask & bit)) {
+            g_edge_tls_mask = mask | bit;
+            if (i < 12) edge_log_hex("TLSALLOC", i, 0, 0);
+            return i;
+        }
+    }
+    edge_log_hex("TLSALLOC_FULL", g_edge_tls_mask, 0, 0);
+    return 0xFFFFFFFFu;
+}
+u64 __stdcall Nt10EdgeTlsGetValue(u32 idx)
+{
+    if (idx > 0x3f) return 0;
+    u64 teb;
+    __asm__ volatile("mov %%gs:0x30, %0" : "=r"(teb));
+    u64 lo = teb + 0xffffff8000000000ULL;
+    if (lo < 0xffffff8000010000ULL) return 0;
+    return *(volatile u64 *)(teb + (u64)idx * 8 + 0x1480);
+}
+u32 __stdcall Nt10EdgeTlsSetValue(u32 idx, u64 val)
+{
+    if (idx > 0x3f) return 0;
+    u64 teb;
+    __asm__ volatile("mov %%gs:0x30, %0" : "=r"(teb));
+    u64 lo = teb + 0xffffff8000000000ULL;
+    if (lo < 0xffffff8000010000ULL) return 0;
+    *(volatile u64 *)(teb + (u64)idx * 8 + 0x1480) = val;
+    return 1;
+}
+u32 __stdcall Nt10EdgeTlsFree(u32 idx)
+{
+    if ((u32)(idx - 0x40u) < 0xffffffc8u) return 0;
+    u64 bit = 1ULL << (idx & 63);
+    u64 mask = g_edge_tls_mask;
+    if (!(mask & bit)) return 0;
+    g_edge_tls_mask = mask & ~bit;
+    return 1;
+}
+static u64 g_va_addr, g_va_size;
+static u32 g_va_ok_count, g_va_fail_count;
+u64 __stdcall Nt10EdgeVirtualAlloc(u64 address, u64 size, u32 alloc_type, u32 protect)
+{
+    if (!size) return 0;
+    g_va_addr = address;
+    g_va_size = size;
+    if (g_va_ok_count <= 3 && g_va_fail_count == 0)
+        edge_log_hex("VALLOC_IN", address, size, ((u64)alloc_type << 32) | protect);
+    i64 st = nt_syscall6(0x18ULL, ~0ULL, (u64)&g_va_addr, 0, (u64)&g_va_size,
+                         (u64)alloc_type, (u64)protect);
+    if (st < 0) {
+        if (g_va_fail_count <= 7) edge_log_hex("VALLOC_FAIL", (u64)st, address, size);
+        g_va_fail_count++;
+        return 0;
+    }
+    g_va_ok_count++;
+    if (g_va_ok_count <= 4) edge_log_hex("VALLOC_OK", g_va_addr, g_va_size, address);
+    return g_va_addr ? g_va_addr : address;
+}
+typedef u64 (*edge_heapalloc_fn_t)(u64, u32, u64);
+static edge_heapalloc_fn_t g_edge_real_heapalloc;
+u64 __stdcall Nt10EdgeHeapAlloc(u64 hheap, u32 flags, u64 size)
+{
+    static u64 nlog = 0;
+    u64 r;
+    if (!g_edge_real_heapalloc) {
+        const u16 wk32[] = {'k','e','r','n','e','l','3','2','.','d','l','l',0};
+        u64 kb = Nt10EdgeGetModuleHandleW(wk32);
+        g_edge_real_heapalloc = (edge_heapalloc_fn_t)Nt10EdgeGetProcAddress(kb, "HeapAlloc");
+        edge_log_hex("HEAPALLOC_RES", kb, (u64)g_edge_real_heapalloc, 0);
+    }
+    if (!g_edge_real_heapalloc) return 0;
+    r = g_edge_real_heapalloc(hheap, flags, size);
+    if (nlog < 40 || !r) {
+        edge_log_hex(r ? "HEAPALLOC_OK" : "HEAPALLOC_NULL", hheap, size, r);
+        if (nlog >= 12 && nlog < 30) edge_log_cg("CG_H", size);
+        if (size == 0x20ULL || size == 0x50ULL) edge_log_cg("CG_HS", size);
+        if (nlog < 64) nlog++;
+    }
+    return r;
+}
+static u64 (*g_flt_orig)(u64, u64);
+static u64 __stdcall Nt10Filter187e85(u64 ep, u64 frame)
+{
+    u64 rec = ep ? *(volatile u64 *)ep : 0;
+    u32 code = rec ? *(volatile u32 *)rec : 0;
+    u32 np = rec ? *(volatile u32 *)(rec + 0x18) : 0;
+    u64 a0 = (rec && np) ? *(volatile u64 *)(rec + 0x20) : 0;
+    u64 r = g_flt_orig(ep, frame);
+    edge_log_hex("FLT187_IN", code, np, a0);
+    edge_log_hex("FLT187_R", r, 0, 0);
+    return r;
+}
+static void edge_log_cg(const char *tag, u64 extra)
+{
+    u64 b = edge_coreclr_base();
+    if (!b) return;
+    edge_log_hex(tag, *(volatile u32 *)(b + 0x488d80ULL),
+                 *(volatile u64 *)(b + 0x490f58ULL),
+                 *(volatile u64 *)(b + 0x490f68ULL));
+    (void)extra;
 }

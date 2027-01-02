@@ -3,7 +3,7 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 4112016
+loader: nt10krnl.exe bytes = 4113552
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
@@ -12,7 +12,7 @@ loader: AddressOfEntryPoint= 0x00000000000024fa
 loader: ImageBase          = 0x0000000140000000
 loader: SectionAlignment   = 0x0000000000001000
 loader: FileAlignment      = 0x0000000000000200
-loader: SizeOfImage        = 0x0000000000c89000
+loader: SizeOfImage        = 0x0000000000c8a000
 loader: SizeOfHeaders      = 0x0000000000000800
 loader: Subsystem          = 0x0000000000000001
 loader: DllCharacteristics = 0x0000000000004160
@@ -20,29 +20,29 @@ loader: OS version         = 10
 loader: Image version      = 10
 loader: Subsystem version  = 10
 loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
-loader: .reloc RVA/size    = 0x000062f8007d1000
-loader: allocated image    = 0x000000002d21d000
-loader: reloc delta        = 0xfffffffeed21d000
-loader: relocations applied= 12310
+loader: .reloc RVA/size    = 0x000062f4007d2000
+loader: allocated image    = 0x000000002d21c000
+loader: reloc delta        = 0xfffffffeed21c000
+loader: relocations applied= 12307
 loader: compat python.exe bytes = 5400944
 loader: compat java.exe bytes = 60120
-loader: compat modules.pak bytes = 14408800
+loader: compat modules.pak bytes = 14422112
 loader: compat rootfs.pak bytes = 10574128
 loader: compat python312._pth bytes = 80
 loader: compat locale.nls bytes = 795254
 loader: compat python_mode.flag bytes = 1
 loader: ExitBootServices OK, map_size=0x00000000000017d0 desc_size=0x0000000000000030 version=0x0000000000000001
-loader: jumping to entry 0x000000002d21f4fa
+loader: jumping to entry 0x000000002d21e4fa
 
 ============================================================
  NT10 KERNEL M1 selftest : KiSystemStartup reached
 ============================================================
-[boot] base=0x2d21d000 pe_base=0x140000000 delta=0xfffffffeed21d000 image=0xc89000
+[boot] base=0x2d21c000 pe_base=0x140000000 delta=0xfffffffeed21c000 image=0xc8a000
 [boot] CPU=AuthenticAMD ABI=10.0 (build 19045)
 [boot] relocation self-test=PASS
 
 [arch] initializing GDT/TSS/IDT/PIC/PIT...
-[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x2d21f5a3 FMASK=0x700
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x2d21e5a3 FMASK=0x700
 
 [sched] initializing kernel threads (main/idle + per-thread stacks)...
 [cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
@@ -56,11 +56,11 @@ loader: jumping to entry 0x000000002d21f4fa
 
 [mm] initializing PMM/VMM/heap...
 [mm] PMM: UEFI map entries=127, conventional ranges=9 (632 MiB)
-[mm] PMM: managed free=161649 pages (631 MiB), kernel [0x2d21d000..0x2dea6000)
-[test] PMM alloc/free/contiguous-4 : PASS - free=161649 pages, alloc4=0x101000, count-restored=yes
+[mm] PMM: managed free=161648 pages (631 MiB), kernel [0x2d21c000..0x2dea6000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=161648 pages, alloc4=0x101000, count-restored=yes
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
-[mm] VMM: direct-map alias check @0x2d21d000: low=0x100785a4d high=0x100785a4d -> PASS
+[mm] VMM: direct-map alias check @0x2d21c000: low=0x100785a4d high=0x100785a4d -> PASS
 [test] VMM 47-bit user cage reserve/commit/release : PASS - reserve 32GiB=yes commit2pages=yes release-unmaps=yes reserve16GiB=yes
 
 [heap] initializing kernel heap...
@@ -73,7 +73,7 @@ loader: jumping to entry 0x000000002d21f4fa
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5818528/5838463 main=9399552 stacks=2d6116d0/2d6156d0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5784908/5868694 main=9542144 stacks=2d6116d0/2d6156d0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -146,7 +146,7 @@ loader: jumping to entry 0x000000002d21f4fa
 [agent-desktop] Win32k USER/GDI display/input/explorer/syscall selftests fail=0, online syscall hook=installed
 
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=7831 base=0x2d21d000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=7831 base=0x2d21c000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 
@@ -181,7 +181,7 @@ loader: jumping to entry 0x000000002d21f4fa
 [pack] mapped ucrtbase.dll @0x200600000 image=0x100000 relocs=1377
 [pack] mapped ADVAPI32.dll @0x200700000 image=0xaf000 relocs=3118
 [pack] mapped bcrypt.dll @0x200800000 image=0x27000 relocs=120
-[pack] mapped USER32.dll @0x200900000 image=0x16000 relocs=0
+[pack] mapped USER32.dll @0x200900000 image=0x1a000 relocs=12
 [pack] mapped win32u.dll @0x200a00000 image=0x11000 relocs=0
 [pack] mapped GDI32.dll @0x200b00000 image=0x4000 relocs=0
 [pack] mapped rpcrt4.dll @0x200c00000 image=0x126000 relocs=2973
@@ -287,15 +287,16 @@ loader: jumping to entry 0x000000002d21f4fa
 [imports] python312.dll : NOT_REGISTERED
 [dll] loader hooks provided by pe.c dynamic trampolines (merged)
 [rootfs] mapped 0x28736000/10574128 entries=25
-[edge-iat] python.exe(msedge.exe): redirected 4 KERNEL32 loader IAT slot(s) to native API-set resolver
-[edge-iat] msedge_elf.dll: redirected 4 KERNEL32 loader IAT slot(s) to native API-set resolver
-[edge-iat] API-set bridge PASS (slots=8, resolver=0x200907c10)
+[edge-iat] python.exe(msedge.exe): redirected 9 KERNEL32 loader IAT slot(s) to native API-set resolver
+[edge-iat] msedge_elf.dll: redirected 8 KERNEL32 loader IAT slot(s) to native API-set resolver
+[edge-iat] ucrtbase.dll: redirected 5 KERNEL32 loader IAT slot(s) to native API-set resolver
+[edge-iat] API-set bridge PASS (Edge pack, slots=22, resolver=0x200907c10)
 [edge-dll] msedge_elf.dll not in rootfs -> SKIP
 [fs] python312.zip=0x0/0 python312._pth=0x2e9fd000/80 tree=0x0/0 (io/ramfs payload updated)
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 [ps] cmdline.txt absent -> built-in python command
 
-[result] kernel selftest failures=0 total_ticks=207
+[result] kernel selftest failures=0 total_ticks=201
 
 [python] boot flag set: attempting original python.exe entry
 [python] calling ntdll RtlCreateHeap @ 0x20000a8b0
@@ -351,42 +352,28 @@ loader: jumping to entry 0x000000002d21f4fa
 [sys-trace] nr=0xf stage=0
 [sys-trace] nr=0xf stage=0
 [sys-trace] nr=0x31 stage=1
-[sys-trace] nr=0x1f0 stage=1
-[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0")
-[dynload] api-ms-win-core-synch-l1-2-0 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") FAILED
-[sys-trace] nr=0x1f0 stage=1
-[dynload] LoadLibraryW("kernel32")
-[dynload] LoadLibraryW("kernel32") -> 0x200200000
+[sys-trace] nr=0x1f5 stage=1
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=1
-[dynload] GetProcAddress(0x200200000, "InitializeCriticalSectionEx") -> 0x200225170 OK
-[sys-trace] nr=0x1f0 stage=1
-[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1")
-[dynload] api-ms-win-core-fibers-l1-1-1 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") FAILED
+[dynload] GetProcAddress(0x200300000, "InitializeCriticalSectionEx") -> 0x20036b990 OK
+[sys-trace] nr=0x1f5 stage=1
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=1
-[dynload] GetProcAddress(0x200200000, "FlsAlloc") -> 0x200220950 OK
+[dynload] GetProcAddress(0x200300000, "FlsAlloc") -> 0x20037a840 OK
 [sys-trace] nr=0x1f1 stage=1
-[dynload] GetProcAddress(0x200200000, "FlsSetValue") -> 0x20021ca50 OK
-[sys-trace] nr=0x1f0 stage=1
-[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1")
-[dynload] api-ms-win-core-fibers-l1-1-1 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") FAILED
-[sys-trace] nr=0x1f0 stage=1
-[dynload] LoadLibraryW("kernel32")
-[dynload] LoadLibraryW("kernel32") -> 0x200200000
+[dynload] GetProcAddress(0x200300000, "FlsSetValue") -> 0x20034b4f0 OK
+[sys-trace] nr=0x1f5 stage=1
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=1
-[dynload] GetProcAddress(0x200200000, "FlsAlloc") -> 0x200220950 OK
-[sys-trace] nr=0x1f0 stage=1
-[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0")
-[dynload] api-ms-win-core-synch-l1-2-0 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") FAILED
+[dynload] GetProcAddress(0x200300000, "FlsAlloc") -> 0x20037a840 OK
+[sys-trace] nr=0x1f5 stage=1
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=1
-[dynload] GetProcAddress(0x200200000, "InitializeCriticalSectionEx") -> 0x200225170 OK
+[dynload] GetProcAddress(0x200300000, "InitializeCriticalSectionEx") -> 0x20036b990 OK
 [sys-trace] nr=0x1f1 stage=1
-[dynload] GetProcAddress(0x200200000, "FlsGetValue") -> 0x200218c70 OK
+[dynload] GetProcAddress(0x200300000, "FlsGetValue") -> 0x200350dc0 OK
 [sys-trace] nr=0x1f1 stage=1
-[dynload] GetProcAddress(0x200200000, "FlsSetValue") -> 0x20021ca50 OK
+[dynload] GetProcAddress(0x200300000, "FlsSetValue") -> 0x20034b4f0 OK
 [sys-trace] nr=0x18 stage=1
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d2000 size=0x2000
 [sys-trace] nr=0x49 stage=1
@@ -500,6 +487,8 @@ loader: jumping to entry 0x000000002d21f4fa
 [sys-trace] nr=0x31 stage=29
 [sys-trace] nr=0x1f6 stage=29
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("msedge_elf.dll") -> 0x201200000
 [sys-trace] nr=0x1f0 stage=29
 [dynload] LoadLibraryW("kernel32")
 [dynload] LoadLibraryW("kernel32") -> 0x200200000
@@ -611,6 +600,8 @@ loader: jumping to entry 0x000000002d21f4fa
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00074000 size=0x1000
 [sys-trace] nr=0x1f6 stage=29
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("msedge_elf.dll") -> 0x201200000
 [sys-trace] nr=0x3d stage=29
 [fs] QueryAttributes "\??\C:\usp10.dll" -> NOT FOUND
 [sys-trace] nr=0x18 stage=29
@@ -621,6 +612,8 @@ loader: jumping to entry 0x000000002d21f4fa
 [dynload] GetModuleFileNameW(0x201200000) -> "C:\Windows\System32\msedge_elf.dll" (34 chars)
 [sys-trace] nr=0x1f6 stage=29
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("msedge_elf.dll") -> 0x201200000
 [sys-trace] nr=0x18 stage=29
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00094000 size=0x1000
 [sys-trace] nr=0x21 stage=29
@@ -721,6 +714,8 @@ loader: jumping to entry 0x000000002d21f4fa
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00028000 size=0x1000
 [sys-trace] nr=0x1f6 stage=29
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("msedge_elf.dll") -> 0x201200000
 [sys-trace] nr=0x18 stage=29
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00038000 size=0x1000
 [sys-trace] nr=0x1e stage=29
@@ -849,6 +844,8 @@ loader: jumping to entry 0x000000002d21f4fa
 [dynload] LoadLibraryW("version.dll") -> 0x201800000
 [sys-trace] nr=0x1f6 stage=29
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("msedge_elf.dll") -> 0x201200000
 [sys-trace] nr=0x33 stage=29
 [NtOpenFile] path="\??\C:\Python312" access=100020 share=3 opts=21 matchKsecDD=3473533360163258368
 [fs/io] OpenFile "\??\c:\python312" -> io handle=0x50000
@@ -910,6 +907,8 @@ loader: jumping to entry 0x000000002d21f4fa
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc000b0000 size=0x14000 type=0x4000
 [sys-trace] nr=0x1f6 stage=29
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("msedge_elf.dll") -> 0x201200000
 [sys-trace] nr=0x1f5 stage=29
 [sys-trace] nr=0x1f1 stage=29
 [dynload] GetProcAddress(0x180000000, "IsSandboxedProcess") -> 0x1800a2b20 OK
@@ -973,7 +972,7 @@ loader: jumping to entry 0x000000002d21f4fa
 [sys-trace] nr=0x1f1 stage=29
 [dynload] GetProcAddress(0x200200000, "IsWow64Process2") -> 0x200376c10 OK
 [sys-trace] nr=0xf5 stage=29
-[syscall] unhandled nr=0xf5 args=0x7001f718,0x7001f73c,0x5011c,0x7dbc00050000,0x0,0x0 -> STATUS_NOT_IMPLEMENTED
+[syscall] unhandled nr=0xf5 args=0x7001f718,0x7001f73c,0x5011c,0x7dbc00050000,0x0,0x7001f89c -> STATUS_NOT_IMPLEMENTED
 [sys-trace] nr=0x162 stage=29
 [syscall] unhandled nr=0x162 args=0x49,0x7001f718,0x2,0x7dbc000500f0,0x20,0x7001f73c -> STATUS_NOT_IMPLEMENTED
 [sys-trace] nr=0x1f5 stage=29
@@ -1014,6 +1013,29 @@ loader: jumping to entry 0x000000002d21f4fa
 [dynload] LoadLibraryW("C:\Python312\msedge.dll")
 [dynload] msedge.dll : NOT_IN_ROOTFS
 [dynload] LoadLibraryW("C:\Python312\msedge.dll") FAILED
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200300000, "CreateFileW") -> 0x200335f80 OK
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200300000, "ReadFile") -> 0x200335710 OK
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200300000, "GetFileSize") -> 0x20036d390 OK
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200300000, "CloseHandle") -> 0x200336740 OK
+[sys-trace] nr=0x55 stage=29
+[fs] CreateFile "\??\C:\Python312\msedge.dll" -> NOT FOUND
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0xdc stage=29
+[r3] MAP_OPENFAIL ffffffffffffffff 0 0
+[syscall] NtDisplayString (#0xDC) handled: ustr=0x2009184f0 len=68
 [sys-trace] nr=0x18 stage=29
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000d8000 size=0x1000
 [sys-trace] nr=0x18 stage=29
@@ -1094,9 +1116,11 @@ loader: jumping to entry 0x000000002d21f4fa
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000e8000 size=0x1000
 [sys-trace] nr=0x8 stage=29
 [console] write handle=0x108 len=161
-[0101/000002.070:ERROR:chrome\app\main_dll_loader_win.cc:361] Failed to load Chrome DLL from C:\Python312\msedge.dll: Error (0x1) while retrieving error. (0x2)
+[0101/000002.010:ERROR:chrome\app\main_dll_loader_win.cc:361] Failed to load Chrome DLL from C:\Python312\msedge.dll: Error (0x1) while retrieving error. (0x2)
 [sys-trace] nr=0x1f6 stage=29
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("msedge_elf.dll") -> 0x201200000
 [sys-trace] nr=0x1f5 stage=29
 [sys-trace] nr=0x1f5 stage=29
 [sys-trace] nr=0x18 stage=29
@@ -1114,7 +1138,7 @@ loader: jumping to entry 0x000000002d21f4fa
 [sys-trace] nr=0x1f5 stage=29
 [dynload] GetModuleHandleW("USER32.dll") -> 0x200900000
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200900000, "AppPolicyGetProcessTerminationMethod") -> 0x200908290 OK
+[dynload] GetProcAddress(0x200900000, "AppPolicyGetProcessTerminationMethod") -> 0x20090a020 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
@@ -1122,7 +1146,7 @@ loader: jumping to entry 0x000000002d21f4fa
 [sys-trace] nr=0x1f8 stage=29
 [dynload] GetModuleHandleExW(flags=0x0, "mscoree.dll") -> 0x0 MISS
 [sys-trace] nr=0x2c stage=29
-[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=7, ticks_while_CPL3=26
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=7, ticks_while_CPL3=25
   dllmain ret: kb=c0000000 ucrt=1 bcrypt=1 vcrt=1 vcrt1=1 py=0
   user stack trace (from rsp=0x7001fdc8):
     [rsp+0x0] ntdll.dll+0x5da24 (0x20005da24)
@@ -1134,6 +1158,6 @@ loader: jumping to entry 0x000000002d21f4fa
     [rsp+0x60] python.exe+0xf6fa4 (0x1800f6fa4)
     [rsp+0x80] python.exe+0xe97c0 (0x1800e97c0)
     [rsp+0x90] python.exe+0xf708b (0x1800f708b)
-    [rsp+0xb8] ADVAPI32.dll+0x46ee4 (0x200746ee4)
+    [rsp+0xb8] ntdll.dll+0x0 (0x200000000)
     [rsp+0xf0] python.exe+0xe97ab (0x1800e97ab)
 PYTHON_ATTEMPT_EXIT status=7

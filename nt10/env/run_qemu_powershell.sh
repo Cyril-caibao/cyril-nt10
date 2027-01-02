@@ -35,4 +35,6 @@ ec=$?
 set -e
 echo "QEMU exit=$ec (isa-debug-exit status=$(( (ec >> 1) & 0xff )))"
 tr -d '\r' < logs/qemu_ps_serial.log | grep -E "^\[pack\]|^\[imports\]|^\[python\]|^\[dll\]|NT10_USER_EXCEPTION|^\[tool\]|^NT10_|unresolved|missing import|api-ms-win|API-SET" | tail -80
+echo "----- PowerShell/CoreCLR probe milestones -----"
+tr -d '\r' < logs/qemu_ps_serial.log | grep -E "^\[r3\] (CLRINIT_HR|MAP_IMG_OK|NTRAISE|RAISE_EXC e0434352|VEH_IN e0434352|VEH_RET e0434352|HOOK_NTRAISE|INIT_DFT)|^PYTHON_ATTEMPT_EXIT" | tail -20
 exit 0

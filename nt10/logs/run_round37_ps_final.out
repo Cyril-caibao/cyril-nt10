@@ -1,0 +1,96 @@
+/home/user/Doubao/chats/38463205363599362/nt10/nt10/build/compat/powershell_modules.pak: 18001296 bytes, 20 modules
+/home/user/Doubao/chats/38463205363599362/nt10/nt10/build/compat/powershell_tree.pak: 21608818 bytes, 9 files
+/home/user/Doubao/chats/38463205363599362/nt10/nt10/build/compat/powershell_rootfs.pak: 19961984 bytes, 1 entries
+QEMU exit=1 (isa-debug-exit status=0)
+[pack] mapped oleaut32.dll @0x201100000 image=0x14000 relocs=0
+[pack] mapped shell32.dll @0x201200000 image=0x7000 relocs=31
+[pack] mapped shlwapi.dll @0x201300000 image=0x3000 relocs=0
+[pack] mapped hostfxr.dll @0x201400000 image=0x57000 relocs=489
+[pack] mapped hostpolicy.dll @0x201500000 image=0x62000 relocs=600
+[pack] mapped coreclr.dll @0x201600000 image=0x4e7000 relocs=11994
+[pack] mapped clrjit.dll @0x201b00000 image=0x1b7000 relocs=3414
+[imports] delay-fallback stub @0x7ff60000
+[imports] ntdll.dll : no import directory
+[imports] dynamic loader trampolines @0x7ff50000 (8 syscalls 0x1F0-0x1F9)
+[imports] KERNEL32.dll SUMMARY: dlls=96 present=96 missing=0 | funcs=1262 resolved=1262 missing=0
+[imports] KERNEL32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] KERNEL32.dll DELAY_IMPORTS: total=11 resolved=10 stub=1
+[imports] KernelBase.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] KernelBase.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] KernelBase.dll DELAY_IMPORTS: total=184 resolved=34 stub=150
+[imports] ucrtbase.dll SUMMARY: dlls=25 present=25 missing=0 | funcs=135 resolved=135 missing=0
+[imports] ucrtbase.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] ADVAPI32.dll SUMMARY: dlls=34 present=34 missing=0 | funcs=633 resolved=633 missing=0
+[imports] ADVAPI32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] ADVAPI32.dll DELAY_IMPORTS: total=129 resolved=68 stub=61
+[imports] bcrypt.dll SUMMARY: dlls=15 present=15 missing=0 | funcs=79 resolved=79 missing=0
+[imports] bcrypt.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] bcrypt.dll DELAY_IMPORTS: total=8 resolved=0 stub=8
+[imports] rpcrt4.dll SUMMARY: dlls=29 present=29 missing=0 | funcs=331 resolved=331 missing=0
+[imports] rpcrt4.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] rpcrt4.dll DELAY_IMPORTS: total=72 resolved=3 stub=69
+[imports] sechost.dll SUMMARY: dlls=30 present=30 missing=0 | funcs=328 resolved=328 missing=0
+[imports] sechost.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] sechost.dll DELAY_IMPORTS: total=26 resolved=2 stub=24
+[imports] msvcrt.dll SUMMARY: dlls=23 present=23 missing=0 | funcs=154 resolved=154 missing=0
+[imports] msvcrt.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] USER32.dll : no import directory
+[imports] win32u.dll : no import directory
+[imports] GDI32.dll : no import directory
+[imports] ole32.dll : no import directory
+[imports] oleaut32.dll : no import directory
+[imports] shell32.dll SUMMARY: dlls=1 present=1 missing=0 | funcs=1 resolved=1 missing=0
+[imports] shell32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] shlwapi.dll : no import directory
+[imports] hostfxr.dll SUMMARY: dlls=11 present=11 missing=0 | funcs=129 resolved=129 missing=0
+[imports] hostfxr.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] hostpolicy.dll SUMMARY: dlls=11 present=11 missing=0 | funcs=145 resolved=145 missing=0
+[imports] hostpolicy.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] coreclr.dll SUMMARY: dlls=14 present=14 missing=0 | funcs=369 resolved=369 missing=0
+[imports] coreclr.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] coreclr.dll DELAY_IMPORTS: total=5 resolved=0 stub=5
+[imports] clrjit.dll SUMMARY: dlls=7 present=7 missing=0 | funcs=135 resolved=135 missing=0
+[imports] clrjit.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] BIND_ALL: attempted 20 additional modules (quiet mode)
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 54/54 resolved
+[imports]   USER32.dll [loaded -> USER32.dll] : 1/1 resolved
+[imports]   SHELL32.dll [loaded -> SHELL32.dll] : 1/1 resolved
+[imports]   ADVAPI32.dll [loaded -> ADVAPI32.dll] : 6/6 resolved
+[imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 21/21 resolved
+[imports]   api-ms-win-crt-stdio-l1-1-0.dll [loaded -> ucrtbase.dll] : 11/11 resolved
+[imports]   api-ms-win-crt-heap-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-string-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-convert-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports]   api-ms-win-crt-time-l1-1-0.dll [loaded -> ucrtbase.dll] : 3/3 resolved
+[imports]   api-ms-win-crt-locale-l1-1-0.dll [loaded -> ucrtbase.dll] : 8/8 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports] python.exe SUMMARY: dlls=12 present=12 missing=0 | funcs=118 resolved=118 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] python312.dll : NOT_REGISTERED
+[dll] loader hooks provided by pe.c dynamic trampolines (merged)
+[python] boot flag set: attempting original python.exe entry
+[python] calling ntdll RtlCreateHeap @ 0x20000a8b0
+[python] RtlCreateHeap stub bytes=127
+[python] seeded KernelBase gAnsiCodePage/gOemCodePage = 65001
+[python] seeded ntdll FLS list head @0x20016d338
+[python] init KernelBase.dll: DllMain @ 0x2003167b0 (base 0x200300000)
+[python] init ucrtbase.dll: DllMain @ 0x200616110 (base 0x200600000)
+[python] init bcrypt.dll: DllMain @ 0x200808690 (base 0x200800000)
+[python] init module missing: VCRUNTIME140.dll
+[python] init module missing: VCRUNTIME140_1.dll
+[python] init module missing: python312.dll
+[python] patched BCryptGenRandom IAT -> RNG stub @0x70030e00 (slots=0)
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x180011240
+[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=3762504530, ticks_while_CPL3=135
+----- PowerShell/CoreCLR probe milestones -----
+[r3] HOOK_NTRAISE 200000000 20009fd20 200d0a970
+[r3] INIT_DFT 200000000 2001812b8 2001812b8
+[r3] MAP_IMG_OK 52600000 c8d000 fffffffed2600000
+[r3] CLRINIT_HR 0 50426e30 1
+[r3] MAP_IMG_OK 53f00000 24000 fffffffed3f00000
+[r3] RAISE_EXC e0434352 1 5
+[r3] VEH_IN e0434352 1 201663c00
+[r3] VEH_RET e0434352 1 0
+[r3] NTRAISE e0434352 0 1
+[r3] NTRAISE_RIP 20032cf19 7001f1c0 7001eb60
+PYTHON_ATTEMPT_EXIT status=3762504530
