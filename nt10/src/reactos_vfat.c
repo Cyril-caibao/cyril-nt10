@@ -524,6 +524,61 @@ static void vfat_st_lfn_entry(u8 *e, u8 seq, u8 last, u8 checksum,
     }
 }
 
+
+/* Additional synthetic FAT32 check in kernel (small volume: FAT32 root cluster,
+ * 32-bit FAT entries, high cluster word). Uses 24 KiB heap. */
+static int vfat_st_fat32(void)
+{
+    const u32 bps = 512, total_sec = 48, img_size = bps * total_sec;
+    u8 *img = (u8 *)kmalloc(img_size);
+    nt10_vfat_vol vol;
+    nt10_vfat_entry e;
+    u32 st, got = 0;
+    int ok = 1;
+    u8 out[16];
+    if (!img) return 1;
+    memset(img, 0, img_size);
+    img[0] = 0xEB; img[1] = 0x58; img[2] = 0x90;
+    memcpy(img + 3, "NT10FAT ", 8);
+    vf_w16(img + 11, (u16)bps);
+    img[13] = 1;              /* sectors per cluster */
+    vf_w16(img + 14, 1);      /* reserved sectors */
+    img[16] = 1;              /* one FAT */
+    vf_w16(img + 17, 0);      /* root entries = 0 -> FAT32 */
+    vf_w16(img + 19, 0);
+    img[21] = 0xF8;
+    vf_w16(img + 22, 0);      /* spf16 = 0 */
+    vf_w16(img + 24, 32);
+    vf_w16(img + 26, 64);
+    vf_w32(img + 32, total_sec);
+    vf_w32(img + 36, 1);      /* sectors per FAT (32-bit) */
+    vf_w32(img + 44, 2);      /* root cluster */
+    img[510] = 0x55; img[511] = 0xAA;
+    {
+        u8 *fat = img + bps;
+        vf_w32(fat + 0, 0x0FFFFFF8u);
+        vf_w32(fat + 4, 0x0FFFFFFFu);
+        vf_w32(fat + 8, 0x0FFFFFFFu);  /* root cluster 2 */
+        vf_w32(fat + 12, 0x0FFFFFFFu); /* FILE.TXT cluster 3 */
+    }
+    /* root dir = cluster 2 at sector 2 */
+    vfat_st_short_entry(img + 2 * bps, "FILE", "TXT", VFAT_ATTR_ARCHIVE, 3, 5);
+    /* cluster 3 at sector 3 */
+    memcpy(img + 3 * bps, "F32OK", 5);
+    st = nt10_vfat_mount(img, img_size, &vol);
+    if (st != 0 || vol.fat_type != 32 || vol.nclusters != 46 || vol.root_cluster != 2) ok = 0;
+    if (ok) {
+        st = nt10_vfat_open(&vol, "/file.txt", &e);
+        if (st != 0 || e.is_dir || e.size != 5 || e.first_cluster != 3) ok = 0;
+    }
+    if (ok) {
+        st = nt10_vfat_read(&vol, &e, 0, out, sizeof(out), &got);
+        if (st != 0 || got != 5 || !vf_mem_eq(out, (const u8 *)"F32OK", 5)) ok = 0;
+    }
+    kfree(img);
+    return ok ? 0 : 1;
+}
+
 int reactos_vfat_selftest(void)
 {
     const u32 bps = 512, total_sec = 32;
@@ -646,6 +701,7 @@ int reactos_vfat_selftest(void)
         nt10_vfat_entry miss;
         if (nt10_vfat_open(&vol, "/NOPE.TXT", &miss) == 0) ok = 0;
     }
+    if (vfat_st_fat32() != 0) ok = 0;
     /* corrupt BPB/signature must be rejected */
     {
         nt10_vfat_vol bad;

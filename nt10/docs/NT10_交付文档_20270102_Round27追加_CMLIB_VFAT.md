@@ -39,7 +39,7 @@
   - VFAT LFN 长文件名（顺序号、`0x40` 结束标记、13 字符 UTF-16 拼接、短名 checksum 校验、缺失片段回退短名）；
   - 大小写不敏感的 `/` 或 `\` 路径逐级查找。
 - **文件读取**：支持跨簇链读取、任意 offset 跳簇、读取长度截断到文件大小，校验簇链中途损坏。
-- **内核自测**：内存合成 FAT12 镜像，覆盖卷标跳过、短名文件、LFN 文件（`Long File Name.txt`）、子目录（`SUBDIR/IN.TXT`）、跨簇 600 字节文件读取与偏移读取、坏 BPB/坏签名拒绝。
+- **内核自测**：内存合成 FAT12 镜像，覆盖卷标跳过、短名文件、LFN 文件（`Long File Name.txt`）、子目录（`SUBDIR/IN.TXT`）、跨簇 600 字节文件读取与偏移读取、坏 BPB/坏签名拒绝；另增加内存合成 FAT32 小卷（root cluster、32 位 FAT 表项、高 16 位簇号字段、`FILE.TXT` 读取）验证 FAT32 分支。
 
 ### 验证结果
 - 内核 M1 自测：`[reactos-port] VFAT/FAT12/16/32 parser (...) : PASS`，`kernel selftest failures=0`。
@@ -62,16 +62,16 @@
 - 产物：`dist/nt10krnl.exe`、`dist/nt10krnl.pdb`、`dist/BOOTX64.EFI`、`dist/SHA256SUMS.txt`（`nt10krnl-esp.img` 本地产物不入 git）。
 
 ## 4. 回归验证
-- 内核 M1（最终构建）：`bash env/run_qemu_m1.sh` → `kernel selftest failures=0 total_ticks=172`，`NT10_SELFTEST_PASS`，`QEMU_M1_PASS`；CMLIB、VFAT、AFD native（含 event-select/enum-events）均 PASS。
+- 内核 M1（最终构建）：`bash env/run_qemu_m1.sh` → `kernel selftest failures=0 total_ticks=161`，`NT10_SELFTEST_PASS`，`QEMU_M1_PASS`；CMLIB、VFAT、AFD native（含 event-select/enum-events）均 PASS。
 - SQLmap 用户态回归：`bash env/run_qemu_sqlmap.sh` → 输出 `1.10.12.501#dev`，`PYTHON_ATTEMPT_EXIT status=0`（脚本自身打印 `QEMU exit=1` 属于脚本既有行为，Python 运行成功）。
 - Edge 探针（`bash env/run_qemu_edge.sh`）：仍进入 `msedge_elf.dll` DllMain 后 `NtTerminateProcess exit_status=13`，无 `NT10_USER_EXCEPTION`；完整 Edge 仍未启动。
 - Nmap 探针（`bash env/run_qemu_nmap.sh`）：`nmap.exe` 仍为 PE32 I386，`RESULT=UNSUPPORTED_MACHINE`；无 WoW64/32 位子系统，仍不能运行。
 
 ## 5. 产物哈希（最终构建）
-- `dist/nt10krnl.exe`：1,182,352 字节，SHA256 `0bba520a37cd0db7135de17bfb69c8588ed58c0b473285bc2e51299eddbb785a`
-- `dist/nt10krnl.pdb`：528,384 字节，SHA256 `7974b8b7f67a0e6471e8155be034cef82b280a925e572d2f7dcdf33ce984ff1f`
-- `dist/BOOTX64.EFI`：17,125 字节，SHA256 `c8439e1b599501eb6c27e31424560814d8dc8ff97105f58f96a1252983eaacf8`
-- `dist/nt10krnl-esp.img`：134,217,728 字节，SHA256 `6aa53018285c1d976e2be4c2e3ed56d14465d69d8d7b8a189b7e0cd9daac0cdd`
+- `dist/nt10krnl.exe`：1,182,864 字节，SHA256 `ca53119c04623e7a5bdba98b769cd7b7aa7def38e13bfbdb9668db747a474c99`
+- `dist/nt10krnl.pdb`：528,384 字节，SHA256 `d3f9fcf87d8761206d07d0156db51d6cbc59830b7b84140c5cff43e8eadb22ea`
+- `dist/BOOTX64.EFI`：17,125 字节，SHA256 `0e8eb3c5d7c25c2b45c01877aa4fbabfda559972585b57b086e012fb8e95ca2c`
+- `dist/nt10krnl-esp.img`：134,217,728 字节，SHA256 `a8f0bc6ba1f72e66ca0a7009162ef55b8fbda0e57768c7d3b0c16090b1355582`
 - PE 指标：节 33、导出 3333（原版 3091）、异常函数 1537、重定位 10490（65 块，原版 10078）。
 
 ## 6. 对照缺口清单自查
