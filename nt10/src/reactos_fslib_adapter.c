@@ -6,6 +6,10 @@
  * ext2lib, ntfslib, vfatlib) are preserved in-tree for later batches. */
 #include "reactos_fslib_full/reactos_fslib_port.h"
 #include "reactos_fslib_full/vfatxlib/vfatxlib.h"
+#define __REACTOS__ 1
+#include "reactos_fslib_full/drivers_btrfs/btrfs.h"
+#undef __REACTOS__
+extern u32 calc_crc32c_sw(u32 seed, u8 *msg, u32 len);
 
 extern void *nt10_io_file_from_handle(u64 handle);
 extern int nt10_io_sys_create(const char *low_path, u64 access, u64 share, u64 disp,
@@ -55,6 +59,12 @@ BOOLEAN NTAPI NtfsChkdsk(IN PUNICODE_STRING DriveRoot, IN PFMIFSCALLBACK Callbac
                          IN PVOID pUnknown3, IN PVOID pUnknown4,
                          IN PULONG ExitStatus);
 
+/* ReactOS fslib/btrfslib exports (no public header declaration). */
+BOOLEAN NTAPI BtrfsFormat(IN PUNICODE_STRING DriveRoot, IN PFMIFSCALLBACK Callback,
+                          IN BOOLEAN QuickFormat, IN BOOLEAN BackwardCompatible,
+                          IN MEDIA_TYPE MediaType, IN PUNICODE_STRING Label,
+                          IN ULONG ClusterSize);
+
 /* Raw disk geometry exposed to VfatxFormat() for the test volume. */
 #define VFATX_DISK_SECTORS 2048u /* 1 MiB, 512-byte sectors */
 #define VFATX_DISK_BYTES   ((u64)VFATX_DISK_SECTORS * 512u)
@@ -73,7 +83,7 @@ BOOLEAN NTAPI NtfsChkdsk(IN PUNICODE_STRING DriveRoot, IN PFMIFSCALLBACK Callbac
 #define SPARSE_NTFS_DISK_ID  0u
 #define SPARSE_BTRFS_DISK_ID 1u
 #define SPARSE_NTFS_BYTES    (16ULL * 1024 * 1024)   /* 16 MiB */
-#define SPARSE_BTRFS_BYTES   (64ULL * 1024 * 1024)   /* 64 MiB: 2 superblocks */
+#define SPARSE_BTRFS_BYTES   (80ULL * 1024 * 1024)   /* 80 MiB: fits both superblocks (0x10000, 0x4000000) */
 
 typedef struct {
     u64 block;
@@ -1121,5 +1131,195 @@ int reactos_ntfslib_full_selftest(void)
         kprintf("[ntfslib-full] PASS full ReactOS sdk/lib/fslib/ntfslib: NtfsFormat wrote NTFS boot/MFT/MFTMirr/UpCase metadata on sparse disk and NtfsChkdsk returned clean\n");
     else
         kprintf("[ntfslib-full] FAIL full ReactOS sdk/lib/fslib/ntfslib (exit_status=%lu)\n", exit_status);
+    return ok ? 0 : 1;
+}
+
+static int btrfs_str_eq(const char *a, const char *b)
+{
+    u32 i;
+    if (!a || !b) return 0;
+    for (i = 0; ; i++) {
+        if (a[i] != b[i]) return 0;
+        if (!a[i]) return 1;
+    }
+}
+
+int reactos_btrfslib_full_selftest(void)
+{
+    static const WCHAR img_path[] = {
+        '\\','?','?','\\','c',':','\\','t','e','m','p','\\',
+        'b','t','r','f','s','_','s','p','a','r','s','e','.','i','m','g', 0
+    };
+    static const WCHAR label_str[] = { 'N','T','1','0','B','T','R','F','S', 0 };
+    UNICODE_STRING drive, label;
+    superblock *sb, *sb2;
+    u8 *sb_buf = NULL, *sb2_buf = NULL, *tree = NULL;
+    BOOLEAN okfmt;
+    int ok = 1;
+    const char *fail = "init";
+    u32 crc;
+
+    drive.Buffer = (WCHAR *)img_path;
+    drive.Length = (USHORT)((sizeof(img_path) / sizeof(WCHAR) - 1) * sizeof(WCHAR));
+    drive.MaximumLength = (USHORT)sizeof(img_path);
+    label.Buffer = (WCHAR *)label_str;
+    label.Length = (USHORT)((sizeof(label_str) / sizeof(WCHAR) - 1) * sizeof(WCHAR));
+    label.MaximumLength = (USHORT)sizeof(label_str);
+
+    sparse_reset_disk(SPARSE_BTRFS_DISK_ID);
+    g_vfat_progress_calls = 0;
+    g_vfat_output_calls = 0;
+    okfmt = BtrfsFormat(&drive, ntfs_test_callback, TRUE, FALSE, FixedMedia, &label, 0);
+    if (!okfmt) { ok = 0; fail = "BtrfsFormat returned FALSE"; }
+    if (ok && g_vfat_progress_calls == 0) { ok = 0; fail = "no PROGRESS callback"; }
+
+    sb_buf = (u8 *)RtlAllocateHeap(RtlGetProcessHeap(), 0, sizeof(superblock));
+    sb2_buf = (u8 *)RtlAllocateHeap(RtlGetProcessHeap(), 0, sizeof(superblock));
+    tree = (u8 *)RtlAllocateHeap(RtlGetProcessHeap(), 0, 0x4000);
+    if (!sb_buf || !sb2_buf || !tree) { ok = 0; fail = "out of memory"; }
+
+    if (ok) {
+        sb = (superblock *)sb_buf;
+        if (sparse_read_disk(SPARSE_BTRFS_DISK_ID, 0x10000ULL, sb_buf, sizeof(superblock)) != 0) {
+            ok = 0; fail = "read primary superblock";
+        } else if (sb->magic != BTRFS_MAGIC) { ok = 0; fail = "primary magic"; }
+        else if (sb->total_bytes != SPARSE_BTRFS_BYTES) { ok = 0; fail = "primary total_bytes"; }
+        else if (sb->sector_size != 0x1000u || sb->node_size != 0x4000u) { ok = 0; fail = "sector/node size"; }
+        else if (sb->num_devices != 1) { ok = 0; fail = "num_devices"; }
+        else if (sb->csum_type != CSUM_TYPE_CRC32C) { ok = 0; fail = "csum_type"; }
+        else if (!btrfs_str_eq(sb->label, "NT10BTRFS")) { ok = 0; fail = "label"; }
+        else if (sb->root_tree_addr == 0 || sb->chunk_tree_addr == 0) { ok = 0; fail = "tree addresses"; }
+        else if ((sb->incompat_flags & (BTRFS_INCOMPAT_FLAGS_MIXED_BACKREF | BTRFS_INCOMPAT_FLAGS_BIG_METADATA)) !=
+                 (BTRFS_INCOMPAT_FLAGS_MIXED_BACKREF | BTRFS_INCOMPAT_FLAGS_BIG_METADATA)) {
+            ok = 0; fail = "incompat flags";
+        } else {
+            crc = ~calc_crc32c_sw(0xffffffffu, (u8 *)&sb->uuid,
+                                  (u32)(sizeof(superblock) - sizeof(sb->checksum)));
+            if (*(u32 *)sb->checksum != crc) { ok = 0; fail = "primary checksum"; }
+        }
+    }
+
+    if (ok) {
+        /* Second superblock copy lives at 64 MiB (0x4000000). */
+        sb2 = (superblock *)sb2_buf;
+        if (sparse_read_disk(SPARSE_BTRFS_DISK_ID, 0x4000000ULL, sb2_buf, sizeof(superblock)) != 0) {
+            ok = 0; fail = "read backup superblock";
+        } else if (sb2->magic != BTRFS_MAGIC || sb2->sb_phys_addr != 0x4000000ULL) {
+            ok = 0; fail = "backup magic/phys addr";
+        } else if (sb2->total_bytes != SPARSE_BTRFS_BYTES || !btrfs_str_eq(sb2->label, "NT10BTRFS")) {
+            ok = 0; fail = "backup fields";
+        } else {
+            crc = ~calc_crc32c_sw(0xffffffffu, (u8 *)&sb2->uuid,
+                                  (u32)(sizeof(superblock) - sizeof(sb2->checksum)));
+            if (*(u32 *)sb2->checksum != crc) { ok = 0; fail = "backup checksum"; }
+        }
+    }
+
+    if (ok) {
+        /* Parse the system chunk from the superblock sys_chunk_array and map
+         * the chunk tree (logical) onto the sparse device (physical). */
+        sb = (superblock *)sb_buf;
+        KEY *key = (KEY *)sb->sys_chunk_array;
+        CHUNK_ITEM *ci = (CHUNK_ITEM *)(key + 1);
+        CHUNK_ITEM_STRIPE *stripe = (CHUNK_ITEM_STRIPE *)(ci + 1);
+        u64 logical = sb->chunk_tree_addr;
+        u64 physical;
+        tree_header *th = (tree_header *)tree;
+
+        if (key->obj_id != 0x100ULL || key->obj_type != TYPE_CHUNK_ITEM ||
+            ci->num_stripes < 1 || ci->size == 0) {
+            ok = 0; fail = "sys_chunk_array header";
+        } else if (logical < key->offset || logical + 0x4000ULL > key->offset + ci->size) {
+            ok = 0; fail = "chunk tree not inside system chunk";
+        } else {
+            physical = stripe->offset + (logical - key->offset);
+            if (sparse_read_disk(SPARSE_BTRFS_DISK_ID, physical, tree, 0x4000) != 0) {
+                ok = 0; fail = "read chunk tree";
+            } else if (th->tree_id != BTRFS_ROOT_CHUNK || th->num_items == 0) {
+                ok = 0; fail = "chunk tree header";
+            } else if (memcmp(&th->fs_uuid, &sb->uuid, sizeof(BTRFS_UUID)) != 0) {
+                ok = 0; fail = "chunk tree fs_uuid";
+            } else {
+                crc = ~calc_crc32c_sw(0xffffffffu, (u8 *)&th->fs_uuid, 0x4000u - 32u);
+                if (*(u32 *)th->csum != crc) { ok = 0; fail = "chunk tree checksum"; }
+            }
+        }
+    }
+
+    if (ok) {
+        /* The root tree lives in the metadata chunk, not in the sys chunk array:
+         * walk the chunk tree leaves to find the metadata CHUNK_ITEM. */
+        sb = (superblock *)sb_buf;
+        tree_header *cth = (tree_header *)tree;
+        leaf_node *ln = (leaf_node *)(tree + sizeof(tree_header));
+        u32 i;
+        u64 meta_off = 0, meta_size = 0, meta_phys = 0;
+        for (i = 0; i < cth->num_items; i++, ln++) {
+            if (ln->key.obj_type == TYPE_CHUNK_ITEM) {
+                CHUNK_ITEM *mci = (CHUNK_ITEM *)(tree + sizeof(tree_header) + ln->offset);
+                if (mci->type & BLOCK_FLAG_METADATA) {
+                    CHUNK_ITEM_STRIPE *ms = (CHUNK_ITEM_STRIPE *)(mci + 1);
+                    meta_off = ln->key.offset;
+                    meta_size = mci->size;
+                    meta_phys = ms[0].offset;
+                    break;
+                }
+            }
+        }
+        if (meta_size == 0) {
+            ok = 0; fail = "metadata chunk item missing";
+        } else {
+            u64 logical = sb->root_tree_addr;
+            if (logical < meta_off || logical + 0x4000ULL > meta_off + meta_size) {
+                ok = 0; fail = "root tree not inside metadata chunk";
+            } else {
+                u64 physical = meta_phys + (logical - meta_off);
+                tree_header *rth = (tree_header *)tree;
+                if (sparse_read_disk(SPARSE_BTRFS_DISK_ID, physical, tree, 0x4000) != 0) {
+                    ok = 0; fail = "read root tree";
+                } else if (rth->tree_id != BTRFS_ROOT_ROOT || rth->num_items == 0) {
+                    ok = 0; fail = "root tree header";
+                } else {
+                    crc = ~calc_crc32c_sw(0xffffffffu, (u8 *)&rth->fs_uuid, 0x4000u - 32u);
+                    if (*(u32 *)rth->csum != crc) { ok = 0; fail = "root tree checksum"; }
+                }
+            }
+        }
+    }
+
+    if (ok) {
+        /* Hash primitive KATs for the btrfs checksum algorithms. */
+        static const u8 sha_abc[32] = {
+            0xba,0x78,0x16,0xbf,0x8f,0x01,0xcf,0xea,0x41,0x41,0x40,0xde,0x5d,0xae,0x22,0x23,
+            0xb0,0x03,0x61,0xa3,0x96,0x17,0x7a,0x9c,0xb4,0x10,0xff,0x61,0xf2,0x00,0x15,0xad
+        };
+        static const u8 b2_abc[32] = {
+            0xbd,0xdd,0x81,0x3c,0x63,0x42,0x39,0x72,0x31,0x71,0xef,0x3f,0xee,0x98,0x57,0x9b,
+            0x94,0x96,0x4e,0x3b,0xb1,0xcb,0x3e,0x42,0x72,0x62,0xc8,0xc0,0x68,0xd5,0x23,0x19
+        };
+        u8 kat[32];
+        extern unsigned long long XXH64(const void *, size_t, unsigned long long);
+        extern void calc_sha256(u8 *, const void *, size_t);
+        extern void blake2b(void *, size_t, const void *, size_t);
+        if (~calc_crc32c_sw(0xffffffffu, (u8 *)"123456789", 9u) != 0xE3069283u) {
+            ok = 0; fail = "CRC32C KAT";
+        } else if (XXH64("", 0, 0) != 0xEF46DB3751D8E999ULL) {
+            ok = 0; fail = "XXH64 KAT";
+        } else {
+            calc_sha256(kat, "abc", 3);
+            if (memcmp(kat, sha_abc, 32) != 0) { ok = 0; fail = "SHA-256 KAT"; }
+            blake2b(kat, 32, "abc", 3);
+            if (ok && memcmp(kat, b2_abc, 32) != 0) { ok = 0; fail = "BLAKE2b KAT"; }
+        }
+    }
+
+    if (sb_buf) RtlFreeHeap(RtlGetProcessHeap(), 0, sb_buf);
+    if (sb2_buf) RtlFreeHeap(RtlGetProcessHeap(), 0, sb2_buf);
+    if (tree) RtlFreeHeap(RtlGetProcessHeap(), 0, tree);
+
+    if (ok)
+        kprintf("[btrfslib-full] PASS full ReactOS sdk/lib/fslib/btrfslib: BtrfsFormat wrote CRC32C-verified superblocks + chunk/root trees on sparse disk\n");
+    else
+        kprintf("[btrfslib-full] FAIL full ReactOS sdk/lib/fslib/btrfslib (%s)\n", fail);
     return ok ? 0 : 1;
 }

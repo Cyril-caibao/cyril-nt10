@@ -86,3 +86,8 @@ reactos_fslib_full/vfatlib/check/lfn
 reactos_fslib_full/ntfslib/ntfslib
 reactos_fslib_full/ntfslib/bootsect
 reactos_fslib_full/ntfslib/files
+reactos_fslib_full/btrfslib/btrfslib
+reactos_fslib_full/drivers_btrfs/crc32c
+reactos_fslib_full/drivers_btrfs/xxhash
+reactos_fslib_full/drivers_btrfs/blake2b-ref
+reactos_fslib_full/drivers_btrfs/sha256

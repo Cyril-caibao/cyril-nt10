@@ -15,49 +15,17 @@
  * You should have received a copy of the GNU Lesser General Public Licence
  * along with WinBtrfs.  If not, see <http://www.gnu.org/licenses/>. */
 
-#include <stdlib.h>
-#include <stddef.h>
-#include <time.h>
-#include <ntstatus.h>
-#define WIN32_NO_STATUS
-#include <windef.h>
-#include <winbase.h>
-#ifndef __REACTOS__
-#include <winternl.h>
-#include <devioctl.h>
-#include <ntdddisk.h>
-#else
-#include <ndk/iofuncs.h>
-#include <ndk/obfuncs.h>
-#include <ndk/rtlfuncs.h>
-#endif
-#include <ntddscsi.h>
-#include <ntddstor.h>
-#include <ata.h>
-#include <mountmgr.h>
-#ifdef __REACTOS__
-#include <winnls.h>
+#define __REACTOS__ 1
+#include "../reactos_fslib_port.h"
 #include <stdbool.h>
-#include "btrfs.h"
-#include "btrfsioctl.h"
-#include "crc32c.h"
-#include "xxhash.h"
-#else
-#include <stringapiset.h>
-#include <stdbool.h>
-#include "../btrfs.h"
-#include "../btrfsioctl.h"
-#include "../crc32c.h"
-#include "../xxhash.h"
+#include "../drivers_btrfs/btrfs.h"
+#include "../drivers_btrfs/btrfsioctl.h"
+#include "../drivers_btrfs/crc32c.h"
+#include "../drivers_btrfs/xxhash.h"
 
-#if defined(_X86_) || defined(_AMD64_)
-#ifndef _MSC_VER
-#include <cpuid.h>
-#else
-#include <intrin.h>
-#endif
-#endif
-#endif // __REACTOS__
+#undef min
+#define min(a,b) (((a) < (b)) ? (a) : (b))
+#define max(a,b) (((a) > (b)) ? (a) : (b))
 
 #ifdef __REACTOS__
 #define malloc(size)    RtlAllocateHeap(RtlGetProcessHeap(), 0, (size))
@@ -238,7 +206,7 @@ typedef BOOLEAN (NTAPI* PFMIFSCALLBACK)(CALLBACKCOMMAND Command, ULONG SubAction
 
 #else
 
-#include <fmifs/fmifs.h>
+#include "../reactos_fslib_port.h"
 
 #endif // __REACTOS__
 
@@ -888,12 +856,8 @@ GetSystemTimeAsFileTime(OUT PFILETIME lpFileTime)
 {
     LARGE_INTEGER SystemTime;
 
-    do
-    {
-        SystemTime.HighPart = SharedUserData->SystemTime.High1Time;
-        SystemTime.LowPart = SharedUserData->SystemTime.LowPart;
-    }
-    while (SystemTime.HighPart != SharedUserData->SystemTime.High2Time);
+    /* NT10: no KUSER SharedUserData mapping; query kernel system time. */
+    nt10_fslib_NtQuerySystemTime(&SystemTime);
 
     lpFileTime->dwLowDateTime = SystemTime.LowPart;
     lpFileTime->dwHighDateTime = SystemTime.HighPart;

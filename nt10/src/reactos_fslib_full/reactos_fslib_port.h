@@ -44,6 +44,42 @@ typedef unsigned short wchar_t;
 #define SEEK_END 2
 #endif
 typedef void VOID;
+typedef void *HMODULE;
+#ifndef CONTAINING_RECORD
+#define CONTAINING_RECORD(address, type, field) \
+    ((type *)((unsigned char *)(address) - __builtin_offsetof(type, field)))
+#endif
+typedef struct _LIST_ENTRY {
+    struct _LIST_ENTRY *Flink;
+    struct _LIST_ENTRY *Blink;
+} LIST_ENTRY, *PLIST_ENTRY;
+static inline void InitializeListHead(PLIST_ENTRY Head) {
+    Head->Flink = Head;
+    Head->Blink = Head;
+}
+static inline unsigned char IsListEmpty(const LIST_ENTRY *Head) {
+    return (unsigned char)(Head->Flink == Head);
+}
+static inline void InsertTailList(PLIST_ENTRY Head, PLIST_ENTRY Entry) {
+    PLIST_ENTRY Blink = Head->Blink;
+    Entry->Flink = Head;
+    Entry->Blink = Blink;
+    Blink->Flink = Entry;
+    Head->Blink = Entry;
+}
+static inline void InsertHeadList(PLIST_ENTRY Head, PLIST_ENTRY Entry) {
+    PLIST_ENTRY Flink = Head->Flink;
+    Entry->Flink = Flink;
+    Entry->Blink = Head;
+    Flink->Blink = Entry;
+    Head->Flink = Entry;
+}
+static inline void RemoveEntryList(PLIST_ENTRY Entry) {
+    PLIST_ENTRY Blink = Entry->Blink;
+    PLIST_ENTRY Flink = Entry->Flink;
+    Flink->Blink = Blink;
+    Blink->Flink = Flink;
+}
 typedef void *PVOID, *LPVOID, *HANDLE;
 typedef HANDLE *PHANDLE;
 typedef const void *PCVOID;
@@ -76,6 +112,12 @@ typedef const WCHAR *PCWSTR, *LPCWSTR;
 #endif
 #ifndef _In_opt_
 #define _In_opt_
+#endif
+#ifndef _In_reads_bytes_
+#define _In_reads_bytes_(x)
+#endif
+#ifndef _Out_writes_bytes_
+#define _Out_writes_bytes_(x)
 #endif
 #ifndef _Out_
 #define _Out_
@@ -237,9 +279,16 @@ typedef union _ULARGE_INTEGER {
 } ULARGE_INTEGER, *PULARGE_INTEGER;
 typedef struct _FILETIME { ULONG dwLowDateTime; ULONG dwHighDateTime; } FILETIME, *PFILETIME, *LPFILETIME;
 typedef unsigned int DWORD32;
+typedef unsigned long long UINT64;
 typedef ULONGLONG *PULONGLONG;
 #ifndef ULLONG_MAX
 #define ULLONG_MAX (~0ULL)
+#endif
+#ifndef _byteswap_ulong
+#define _byteswap_ulong(x) __builtin_bswap32((unsigned int)(x))
+#define _byteswap_ulonglong(x) __builtin_bswap64((unsigned long long)(x))
+#define _byteswap_uint64(x) __builtin_bswap64((unsigned long long)(x))
+#define _byteswap_ushort(x) __builtin_bswap16((unsigned short)(x))
 #endif
 typedef LARGE_INTEGER *PLARGE_INTEGER_t;
 
@@ -403,6 +452,99 @@ typedef enum {
 typedef BOOLEAN (NTAPI *PFMIFSCALLBACK)(IN CALLBACKCOMMAND Command,
                                         IN ULONG SubAction,
                                         IN PVOID ActionInfo);
+
+/* ---- btrfslib / WinBtrfs format library NDK surface ---- */
+#ifndef FILE_DEVICE_UNKNOWN
+#define FILE_DEVICE_UNKNOWN 0x00000022u
+#endif
+#ifndef FILE_DEVICE_CONTROLLER
+#define FILE_DEVICE_CONTROLLER 0x00000004u
+#endif
+#ifndef FILE_DEVICE_MASS_STORAGE
+#define FILE_DEVICE_MASS_STORAGE 0x0000002du
+#endif
+#ifndef METHOD_IN_DIRECT
+#define METHOD_IN_DIRECT 1u
+#define METHOD_OUT_DIRECT 2u
+#define METHOD_NEITHER 3u
+#endif
+#ifndef FILE_WRITE_ACCESS
+#define FILE_WRITE_ACCESS 2u
+#endif
+#ifndef POINTER_32
+#define POINTER_32
+#endif
+#ifndef STATUS_BUFFER_OVERFLOW
+#define STATUS_BUFFER_OVERFLOW ((NTSTATUS)0x80000005)
+#endif
+#ifndef STATUS_INVALID_VOLUME_LABEL
+#define STATUS_INVALID_VOLUME_LABEL ((NTSTATUS)0xC0000086)
+#endif
+#ifndef STATUS_INTERNAL_ERROR
+#define STATUS_INTERNAL_ERROR ((NTSTATUS)0xC00000E5)
+#endif
+#ifndef STATUS_PRIVILEGE_NOT_HELD
+#define STATUS_PRIVILEGE_NOT_HELD ((NTSTATUS)0xC0000061)
+#endif
+
+typedef struct _MOUNTDEV_NAME {
+    USHORT NameLength;
+    WCHAR Name[1];
+} MOUNTDEV_NAME, *PMOUNTDEV_NAME;
+
+#ifndef ATA_FLAGS_DATA_IN
+#define ATA_FLAGS_DATA_IN 0x02
+#define ATA_FLAGS_DATA_OUT 0x04
+#define IDE_COMMAND_IDENTIFY 0xEC
+#endif
+typedef struct _ATA_PASS_THROUGH_EX {
+    USHORT Length;
+    USHORT AtaFlags;
+    UCHAR PathId;
+    UCHAR TargetId;
+    UCHAR Lun;
+    UCHAR ReservedAsUchar;
+    ULONG DataTransferLength;
+    ULONG TimeOutValue;
+    ULONG ReservedAsUlong;
+    ULONG_PTR DataBufferOffset;
+    UCHAR PreviousTaskFile[8];
+    UCHAR CurrentTaskFile[8];
+} ATA_PASS_THROUGH_EX, *PATA_PASS_THROUGH_EX;
+typedef struct _IDENTIFY_DEVICE_DATA {
+    UCHAR Reserved[434];
+    USHORT NominalMediaRotationRate;
+    UCHAR Reserved2[76];
+} IDENTIFY_DEVICE_DATA, *PIDENTIFY_DEVICE_DATA;
+#ifndef IOCTL_ATA_PASS_THROUGH
+#define IOCTL_ATA_PASS_THROUGH \
+    CTL_CODE(FILE_DEVICE_CONTROLLER, 0x040B, METHOD_BUFFERED, FILE_READ_ACCESS | FILE_WRITE_ACCESS)
+#endif
+typedef struct _DEVICE_MANAGE_DATA_SET_ATTRIBUTES {
+    ULONG Size;
+    ULONG Action;
+    ULONG Flags;
+    ULONG ParameterBlockOffset;
+    ULONG ParameterBlockLength;
+    ULONG DataSetRangesOffset;
+    ULONG DataSetRangesLength;
+} DEVICE_MANAGE_DATA_SET_ATTRIBUTES, *PDEVICE_MANAGE_DATA_SET_ATTRIBUTES;
+#ifndef DeviceDsmAction_Trim
+#define DeviceDsmAction_Trim 9
+#endif
+#ifndef DEVICE_DSM_FLAG_ENTIRE_DATA_SET_RANGE
+#define DEVICE_DSM_FLAG_ENTIRE_DATA_SET_RANGE 0x00000001u
+#endif
+#ifndef DEVICE_DSM_FLAG_TRIM_NOT_FS_ALLOCATED
+#define DEVICE_DSM_FLAG_TRIM_NOT_FS_ALLOCATED 0x80000000u
+#endif
+#ifndef IOCTL_STORAGE_MANAGE_DATA_SET_ATTRIBUTES
+#define IOCTL_STORAGE_MANAGE_DATA_SET_ATTRIBUTES \
+    CTL_CODE(FILE_DEVICE_MASS_STORAGE, 0x0501, METHOD_BUFFERED, FILE_READ_ACCESS | FILE_WRITE_ACCESS)
+#endif
+extern u32 RtlRandom(u32 *seed);
+extern u32 RtlCompareMemory(const void *a, const void *b, u64 len);
+extern u64 wcslen(const WCHAR *s);
 
 /* ---- CRT / RTL prototypes ---- */
 extern void *memset(void *d, int c, u64 n);
