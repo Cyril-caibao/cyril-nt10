@@ -214,12 +214,18 @@ static u32 hive_load_children(hive_reader_t *r, NT10_REG_KEY *parent, u32 depth)
     }
 }
 
+extern int reactos_cmlib_selftest(void);
+
 u32 nt10_reg_hive_load(const void *buf, u64 size)
 {
     hive_reader_t r;
     NT10_REG_KEY *root;
     u32 magic, ver;
-    if (!buf || size < HDR_SIZE) return STATUS_INVALID_PARAMETER;
+    if (!buf) return STATUS_INVALID_PARAMETER;
+    /* Windows registry hive binary ("regf") is routed to the CMLIB reader. */
+    if (size >= 8 && h_rd32((const u8 *)buf) == 0x66676572u)
+        return nt10_regf_load(buf, size);
+    if (size < HDR_SIZE) return STATUS_INVALID_PARAMETER;
     magic = h_rd32((const u8 *)buf);
     ver = h_rd32((const u8 *)buf + 4);
     if (magic != HIVE_MAGIC || ver != HIVE_VERSION) return STATUS_INVALID_PARAMETER;
@@ -294,5 +300,9 @@ done:
     if (img) kfree(img);
     kprintf("[reactos-port] registry hive image save/delete/restore + corruption reject : %s\n",
             ok ? "PASS" : "FAIL");
+    {
+        int cfail = reactos_cmlib_selftest();
+        if (cfail) ok = 0;
+    }
     return ok ? 0 : 1;
 }

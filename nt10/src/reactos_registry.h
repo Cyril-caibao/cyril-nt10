@@ -37,6 +37,9 @@ u32 nt10_reg_key_full_path(NT10_REG_KEY *key, WCHAR *buf, u32 buf_bytes, u32 *ou
 NT10_REG_KEY *nt10_reg_handle_key(u64 handle, u32 *access);
 u32 nt10_reg_handle_open(NT10_REG_KEY *key, u32 access, u64 *out_handle);
 u32 nt10_reg_handle_close(u64 handle);
+u32 nt10_reg_hive_save(void *buf, u64 cap, u64 *out_size);
+u32 nt10_reg_hive_load(const void *buf, u64 size);
+u32 nt10_regf_load(const void *buf, u64 size);
 u32 nt10_reg_count_keys(void);
 u32 nt10_reg_count_values(void);
 #endif
