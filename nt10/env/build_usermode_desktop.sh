@@ -105,7 +105,14 @@ user32_extra = ['RegisterClassExW', 'UnregisterClassW', 'GetClassInfoExW',
                 # round30: C implementations in user32_edge.c (GetMessageW /
                 # PeekMessageW replace the old register-only asm stubs so the
                 # last message time/pos/extra-info is recorded for GetMessageTime etc.)
-                'GetMessageW', 'PeekMessageW', 'IsWindowVisible', 'FindWindowExW']
+                'GetMessageW', 'PeekMessageW', 'IsWindowVisible', 'FindWindowExW',
+                # round35: Edge API-set loader bridge + native AppModel policy exports
+                'Nt10EdgeLoadLibraryW', 'Nt10EdgeLoadLibraryExW',
+                'Nt10EdgeLoadLibraryA', 'Nt10EdgeLoadLibraryExA',
+                'Nt10EdgeGetModuleFileNameW',
+                'AppPolicyGetProcessTerminationMethod', 'AppPolicyGetThreadInitializationType',
+                'AppPolicyGetShowDeveloperDiagnostic', 'AppPolicyGetWindowingModel',
+                'AppPolicyGetMediaFoundationCodecLoading']
 # Round 30: derive the Edge-imported USER32/GDI32 export gap directly from
 # analysis/edge_user_gdi_imports_r30.json.  Every missing name must be defined
 # by user32_edge.c / gdi32_edge.c; lld-link rejects the .def if any is absent.
@@ -145,6 +152,7 @@ gen_def('nt10_gdi32.dll', gdi32, 'gdi32.def', gdi32_extra)
 PY
 
 CLANG=clang
+DLLTOOL=$(command -v llvm-dlltool || command -v llvm-dlltool-14 || echo llvm-dlltool)
 TARGET=x86_64-pc-windows-msvc
 CFLAGS_UM="-target $TARGET -std=c11 -O1 -ffreestanding -fno-builtin -fno-stack-protector -mno-red-zone -fno-asynchronous-unwind-tables -fno-ident"
 build_dll() {
@@ -192,7 +200,7 @@ LIBRARY ntdll.dll
 EXPORTS
   RtlAllocateHeap
 EOF
-    llvm-dlltool -m i386:x86-64 -d "$OUT/shell32_ntdll.def" -l "$OUT/shell32_ntdll.lib"
+    ${DLLTOOL:-llvm-dlltool} -m i386:x86-64 -d "$OUT/shell32_ntdll.def" -l "$OUT/shell32_ntdll.lib"
     link_extra="$OUT/shell32_ntdll.lib"
   fi
   lld-link /dll /noentry /nodefaultlib /machine:x64 \

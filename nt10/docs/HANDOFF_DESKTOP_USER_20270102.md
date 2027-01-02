@@ -1,9 +1,65 @@
-# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round34 最终）
+# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round36 最终）
 
 > 接手对象：Agent-DesktopUser（桌面与部分用户态、Win32k USER/GDI 方向）
 > 仓库：`/home/user/Doubao/chats/38463205363599362/nt10`（分支 `cyril-nt10`，本轮在 `nt10/nt10/` 工作）
 > 原则：保留自研 NT10 私有 PE10 内核，**严禁 Wine / 任何兼容层 / ReactOS 整包替换**；只定向参考 ReactOS 源码并按 NT10 ABI 改造；不越界修改共享文件或他人文件。
-> 本轮 round34 在 round33 已推送 GitHub `cyril-nt10`（提交 `ef75611e`）之后继续推进：把 ReactOS `ntuser/defwnd.c`/`nonclient.c` 的 `WM_SYSCOMMAND`、图标属性、`WM_PRINT`、`WM_SYSCOLORCHANGE`、标题栏双击最大化/还原语义接入 NT10 自研 USER，中文交接见下方 **0E round34**。历史已推送基线：round33 `ef75611e`、round32 `da1bfe9c`、round30 `16b833c3`；round33 及之前记录保留为历史留档。
+> 本轮 round35/36 在 round34 已推送 GitHub `cyril-nt10`（提交 `5b3f01fe`）之后继续推进：在桌面允许范围内补齐 Edge 用户态 API-set 解析器 / AppModel 策略导出 / KERNEL32 加载器 IAT 桥，并用 REA 静态逆向定位 `exit_status=13` 的根因（`0x78be1` 的启动路径名比较）在用户态桥中修掉；中文交接见下方 **0F round35/36**。历史已推送基线：round34 `5b3f01fe`、round33 `ef75611e`、round32 `da1bfe9c`、round30 `16b833c3`；round34 及之前记录保留为历史留档。
+
+---
+
+## 0F. round35/36 本轮增量（最终交付，2027-01-02）：Edge API-set/AppModel 用户态桥 + `exit_status=13` 根因修复
+
+用户要求：继续完善，并把 Edge 探针 `exit_status=13` 在职责范围内修复；保留 NT10 私有 PE10 内核与启动链，严禁 Wine / 任何兼容层，只改桌面 / 部分用户态允许文件，不改共享 `syscall.c`/`pe.c`/`uefi_loader.c` 等。
+
+### 0F.1 本轮改了什么
+
+1. **原生 API-set / AppModel 用户态解析器（round35，`src/usermode_desktop/user32_edge.c`）**
+   - 新增 USER32 导出：`Nt10EdgeLoadLibraryW/ExW/A/ExA`、`AppPolicyGetProcessTerminationMethod`、`AppPolicyGetThreadInitializationType`、`AppPolicyGetShowDeveloperDiagnostic`、`AppPolicyGetWindowingModel`、`AppPolicyGetMediaFoundationCodecLoading`。
+   - `api-ms-win-appmodel-*` 解析到本 USER32 模块；`api-ms-win-*`/`ext-ms-*` 其他契约解析到 KernelBase / SHELL32 / ucrtbase（与 PEB ApiSetMap 路由一致）；真实 DLL 路径回退到 NT10 动态加载 syscall 0x1F0/0x1F7。
+   - `src/reactos_edge_loader.c` 在 Edge pack 场景（主镜像导入 `msedge_elf.dll`）把主镜像 `python.exe(msedge.exe)` 与 `msedge_elf.dll` 的 KERNEL32 `LoadLibrary*` IAT 槽改接到上述原生 USER32 导出，不引入任何兼容 DLL。
+2. **REA 静态逆向定位 `exit_status=13`（round36）**
+   - 对 `compat/tools/edge/extracted/msedge.exe` 反汇编确认：`main` 在 `0x76f96` 调用 `0x78be1` 做启动路径校验；`0x78ecb` 调 `0x617a0` 取模块路径，`0x2c950` 取 basename，必须与 RVA `0x3c37b0` 的 UTF-16 `L"msedge.exe"` 大小写不敏感相等（长度 10），否则写 error code `0xd` 并让 `main` 直接返回 13；此前日志里 `AppPolicyGetProcessTerminationMethod` 的延迟解析发生在 CRT `exit()`，只是退出路径，不是 13 的原因。
+   - 根因有两层：① 探针把 `msedge.exe` 放在 `\compat\python.exe` 启动，模块名是 `python.exe`；② 共享 `syscall.c` 的 `sys_dyn_get_module_filename`（0x1F6）对 `hModule=NULL` 会查 base==0 失败并静默返回 0（Windows 语义应返回主模块路径）。
+3. **`GetModuleFileNameW` 用户态桥 + IAT 扩槽（round36）**
+   - `nt10_user32.dll` 新增导出 `Nt10EdgeGetModuleFileNameW`：`hmod==0` 映射到主镜像基址 `0x180000000` 后调 0x1F6；若返回路径尾部 10 字符为 `python.exe`，就地改写为等长 `msedge.exe`（同时解决 NULL hModule 和探针改名两个问题）；非零 hModule 原样转发。
+   - `src/reactos_edge_loader.c` 的 `edge_patch_module_iat` 由 4 个 hook 扩到 5 个（新增 `GetModuleFileNameW`），主镜像和 `msedge_elf.dll` 各重定向 4 个 KERNEL32 IAT 槽（共 8 槽：主镜像 4 槽 + `msedge_elf.dll` 4 槽）。
+4. **高地址用户指针绕行（round36，实测发现后当场修复）**
+   - Edge CRT 堆使用高位 top-down 地址（日志可见 `0x7dbc000d8000` 等），超过共享 syscall `user_ptr_ok` 的 `< 1<<39` 检查上限，导致修完路径比较后 `LoadLibraryExW` 的路径在共享 syscall 0x1F0 里静默失败（第一版 Edge 日志只有 `nr=0x1f0` 而无 `[dynload]` 行）。
+   - `user32_edge.c` 的 `edge_resolve_wide` 与 `Nt10EdgeGetModuleFileNameW` 增加 USER32 镜像内低地址静态缓冲区中转：宽/ANSI 路径先拷贝到低地址再调 0x1F0/0x1F7；`GetModuleFileNameW` 先写到低地址临时缓冲区、改写尾部并检查大小后拷回调用方缓冲区。
+
+### 0F.2 本轮实测结果（2027-01-02）
+
+- `./env/build_usermode_desktop.sh`：**EXIT=0**；`nt10_user32.dll` exports=**273**，**39,936 B**，sha256 `108dc1e9930514cafc3e61ce54d47573fcb727bd7726f163a922d4b0a5a12853`；同时重建 win32u(1316)/gdi32(102)/shell32(9)/shlwapi(14)/oleaut32(31)/ole32(24)。
+- `./env/build_nt10.sh > logs/build_round36_full.log 2>&1`：**EXIT=0**；`dist/nt10krnl.exe` **4,112,016 B**（低于共享 loader 上限 4,128,768 B，余量 16,752 B），sha256 `f5aa243fb5837d2d524b6b51cac014d8a75277704b2d428a132eb476d4c8f2bd`；PDB sha256 `e346eb77…`；`BOOTX64.EFI` sha256 `b1580314…`；`nt10krnl-esp.img` sha256 `c97f4b3e…`；PE10 对比：sections 33、exports 3335、reloc 12356、exception_functions 4276。
+- Edge 探针：先 `python3 env/make_edge_pak.py`（重建 28 模块 pack），再 `./env/run_qemu_edge.sh > logs/run_round36_edge_2.out 2>&1`：
+  - `[edge-iat] python.exe(msedge.exe): redirected 4 ...`、`[edge-iat] msedge_elf.dll: redirected 4 ...`、`[edge-iat] API-set bridge PASS (slots=8, resolver=0x200907c10)`；
+  - `[dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)` 经用户态桥改写为 `...\msedge.exe` 后通过 `0x78be1` 的 basename 校验；
+  - `[dynload] LoadLibraryW("C:\Python312\msedge.dll")` → `[dynload] msedge.dll : NOT_IN_ROOTFS` → `FAILED`，随后 Edge 自己输出 `Failed to load Chrome DLL from C:\Python312\msedge.dll: Error (0x1) while retrieving error. (0x2)`；
+  - 最终 `[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=7, ticks_while_CPL3=26`。**`exit_status=13` 已消除**（不再进入 13 分支），当前停在真实加载 `msedge.dll` 失败返回 7。
+- `./env/run_qemu_m1.sh > logs/run_round36_m1.out 2>&1`：**QEMU_M1_PASS / NT10_SELFTEST_PASS**，`[result] kernel selftest failures=0`；`[win32k-user] ... PASS (fail=0)`、`[agent-desktop] ... fail=0`、`NT10_R3_SYSCALL_PASS`。
+- `./src/usermode_desktop/run_desktop_shot.sh > logs/run_round36_shot.out 2>&1`：**DESKTOP_SHOT_PASS**；生成 `artifacts/nt10_desktop_round36_{1,2,3}.png`，与 round34/33 三张图 sha256 完全一致（本轮未改桌面绘制像素）：`e0df48d6…` / `8775860d…` / `d6a5fc74…`。
+- `./env/build_usermode_desktop_r3.sh` + `./src/usermode_desktop/run_win32u_r3.sh > logs/run_round36_r3.out 2>&1`：**R3_USER32_PASS / WIN32U_R3_PASS**，`PYTHON_ATTEMPT_EXIT status=0`。
+
+### 0F.3 诚实边界（未完成，不隐瞒）
+
+- **`msedge.dll` 无法在本职责范围内送入内存**：该 DLL 为 365 MB，而共享 `src/uefi_loader.c` 固定只把 `\compat\modules.pak`（上限 32 MB）、`\compat\rootfs.pak`（上限 24 MB）等加载给内核，共享 `src/pe.c` 的动态加载也只从 `rootfs.pak` 查找；ESP 当前剩余约 70 MB 且 loader 上限不可改。因此 Edge 在 `LoadLibraryExW("C:\Python312\msedge.dll")` 处得到 `NOT_IN_ROOTFS` 并返回 7。要越过这一层需要修改共享 loader/PE 文件或引入新的内核磁盘加载通道，超出本轮桌面允许修改范围，本轮没有擅自改共享文件，也没有用假 DLL/兼容层伪造成功。
+- Edge 完整启动仍受共享 loader、API-set 之外的 Win32 用户态 API 缺口限制；本轮只宣称 `exit_status=13` 根因修复到退出码 7 且真实发起 `msedge.dll` 动态加载，不宣称 Edge 启动成功。
+- ReactOS 完整 USER/GDI 启动链缺口与 round34 边界相同（共享内核桩 `PsGetCurrentThreadWin32Thread`、`PsSetThreadWin32Thread`/`PsEstablishWin32Callouts` 等不在本 Agent 可改文件）。
+
+### 0F.4 本轮复现命令
+
+```bash
+cd /home/user/Doubao/chats/38463205363599362/nt10/nt10
+./env/build_usermode_desktop.sh > /tmp/build_um_r36b.log 2>&1
+./env/build_nt10.sh > logs/build_round36_full.log 2>&1
+python3 env/make_edge_pak.py
+./env/run_qemu_edge.sh > logs/run_round36_edge_2.out 2>&1
+./env/run_qemu_m1.sh > logs/run_round36_m1.out 2>&1
+./src/usermode_desktop/run_desktop_shot.sh > logs/run_round36_shot.out 2>&1
+python3 src/usermode_desktop/snap_to_png.py logs/qemu_desktop_shot_serial.log artifacts/nt10_desktop_round36
+./env/build_usermode_desktop_r3.sh
+./src/usermode_desktop/run_win32u_r3.sh > logs/run_round36_r3.out 2>&1
+```
 
 ---
 

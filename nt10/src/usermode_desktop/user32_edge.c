@@ -1475,3 +1475,173 @@ u64 __stdcall SetCursor(u64 hcur)
 {
     return nt_syscall6(0x101Aull, hcur, 0, 0, 0, 0, 0);
 }
+
+/* ---------------- Edge API-set / AppModel host (round 35) ----------------
+ * Edge resolves AppPolicyGetProcessTerminationMethod through the API-set
+ * contract name api-ms-win-appmodel-runtime-l1-1-2.  NT10's shared PE loader
+ * intentionally rejects contract names for on-demand LoadLibrary, so the
+ * allowed desktop runtime supplies a native in-process resolver here:
+ *   - api-ms-win-appmodel-* -> this USER32 module (exports AppPolicyGet*)
+ *   - other api-ms-win-* / ext-ms-* -> KernelBase.dll (matches PEB ApiSetMap)
+ *   - any real DLL name -> NT10 dynamic LoadLibrary syscall (0x1F0/0x1F7)
+ * Kernel selftest src/reactos_edge_loader.c redirects Edge's KERNEL32 IAT
+ * entries for LoadLibrary* to these exports when the Edge pack is present.
+ */
+static int edge_wide_starts_ci(const u16 *s, const char *p)
+{
+    while (*p) {
+        u16 c = *s++;
+        if (c >= 'A' && c <= 'Z') c += 32;
+        if (c != (u16)(u8)*p++) return 0;
+    }
+    return 1;
+}
+static int edge_wide_eq_ci(const u16 *s, const char *p)
+{
+    if (!edge_wide_starts_ci(s, p)) return 0;
+    while (*p) p++;
+    return *s == 0;
+}
+static int edge_ansi_starts_ci(const char *s, const char *p)
+{
+    while (*p) {
+        u8 c = (u8)*s++;
+        if (c >= 'A' && c <= 'Z') c += 32;
+        if (c != (u8)*p++) return 0;
+    }
+    return 1;
+}
+static u64 edge_mod_handle_wide(int which)
+{
+    static const u16 w_user32[]  = {'U','S','E','R','3','2','.','d','l','l',0};
+    static const u16 w_kbase[]   = {'K','e','r','n','e','l','B','a','s','e','.','d','l','l',0};
+    static const u16 w_shell32[] = {'S','H','E','L','L','3','2','.','d','l','l',0};
+    static const u16 w_ucrt[]    = {'u','c','r','t','b','a','s','e','.','d','l','l',0};
+    const u16 *w = which == 0 ? w_user32 : which == 2 ? w_shell32 : which == 3 ? w_ucrt : w_kbase;
+    return nt_syscall6(0x1F5ull, (u64)w, 0, 0, 0, 0, 0);
+}
+static u64 edge_resolve_wide(const u16 *name, int ansi)
+{
+    if (!name) return 0;
+    if (ansi) {
+        const char *a = (const char *)name;
+        if (edge_ansi_starts_ci(a, "api-ms-win-appmodel-")) return edge_mod_handle_wide(0);
+        if (edge_ansi_starts_ci(a, "api-ms-win-downlevel-shell32-") ||
+            edge_ansi_starts_ci(a, "api-ms-win-shell-") ||
+            edge_ansi_starts_ci(a, "ext-ms-win-shell-")) return edge_mod_handle_wide(2);
+        if (edge_ansi_starts_ci(a, "api-ms-win-crt-")) return edge_mod_handle_wide(3);
+        if (edge_ansi_starts_ci(a, "api-ms-win-") || edge_ansi_starts_ci(a, "ext-ms-")) return edge_mod_handle_wide(1);
+        {
+            /* Shared syscall 0x1F0/0x1F7 validates pointer < (1<<39); Edge's
+             * CRT heap uses top-down addresses above that limit, so stage the
+             * ANSI path through a low-address user32 buffer before the call. */
+            static char low_ansi[512];
+            u32 j = 0;
+            while (j + 1 < sizeof(low_ansi) && a[j]) { low_ansi[j] = a[j]; j++; }
+            low_ansi[j] = 0;
+            return nt_syscall6(0x1F7ull, (u64)low_ansi, 0, 0, 0, 0, 0);
+        }
+    } else {
+        if (edge_wide_starts_ci(name, "api-ms-win-appmodel-")) return edge_mod_handle_wide(0);
+        if (edge_wide_starts_ci(name, "api-ms-win-downlevel-shell32-") ||
+            edge_wide_starts_ci(name, "api-ms-win-shell-") ||
+            edge_wide_starts_ci(name, "ext-ms-win-shell-")) return edge_mod_handle_wide(2);
+        if (edge_wide_starts_ci(name, "api-ms-win-crt-")) return edge_mod_handle_wide(3);
+        if (edge_wide_starts_ci(name, "api-ms-win-") || edge_wide_starts_ci(name, "ext-ms-")) return edge_mod_handle_wide(1);
+        {
+            static u16 low_wide[512];
+            u32 j = 0;
+            while (j + 1 < 512 && name[j]) { low_wide[j] = name[j]; j++; }
+            low_wide[j] = 0;
+            return nt_syscall6(0x1F0ull, (u64)low_wide, 0, 0, 0, 0, 0);
+        }
+    }
+}
+u64 __stdcall Nt10EdgeLoadLibraryW(const u16 *name)
+{
+    return edge_resolve_wide(name, 0);
+}
+u64 __stdcall Nt10EdgeLoadLibraryExW(const u16 *name, u64 hfile, u32 flags)
+{
+    (void)hfile; (void)flags;
+    return edge_resolve_wide(name, 0);
+}
+u64 __stdcall Nt10EdgeLoadLibraryA(const char *name)
+{
+    return edge_resolve_wide((const u16 *)name, 1);
+}
+u64 __stdcall Nt10EdgeLoadLibraryExA(const char *name, u64 hfile, u32 flags)
+{
+    (void)hfile; (void)flags;
+    return edge_resolve_wide((const u16 *)name, 1);
+}
+
+/* GetModuleFileNameW bridge: the shared NT10 syscall 0x1F6 rejects a NULL
+ * hModule (it looks up base==0 in the module list), while Windows returns the
+ * primary executable path for hModule==NULL.  Map NULL to the primary Edge
+ * probe image and present the image name as msedge.exe (the probe maps
+ * msedge.exe under the python.exe bootstrap name).  Non-primary modules are
+ * forwarded unchanged. */
+u32 __stdcall Nt10EdgeGetModuleFileNameW(u64 hmod, u16 *buf, u32 size)
+{
+    static u16 tmp[600];
+    static const char alias[] = "python.exe";
+    static const char real[]  = "msedge.exe";
+    u32 n, i, limit = size;
+    int match = 1;
+    if (!buf || size < 2) return 0;
+    if (!hmod) hmod = 0x180000000ull;
+    if (limit > 600) limit = 600;
+    /* Stage through a low-address user32 buffer: callers may pass heap
+     * buffers above the shared syscall's 1<<39 pointer limit. */
+    n = (u32)nt_syscall6(0x1F6ull, hmod, (u64)tmp, (u64)limit, 0, 0, 0);
+    if (n >= 10) {
+        for (i = 0; i < 10; i++) {
+            u16 c = tmp[n - 10 + i];
+            if (c >= 'A' && c <= 'Z') c += 32;
+            if (c != (u16)(u8)alias[i]) { match = 0; break; }
+        }
+        if (match)
+            for (i = 0; i < 10; i++) tmp[n - 10 + i] = (u16)(u8)real[i];
+    }
+    if (n + 1 > size) return 0;
+    for (i = 0; i <= n; i++) buf[i] = tmp[i];
+    return n;
+}
+
+/* Native AppModel policy exports (Windows 10 unpackaged classic process). */
+i32 __stdcall AppPolicyGetProcessTerminationMethod(u64 processToken, u32 *policy)
+{
+    (void)processToken;
+    if (!policy) return 0x57; /* ERROR_INVALID_PARAMETER */
+    *policy = 0;              /* AppPolicyProcessTerminationMethod_ExitProcess */
+    return 0;
+}
+i32 __stdcall AppPolicyGetThreadInitializationType(u64 processToken, u32 *policy)
+{
+    (void)processToken;
+    if (!policy) return 0x57;
+    *policy = 0; /* AppPolicyThreadInitializationType_None */
+    return 0;
+}
+i32 __stdcall AppPolicyGetShowDeveloperDiagnostic(u64 processToken, u32 *policy)
+{
+    (void)processToken;
+    if (!policy) return 0x57;
+    *policy = 0; /* AppPolicyShowDeveloperDiagnostic_None */
+    return 0;
+}
+i32 __stdcall AppPolicyGetWindowingModel(u64 processToken, u32 *policy)
+{
+    (void)processToken;
+    if (!policy) return 0x57;
+    *policy = 0; /* AppPolicyWindowingModel_ClassicWin32 */
+    return 0;
+}
+i32 __stdcall AppPolicyGetMediaFoundationCodecLoading(u64 processToken, u32 *policy)
+{
+    (void)processToken;
+    if (!policy) return 0x57;
+    *policy = 0; /* AppPolicyMediaFoundationCodecLoading_All */
+    return 0;
+}

@@ -3,7 +3,7 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 4109968
+loader: nt10krnl.exe bytes = 4112016
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
@@ -23,11 +23,11 @@ loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
 loader: .reloc RVA/size    = 0x000062f8007d1000
 loader: allocated image    = 0x000000001d21d000
 loader: reloc delta        = 0xfffffffedd21d000
-loader: relocations applied= 12307
+loader: relocations applied= 12310
 loader: compat python.exe bytes = 17920
 loader: compat java.exe bytes = 60120
 loader: compat jvm.dll bytes = 13851864
-loader: compat modules.pak bytes = 112384
+loader: compat modules.pak bytes = 114432
 loader: compat rootfs.pak bytes = 10574128
 loader: compat python312.zip bytes = 3825985
 loader: compat python312._pth bytes = 80
@@ -75,7 +75,7 @@ loader: jumping to entry 0x000000001d21f4fa
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6528264/6590045 main=10947840 stacks=1d6116d0/1d6156d0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5673542/5754692 main=9327872 stacks=1d6116d0/1d6156d0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -148,7 +148,7 @@ loader: jumping to entry 0x000000001d21f4fa
 [agent-desktop] Win32k USER/GDI display/input/explorer/syscall selftests fail=0, online syscall hook=installed
 
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=7830 base=0x1d21d000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=7831 base=0x1d21d000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 
@@ -191,7 +191,7 @@ loader: jumping to entry 0x000000001d21f4fa
 [compat] python.exe : STAGE=PE_MAPPED_IN_USER_VA, NEXT=ntdll/Win32 imports+run NOT_ATTEMPTED
 [compat] python312.dll : MAP SKIPPED (payload not loaded)
 [compat] --- kernel PE module pack (system/Python DLLs) ---
-[pack] mapped nt10_user32.dll @0x200000000 image=0x14000 relocs=0
+[pack] mapped nt10_user32.dll @0x200000000 image=0x16000 relocs=0
 [pack] mapped nt10_gdi32.dll @0x200100000 image=0x4000 relocs=0
 [pack] mapped nt10_win32u.dll @0x200200000 image=0x11000 relocs=0
 [compat] --- kernel PE export lookup + import binding probe ---
@@ -213,7 +213,7 @@ loader: jumping to entry 0x000000001d21f4fa
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 [ps] cmdline.txt absent -> built-in python command
 
-[result] kernel selftest failures=0 total_ticks=144
+[result] kernel selftest failures=0 total_ticks=154
 
 [python] boot flag set: attempting original python.exe entry
 [python] RtlCreateHeap not resolved
@@ -6434,7 +6434,7 @@ loader: jumping to entry 0x000000001d21f4fa
 [r3] WIN32U_R3_PASS
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x7001f830 len=30
 [sys-trace] nr=0x2c stage=0
-[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=0, ticks_while_CPL3=20
+[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=0, ticks_while_CPL3=56
   dllmain ret: kb=0 ucrt=0 bcrypt=0 vcrt=0 vcrt1=0 py=0
   user stack trace (from rsp=0x7001f848):
     [rsp+0x0] python.exe+0x3789 (0x180003789)

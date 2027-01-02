@@ -3,7 +3,7 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 4109968
+loader: nt10krnl.exe bytes = 4112016
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
@@ -23,10 +23,10 @@ loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
 loader: .reloc RVA/size    = 0x000062f8007d1000
 loader: allocated image    = 0x000000002d21d000
 loader: reloc delta        = 0xfffffffeed21d000
-loader: relocations applied= 12307
+loader: relocations applied= 12310
 loader: compat python.exe bytes = 5400944
 loader: compat java.exe bytes = 60120
-loader: compat modules.pak bytes = 14406752
+loader: compat modules.pak bytes = 14408800
 loader: compat rootfs.pak bytes = 10574128
 loader: compat python312._pth bytes = 80
 loader: compat locale.nls bytes = 795254
@@ -73,7 +73,7 @@ loader: jumping to entry 0x000000002d21f4fa
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=1160956/980592 main=6877952 stacks=2d6116d0/2d6156d0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5818528/5838463 main=9399552 stacks=2d6116d0/2d6156d0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -146,7 +146,7 @@ loader: jumping to entry 0x000000002d21f4fa
 [agent-desktop] Win32k USER/GDI display/input/explorer/syscall selftests fail=0, online syscall hook=installed
 
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=7830 base=0x2d21d000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=7831 base=0x2d21d000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 
@@ -181,7 +181,7 @@ loader: jumping to entry 0x000000002d21f4fa
 [pack] mapped ucrtbase.dll @0x200600000 image=0x100000 relocs=1377
 [pack] mapped ADVAPI32.dll @0x200700000 image=0xaf000 relocs=3118
 [pack] mapped bcrypt.dll @0x200800000 image=0x27000 relocs=120
-[pack] mapped USER32.dll @0x200900000 image=0x14000 relocs=0
+[pack] mapped USER32.dll @0x200900000 image=0x16000 relocs=0
 [pack] mapped win32u.dll @0x200a00000 image=0x11000 relocs=0
 [pack] mapped GDI32.dll @0x200b00000 image=0x4000 relocs=0
 [pack] mapped rpcrt4.dll @0x200c00000 image=0x126000 relocs=2973
@@ -287,12 +287,15 @@ loader: jumping to entry 0x000000002d21f4fa
 [imports] python312.dll : NOT_REGISTERED
 [dll] loader hooks provided by pe.c dynamic trampolines (merged)
 [rootfs] mapped 0x28736000/10574128 entries=25
+[edge-iat] python.exe(msedge.exe): redirected 4 KERNEL32 loader IAT slot(s) to native API-set resolver
+[edge-iat] msedge_elf.dll: redirected 4 KERNEL32 loader IAT slot(s) to native API-set resolver
+[edge-iat] API-set bridge PASS (slots=8, resolver=0x200907c10)
 [edge-dll] msedge_elf.dll not in rootfs -> SKIP
 [fs] python312.zip=0x0/0 python312._pth=0x2e9fd000/80 tree=0x0/0 (io/ramfs payload updated)
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 [ps] cmdline.txt absent -> built-in python command
 
-[result] kernel selftest failures=0 total_ticks=190
+[result] kernel selftest failures=0 total_ticks=207
 
 [python] boot flag set: attempting original python.exe entry
 [python] calling ntdll RtlCreateHeap @ 0x20000a8b0
@@ -457,13 +460,8 @@ loader: jumping to entry 0x000000002d21f4fa
 [sys-trace] nr=0x31 stage=29
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x40
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-2")
-[dynload] api-ms-win-core-fibers-l1-1-2 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-2") FAILED
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("kernelbase")
-[dynload] LoadLibraryW("kernelbase") -> 0x200300000
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=29
 [dynload] GetProcAddress(0x200300000, "FlsGetValue2") -> 0x0 MISS
 [sys-trace] nr=0x50 stage=29
@@ -501,6 +499,16 @@ loader: jumping to entry 0x000000002d21f4fa
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc0000a000 size=0x1000
 [sys-trace] nr=0x31 stage=29
 [sys-trace] nr=0x1f6 stage=29
+[dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("kernel32")
+[dynload] LoadLibraryW("kernel32") -> 0x200200000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "AreFileApisANSI") -> 0x200221370 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x18 stage=29
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00028000 size=0x1000
 [sys-trace] nr=0x18 stage=29
@@ -527,87 +535,70 @@ loader: jumping to entry 0x000000002d21f4fa
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc0006c000 size=0x1000
 [sys-trace] nr=0x1e stage=29
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc0002c000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("kernel32")
-[dynload] LoadLibraryW("kernel32") -> 0x200200000
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "AreFileApisANSI") -> 0x200221370 OK
+[dynload] GetProcAddress(0x200300000, "CompareStringEx") -> 0x200327130 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x4
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("api-ms-win-core-string-l1-1-0")
-[dynload] api-ms-win-core-string-l1-1-0 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-string-l1-1-0") FAILED
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "CompareStringEx") -> 0x200216230 OK
+[dynload] GetProcAddress(0x200300000, "EnumSystemLocalesEx") -> 0x200387c10 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x4
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("api-ms-win-core-localization-l1-2-1")
-[dynload] api-ms-win-core-localization-l1-2-1 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-localization-l1-2-1") FAILED
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "EnumSystemLocalesEx") -> 0x20023b4a0 OK
-[sys-trace] nr=0x50 stage=29
-[syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x4 old=0x2
-[sys-trace] nr=0x50 stage=29
-[syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x4
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("api-ms-win-core-datetime-l1-1-1")
-[dynload] api-ms-win-core-datetime-l1-1-1 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-datetime-l1-1-1") FAILED
-[sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "GetDateFormatEx") -> 0x20023b750 OK
+[dynload] GetProcAddress(0x200300000, "GetDateFormatEx") -> 0x2003750e0 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "GetLocaleInfoEx") -> 0x20021d2c0 OK
+[dynload] GetProcAddress(0x200300000, "GetLocaleInfoEx") -> 0x200320210 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "GetTimeFormatEx") -> 0x20023bb00 OK
+[dynload] GetProcAddress(0x200300000, "GetTimeFormatEx") -> 0x20037cdb0 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "GetUserDefaultLocaleName") -> 0x20021eaf0 OK
+[dynload] GetProcAddress(0x200300000, "GetUserDefaultLocaleName") -> 0x20033ae80 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "IsValidLocaleName") -> 0x20023bd60 OK
+[dynload] GetProcAddress(0x200300000, "IsValidLocaleName") -> 0x20031ad90 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "LCMapStringEx") -> 0x2002162b0 OK
+[dynload] GetProcAddress(0x200300000, "LCMapStringEx") -> 0x20031d3c0 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x4
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("api-ms-win-core-localization-obsolete-l1-2-0")
-[dynload] api-ms-win-core-localization-obsolete-l1-2-0 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-localization-obsolete-l1-2-0") FAILED
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "LCIDToLocaleName") -> 0x200220dc0 OK
+[dynload] GetProcAddress(0x200300000, "LCIDToLocaleName") -> 0x20031ae60 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "LocaleNameToLCID") -> 0x20021e800 OK
+[dynload] GetProcAddress(0x200300000, "LocaleNameToLCID") -> 0x20036fba0 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
@@ -619,6 +610,7 @@ loader: jumping to entry 0x000000002d21f4fa
 [sys-trace] nr=0x18 stage=29
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00074000 size=0x1000
 [sys-trace] nr=0x1f6 stage=29
+[dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
 [sys-trace] nr=0x3d stage=29
 [fs] QueryAttributes "\??\C:\usp10.dll" -> NOT FOUND
 [sys-trace] nr=0x18 stage=29
@@ -626,6 +618,9 @@ loader: jumping to entry 0x000000002d21f4fa
 [sys-trace] nr=0x1f8 stage=29
 [dynload] GetModuleHandleExW(flags=0x6, addr=0x2012c2f40) -> 0x201200000 OK
 [sys-trace] nr=0x1f6 stage=29
+[dynload] GetModuleFileNameW(0x201200000) -> "C:\Windows\System32\msedge_elf.dll" (34 chars)
+[sys-trace] nr=0x1f6 stage=29
+[dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
 [sys-trace] nr=0x18 stage=29
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00094000 size=0x1000
 [sys-trace] nr=0x21 stage=29
@@ -687,13 +682,8 @@ loader: jumping to entry 0x000000002d21f4fa
 [sys-trace] nr=0x31 stage=29
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x40
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-2")
-[dynload] api-ms-win-core-fibers-l1-1-2 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-2") FAILED
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("kernelbase")
-[dynload] LoadLibraryW("kernelbase") -> 0x200300000
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=29
 [dynload] GetProcAddress(0x200300000, "FlsGetValue2") -> 0x0 MISS
 [sys-trace] nr=0x50 stage=29
@@ -730,6 +720,7 @@ loader: jumping to entry 0x000000002d21f4fa
 [sys-trace] nr=0x18 stage=29
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00028000 size=0x1000
 [sys-trace] nr=0x1f6 stage=29
+[dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
 [sys-trace] nr=0x18 stage=29
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00038000 size=0x1000
 [sys-trace] nr=0x1e stage=29
@@ -768,78 +759,70 @@ loader: jumping to entry 0x000000002d21f4fa
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("api-ms-win-core-string-l1-1-0")
-[dynload] api-ms-win-core-string-l1-1-0 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-string-l1-1-0") FAILED
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "CompareStringEx") -> 0x200216230 OK
+[dynload] GetProcAddress(0x200300000, "CompareStringEx") -> 0x200327130 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("api-ms-win-core-localization-l1-2-1")
-[dynload] api-ms-win-core-localization-l1-2-1 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-localization-l1-2-1") FAILED
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "EnumSystemLocalesEx") -> 0x20023b4a0 OK
+[dynload] GetProcAddress(0x200300000, "EnumSystemLocalesEx") -> 0x200387c10 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("api-ms-win-core-datetime-l1-1-1")
-[dynload] api-ms-win-core-datetime-l1-1-1 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-datetime-l1-1-1") FAILED
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "GetDateFormatEx") -> 0x20023b750 OK
+[dynload] GetProcAddress(0x200300000, "GetDateFormatEx") -> 0x2003750e0 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "GetLocaleInfoEx") -> 0x20021d2c0 OK
+[dynload] GetProcAddress(0x200300000, "GetLocaleInfoEx") -> 0x200320210 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "GetTimeFormatEx") -> 0x20023bb00 OK
+[dynload] GetProcAddress(0x200300000, "GetTimeFormatEx") -> 0x20037cdb0 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "GetUserDefaultLocaleName") -> 0x20021eaf0 OK
+[dynload] GetProcAddress(0x200300000, "GetUserDefaultLocaleName") -> 0x20033ae80 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "IsValidLocaleName") -> 0x20023bd60 OK
+[dynload] GetProcAddress(0x200300000, "IsValidLocaleName") -> 0x20031ad90 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "LCMapStringEx") -> 0x2002162b0 OK
+[dynload] GetProcAddress(0x200300000, "LCMapStringEx") -> 0x20031d3c0 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("api-ms-win-core-localization-obsolete-l1-2-0")
-[dynload] api-ms-win-core-localization-obsolete-l1-2-0 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-core-localization-obsolete-l1-2-0") FAILED
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "LCIDToLocaleName") -> 0x200220dc0 OK
+[dynload] GetProcAddress(0x200300000, "LCIDToLocaleName") -> 0x20031ae60 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f1 stage=29
-[dynload] GetProcAddress(0x200200000, "LocaleNameToLCID") -> 0x20021e800 OK
+[dynload] GetProcAddress(0x200300000, "LocaleNameToLCID") -> 0x20036fba0 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
@@ -865,6 +848,19 @@ loader: jumping to entry 0x000000002d21f4fa
 [dynload] LoadLibraryW("version.dll")
 [dynload] LoadLibraryW("version.dll") -> 0x201800000
 [sys-trace] nr=0x1f6 stage=29
+[dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
+[sys-trace] nr=0x33 stage=29
+[NtOpenFile] path="\??\C:\Python312" access=100020 share=3 opts=21 matchKsecDD=3473533360163258368
+[fs/io] OpenFile "\??\c:\python312" -> io handle=0x50000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0x49 stage=29
+[sys-trace] nr=0xf stage=29
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
 [sys-trace] nr=0x18 stage=29
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc000ac000 size=0x1000
 [sys-trace] nr=0x21 stage=29
@@ -879,16 +875,18 @@ loader: jumping to entry 0x000000002d21f4fa
 [dynload] GetProcAddress(0x200000000, "RtlGetDeviceFamilyInfoEnum") -> 0x20003f890 OK
 [sys-trace] nr=0x154 stage=29
 [sys-trace] nr=0x12 stage=29
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("api-ms-win-downlevel-shell32-l1-1-0.dll")
-[dynload] api-ms-win-downlevel-shell32-l1-1-0.dll : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-downlevel-shell32-l1-1-0.dll") FAILED
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("SHELL32.dll") -> 0x201b00000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x201b00000, "CommandLineToArgvW") -> 0x201b01210 OK
 [sys-trace] nr=0x18 stage=29
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00098000 size=0x1000
 [sys-trace] nr=0x18 stage=29
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000a0000 size=0x1000
 [sys-trace] nr=0x1e stage=29
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0x1f2 stage=29
+[dynload] FreeLibrary(0x201b00000) -> 1 (modules retained)
 [sys-trace] nr=0x154 stage=29
 [sys-trace] nr=0x164 stage=29
 [syscall] unhandled nr=0x164 args=0x7001f320,0x0,0x0,0x7001f3b8,0x7001f410,0x7001f310 -> STATUS_NOT_IMPLEMENTED
@@ -911,14 +909,212 @@ loader: jumping to entry 0x000000002d21f4fa
 [sys-trace] nr=0x1e stage=29
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc000b0000 size=0x14000 type=0x4000
 [sys-trace] nr=0x1f6 stage=29
+[dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
+[sys-trace] nr=0x1f5 stage=29
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x180000000, "IsSandboxedProcess") -> 0x1800a2b20 OK
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("kernel32.dll") -> 0x200200000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "WerRegisterCustomMetadata") -> 0x20023d170 OK
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x50000000 size=0x1000
+[sys-trace] nr=0xb4 stage=29
+[syscall] unhandled nr=0xb4 args=0x7001f7c8,0x1f0001,0x0,0x1f0000,0x7001f9a0,0x18002ca6f -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x142 stage=29
+[NtQueryDebugFilterState] comp=0x96 level=0 -> 0
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50000000 size=0x1000 type=0x8000
+[sys-trace] nr=0x142 stage=29
+[NtQueryDebugFilterState] comp=0x96 level=0 -> 0
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x50001000 size=0x1000
+[sys-trace] nr=0xb4 stage=29
+[syscall] unhandled nr=0xb4 args=0x7001f7c8,0x1f0001,0x0,0x1f0000,0x2b995dde54e2,0x18002ca6f -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x142 stage=29
+[NtQueryDebugFilterState] comp=0x96 level=0 -> 0
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50001000 size=0x1000 type=0x8000
+[sys-trace] nr=0x142 stage=29
+[NtQueryDebugFilterState] comp=0x96 level=0 -> 0
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x50002000 size=0x1000
+[sys-trace] nr=0xb4 stage=29
+[syscall] unhandled nr=0xb4 args=0x7001f7c8,0x1f0001,0x0,0x1f0000,0x2b995dde54e2,0x18002ca6f -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x142 stage=29
+[NtQueryDebugFilterState] comp=0x96 level=0 -> 0
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50002000 size=0x1000 type=0x8000
+[sys-trace] nr=0x142 stage=29
+[NtQueryDebugFilterState] comp=0x96 level=0 -> 0
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000c4000 size=0x1000
+[sys-trace] nr=0x36 stage=29
+[sys-trace] nr=0x36 stage=29
+[syscall] NtQuerySystemInformation class=0x1 len=0xc unhandled
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("api-ms-win-core-wow64-l1-1-1.dll") -> 0x200300000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200300000, "IsWow64Process2") -> 0x200376c10 OK
+[sys-trace] nr=0x121 stage=29
+[sys-trace] nr=0x16 stage=29
+[sys-trace] nr=0x121 stage=29
+[sys-trace] nr=0x17 stage=29
+[sys-trace] nr=0x17 stage=29
+[sys-trace] nr=0x17 stage=29
+[sys-trace] nr=0xf stage=29
+[reg] Close key handle=0x7a000004
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("kernel32.dll") -> 0x200200000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "IsWow64Process2") -> 0x200376c10 OK
+[sys-trace] nr=0xf5 stage=29
+[syscall] unhandled nr=0xf5 args=0x7001f718,0x7001f73c,0x5011c,0x7dbc00050000,0x0,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x162 stage=29
+[syscall] unhandled nr=0x162 args=0x49,0x7001f718,0x2,0x7dbc000500f0,0x20,0x7001f73c -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("ntdll.dll") -> 0x200000000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200000000, "NtSetInformationProcess") -> 0x20009d3d0 OK
+[sys-trace] nr=0x1c stage=29
+[syscall] unhandled nr=0x1c args=0xffffffffffffffff,0x6a,0x7001f9a8,0x4,0x0,0x100000008 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x129 stage=29
+[syscall] unhandled nr=0x129 args=0xffffffffffffffff,0xa0008,0x7001f6a8,0xa0000,0x0,0x1800da5e1 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000d4000 size=0x1000
+[sys-trace] nr=0x55 stage=29
+[fs] CreateFile "\??\C:\Python312\159.0.4402.78\msedge.dll" -> NOT FOUND
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0x33 stage=29
+[NtOpenFile] path="\??\C:\Python312" access=100020 share=3 opts=21 matchKsecDD=2867732483670016
+[fs/io] OpenFile "\??\c:\python312" -> io handle=0x50000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0x49 stage=29
+[sys-trace] nr=0xf stage=29
+[fs/io] Close handle=0x50000 -> status=0x0
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x55 stage=29
+[fs] CreateFile "\??\C:\Python312\msedge.dll" -> NOT FOUND
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("C:\Python312\msedge.dll")
+[dynload] msedge.dll : NOT_IN_ROOTFS
+[dynload] LoadLibraryW("C:\Python312\msedge.dll") FAILED
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000d8000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d5000 size=0x1000
+[sys-trace] nr=0xf7 stage=29
+[syscall] unhandled nr=0xf7 args=0x0,0x7001ef80,0x0,0x7001f0d0,0x501d0340,0x810 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x104 stage=29
+[sys-trace] nr=0x151 stage=29
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x104 stage=29
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x23 stage=29
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200300000 cls=0x2 buf=0x501d5420 len=0x2be
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x23 stage=29
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200300000 cls=0x2 buf=0x501d5420 len=0x2be
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d6000 size=0x9000 type=0x4000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000e8000 size=0x1000
+[sys-trace] nr=0x8 stage=29
+[console] write handle=0x108 len=161
+[0101/000002.070:ERROR:chrome\app\main_dll_loader_win.cc:361] Failed to load Chrome DLL from C:\Python312\msedge.dll: Error (0x1) while retrieving error. (0x2)
+[sys-trace] nr=0x1f6 stage=29
+[dynload] GetModuleFileNameW(0x180000000) -> "C:\Python312\python.exe" (23 chars)
 [sys-trace] nr=0x1f5 stage=29
 [sys-trace] nr=0x1f5 stage=29
 [sys-trace] nr=0x18 stage=29
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0008c000 size=0x1000
-[sys-trace] nr=0x1f0 stage=29
-[dynload] LoadLibraryW("api-ms-win-appmodel-runtime-l1-1-2")
-[dynload] api-ms-win-appmodel-runtime-l1-1-2 : API-SET contract -> NOT a loadable file
-[dynload] LoadLibraryW("api-ms-win-appmodel-runtime-l1-1-2") FAILED
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc00094000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc000e8000 size=0x1000 type=0x4000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00094000 size=0x1000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc000d8000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc0008c000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("USER32.dll") -> 0x200900000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200900000, "AppPolicyGetProcessTerminationMethod") -> 0x200908290 OK
 [sys-trace] nr=0x50 stage=29
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=29
@@ -926,7 +1122,7 @@ loader: jumping to entry 0x000000002d21f4fa
 [sys-trace] nr=0x1f8 stage=29
 [dynload] GetModuleHandleExW(flags=0x0, "mscoree.dll") -> 0x0 MISS
 [sys-trace] nr=0x2c stage=29
-[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=13, ticks_while_CPL3=12
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=7, ticks_while_CPL3=26
   dllmain ret: kb=c0000000 ucrt=1 bcrypt=1 vcrt=1 vcrt1=1 py=0
   user stack trace (from rsp=0x7001fdc8):
     [rsp+0x0] ntdll.dll+0x5da24 (0x20005da24)
@@ -938,6 +1134,6 @@ loader: jumping to entry 0x000000002d21f4fa
     [rsp+0x60] python.exe+0xf6fa4 (0x1800f6fa4)
     [rsp+0x80] python.exe+0xe97c0 (0x1800e97c0)
     [rsp+0x90] python.exe+0xf708b (0x1800f708b)
-    [rsp+0xb8] ntdll.dll+0xff104 (0x2000ff104)
+    [rsp+0xb8] ADVAPI32.dll+0x46ee4 (0x200746ee4)
     [rsp+0xf0] python.exe+0xe97ab (0x1800e97ab)
-PYTHON_ATTEMPT_EXIT status=13
+PYTHON_ATTEMPT_EXIT status=7
