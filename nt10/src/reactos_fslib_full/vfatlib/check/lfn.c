@@ -21,13 +21,13 @@
    can be found in /usr/share/common-licenses/GPL-3 file.
 */
 
-#include "vfatlib.h"
+#include "../vfatlib.h"
 
 #define NDEBUG
-#include <debug.h>
+#include "../../reactos_fslib_port.h"
 
 #ifdef __REACTOS__
-#include <pshpack1.h>
+#pragma pack(push, 1)
 #endif
 
 typedef struct {
@@ -42,7 +42,7 @@ typedef struct {
 } LFN_ENT;
 
 #ifdef __REACTOS__
-#include <poppack.h>
+#pragma pack(pop)
 #endif
 
 #define LFN_ID_START	0x40

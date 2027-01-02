@@ -69,3 +69,16 @@ reactos_fslib_full/ext2lib/Memory
 reactos_fslib_full/ext2lib/Mke2fs
 reactos_fslib_full/ext2lib/Super
 reactos_fslib_full/ext2lib/Uuid
+# Batch 6c: vfatlib (dosfsck check/ + FAT12/16/32 format + LIB) compiled with shared fslib adapter
+reactos_fslib_full/vfatlib/vfatlib
+reactos_fslib_full/vfatlib/common
+reactos_fslib_full/vfatlib/fat12
+reactos_fslib_full/vfatlib/fat16
+reactos_fslib_full/vfatlib/fat32
+reactos_fslib_full/vfatlib/check/boot
+reactos_fslib_full/vfatlib/check/check
+reactos_fslib_full/vfatlib/check/common
+reactos_fslib_full/vfatlib/check/fat
+reactos_fslib_full/vfatlib/check/file
+reactos_fslib_full/vfatlib/check/io
+reactos_fslib_full/vfatlib/check/lfn

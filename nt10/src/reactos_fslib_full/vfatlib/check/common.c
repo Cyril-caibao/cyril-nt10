@@ -24,10 +24,10 @@
 /* FAT32, VFAT, Atari format support, and various fixes additions May 1998
  * by Roman Hodek <Roman.Hodek@informatik.uni-erlangen.de> */
 
-#include "vfatlib.h"
+#include "../vfatlib.h"
 
 #define NDEBUG
-#include <debug.h>
+#include "../../reactos_fslib_port.h"
 
 typedef struct _link {
     void *data;
@@ -126,6 +126,9 @@ void *vfcalloc(int size, int count)
         DPRINT1("Allocation failed!\n");
         return NULL;
     }
+
+    /* NT10 RtlAllocateHeap ignores HEAP_ZERO_MEMORY: zero explicitly. */
+    RtlZeroMemory(ptr, (SIZE_T)size * count);
 
     return ptr;
 }

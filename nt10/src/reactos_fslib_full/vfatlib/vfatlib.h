@@ -7,24 +7,14 @@
 #ifndef _VFATLIB_H_
 #define _VFATLIB_H_
 
-#include <stdio.h>
-#include <stdlib.h>
-
-#define WIN32_NO_STATUS
-#define _INC_WINDOWS
-#define COM_NO_WINDOWS_H
-#include <windef.h>
-#include <winbase.h>
-#define NTOS_MODE_USER
-#include <ndk/iofuncs.h>
-#include <ndk/kefuncs.h>
-#include <ndk/obfuncs.h>
-#include <ndk/rtlfuncs.h>
-#include <fmifs/fmifs.h>
+#ifndef __REACTOS__
+#define __REACTOS__ 1
+#endif
+#include "../reactos_fslib_port.h"
 
 #include "check/dosfsck.h"
 
-#include <pshpack1.h>
+#pragma pack(push, 1)
 typedef struct _FAT16_BOOT_SECTOR
 {
     unsigned char  Jump[3];                     // 0
@@ -94,7 +84,7 @@ typedef struct _FAT32_FSINFO
     unsigned long  Res2[3];          // 496
     unsigned long  TrailSig;         // 508
 } FAT32_FSINFO, *PFAT32_FSINFO;
-#include <poppack.h>
+#pragma pack(pop)
 
 #define FSINFO_SECTOR_BEGIN_SIGNATURE   0x41615252  // 'RRaA'
 #define FSINFO_SECTOR_END_SIGNATURE     0xAA550000

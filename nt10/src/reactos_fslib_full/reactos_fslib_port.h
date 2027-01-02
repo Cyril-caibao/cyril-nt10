@@ -17,6 +17,29 @@ typedef int INT, LONG, BOOL, NTSTATUS;
 typedef LONG *PLONG, *PINT;
 typedef long long LONGLONG, LONG64, INT64;
 typedef unsigned long long ULONGLONG, ULONG64, ULONG_PTR, SIZE_T;
+typedef unsigned long long size_t, uint64_t, DWORD64, ULONG64_t;
+typedef long long ssize_t, off_t, int64_t, time_t;
+typedef unsigned char uint8_t;
+typedef signed char int8_t;
+typedef unsigned short uint16_t;
+typedef short int16_t;
+typedef unsigned int uint32_t;
+typedef int int32_t;
+typedef __builtin_va_list va_list;
+typedef unsigned short wchar_t;
+#define va_start(ap, last) __builtin_va_start(ap, last)
+#define va_end(ap) __builtin_va_end(ap)
+#ifndef __RELFILE__
+#define __RELFILE__ "reactos_fslib"
+#endif
+#ifndef FIELD_OFFSET
+#define FIELD_OFFSET(type, field) ((ULONG)__builtin_offsetof(type, field))
+#endif
+#ifndef SEEK_SET
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2
+#endif
 typedef void VOID;
 typedef void *PVOID, *LPVOID, *HANDLE;
 typedef HANDLE *PHANDLE;
@@ -45,6 +68,21 @@ typedef const WCHAR *PCWSTR, *LPCWSTR;
 #ifndef INOUT
 #define INOUT
 #endif
+#ifndef _In_
+#define _In_
+#endif
+#ifndef _In_opt_
+#define _In_opt_
+#endif
+#ifndef _Out_
+#define _Out_
+#endif
+#ifndef DECLSPEC_NORETURN
+#define DECLSPEC_NORETURN __attribute__((noreturn))
+#endif
+#ifndef assert
+#define assert(x) ((void)0)
+#endif
 #ifndef OPTIONAL
 #define OPTIONAL
 #endif
@@ -68,6 +106,10 @@ typedef const WCHAR *PCWSTR, *LPCWSTR;
 #endif
 #ifndef DPRINT1
 #define DPRINT1(...) ((void)0)
+#endif
+
+#ifndef INT_MAX
+#define INT_MAX 0x7fffffff
 #endif
 
 #ifndef NT_SUCCESS
@@ -99,6 +141,12 @@ typedef const WCHAR *PCWSTR, *LPCWSTR;
 #endif
 #ifndef STATUS_OBJECT_NAME_NOT_FOUND
 #define STATUS_OBJECT_NAME_NOT_FOUND ((NTSTATUS)0xC0000034)
+#endif
+#ifndef STATUS_ACCESS_DENIED
+#define STATUS_ACCESS_DENIED ((NTSTATUS)0xC0000022)
+#endif
+#ifndef STATUS_DISK_CORRUPT_ERROR
+#define STATUS_DISK_CORRUPT_ERROR ((NTSTATUS)0xC0000032)
 #endif
 
 /* FILE access/share/open constants. */
@@ -133,6 +181,7 @@ typedef const WCHAR *PCWSTR, *LPCWSTR;
 #define FSCTL_LOCK_VOLUME     CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 6, METHOD_BUFFERED, FILE_ANY_ACCESS)
 #define FSCTL_UNLOCK_VOLUME     CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 7, METHOD_BUFFERED, FILE_ANY_ACCESS)
 #define FSCTL_DISMOUNT_VOLUME     CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 8, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define FSCTL_IS_VOLUME_DIRTY     CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 30, METHOD_BUFFERED, FILE_ANY_ACCESS)
 
 /* IOCTL disk codes (CTL_CODE(FILE_DEVICE_DISK, ...)). */
 #define FILE_DEVICE_DISK      0x00000007u
@@ -145,6 +194,18 @@ typedef const WCHAR *PCWSTR, *LPCWSTR;
     CTL_CODE(FILE_DEVICE_DISK, 0x0000, METHOD_BUFFERED, FILE_ANY_ACCESS)
 #define IOCTL_DISK_GET_PARTITION_INFO \
     CTL_CODE(FILE_DEVICE_DISK, 0x0001, METHOD_BUFFERED, FILE_READ_ACCESS)
+#define IOCTL_DISK_GET_PARTITION_INFO_EX \
+    CTL_CODE(FILE_DEVICE_DISK, 0x0012, METHOD_BUFFERED, FILE_ANY_ACCESS)
+
+#define PARTITION_ENTRY_UNUSED 0x00
+#define PARTITION_FAT_12 0x01
+#define PARTITION_FAT_16 0x04
+#define PARTITION_EXTENDED 0x05
+#define PARTITION_HUGE 0x06
+#define PARTITION_IFS 0x07
+#define PARTITION_FAT32 0x0B
+#define PARTITION_FAT32_XINT13 0x0C
+#define PARTITION_XINT13 0x0E
 
 /* ---- NDK/rtl type surface: all names are prefixed/registered here ---- */
 typedef union _LARGE_INTEGER {
@@ -188,6 +249,7 @@ typedef struct _ANSI_STRING {
     char *Buffer;
 } ANSI_STRING, *PANSI_STRING;
 typedef ANSI_STRING STRING, *PSTRING;
+typedef ANSI_STRING OEM_STRING, *POEM_STRING;
 
 typedef struct _OBJECT_ATTRIBUTES {
     ULONG Length;
@@ -235,6 +297,55 @@ typedef struct _PARTITION_INFORMATION {
     BOOLEAN RewritePartition;
 } PARTITION_INFORMATION, *PPARTITION_INFORMATION;
 
+typedef enum _PARTITION_STYLE {
+    PARTITION_STYLE_MBR,
+    PARTITION_STYLE_GPT,
+    PARTITION_STYLE_RAW
+} PARTITION_STYLE;
+
+typedef struct _PARTITION_INFORMATION_MBR {
+    BYTE PartitionType;
+    BOOLEAN BootIndicator;
+    BOOLEAN RecognizedPartition;
+    DWORD HiddenSectors;
+} PARTITION_INFORMATION_MBR, *PPARTITION_INFORMATION_MBR;
+
+typedef struct _PARTITION_INFORMATION_GPT {
+    GUID PartitionType;
+    GUID PartitionId;
+    DWORD64 Attributes;
+    WCHAR Name[36];
+} PARTITION_INFORMATION_GPT, *PPARTITION_INFORMATION_GPT;
+
+typedef struct _PARTITION_INFORMATION_EX {
+    PARTITION_STYLE PartitionStyle;
+    LARGE_INTEGER StartingOffset;
+    LARGE_INTEGER PartitionLength;
+    DWORD PartitionNumber;
+    BOOLEAN RewritePartition;
+    union {
+        PARTITION_INFORMATION_MBR Mbr;
+        PARTITION_INFORMATION_GPT Gpt;
+    };
+} PARTITION_INFORMATION_EX, *PPARTITION_INFORMATION_EX;
+
+typedef struct _TEXTOUTPUT {
+    ULONG Lines;
+    PCHAR Output;
+} TEXTOUTPUT, *PTEXTOUTPUT;
+
+typedef struct tm {
+    int tm_sec;
+    int tm_min;
+    int tm_hour;
+    int tm_mday;
+    int tm_mon;
+    int tm_year;
+    int tm_wday;
+    int tm_yday;
+    int tm_isdst;
+} tm_t;
+
 /* ---- FMIFS types used by cdfslib / vfatxlib ---- */
 typedef enum {
     PROGRESS,
@@ -279,6 +390,32 @@ extern u8 RtlTimeToSecondsSince1970(const void *time, u32 *secs);
 extern u32 UuidCreate(UUID *uuid);
 extern u64 strlen(const char *s);
 extern int strcmp(const char *a, const char *b);
+extern void *memmove(void *d, const void *s, u64 n);
+extern char *strcpy(char *d, const char *s);
+extern char *strncpy(char *d, const char *s, u64 n);
+extern char *strcat(char *d, const char *s);
+extern char *strchr(const char *s, int c);
+extern char *strrchr(const char *s, int c);
+extern int strncmp(const char *a, const char *b, u64 n);
+extern int sprintf(char *buf, const char *fmt, ...);
+extern int _snprintf(char *buf, u64 n, const char *fmt, ...);
+extern int _vsnprintf(char *buf, u64 n, const char *fmt, __builtin_va_list ap);
+extern int toupper(int c);
+extern int tolower(int c);
+extern int islower(int c);
+extern int isupper(int c);
+extern int isdigit(int c);
+extern int isspace(int c);
+extern int min(int a, int b);
+extern void exit(int code) __attribute__((noreturn));
+extern size_t wcstombs(char *dest, const wchar_t *src, size_t n);
+extern void *RtlFillMemory(void *dst, u64 len, u8 fill);
+extern void RtlFreeOemString(ANSI_STRING *s);
+extern u32 RtlUnicodeStringToOemString(ANSI_STRING *dst, const UNICODE_STRING *src, u8 alloc);
+extern u32 RtlStringCbPrintfA(char *buf, u64 cb, const char *fmt, ...);
+extern void RtlSecondsSince1970ToTime(u32 secs, LARGE_INTEGER *time);
+extern time_t time(time_t *t);
+extern struct tm *localtime(const time_t *t);
 #ifndef ASSERT
 #define ASSERT(x) ((void)0)
 #endif
@@ -324,6 +461,9 @@ NTSTATUS nt10_fslib_NtFsControlFile(HANDLE FileHandle, HANDLE Event,
                                     ULONG OutputBufferLength);
 NTSTATUS nt10_fslib_NtClose(HANDLE Handle);
 NTSTATUS nt10_fslib_NtQuerySystemTime(PLARGE_INTEGER SystemTime);
+NTSTATUS nt10_fslib_NtTerminateProcess(HANDLE ProcessHandle, ULONG ExitStatus);
+#define NtCurrentProcess() ((HANDLE)(ULONG_PTR)-1)
+#define NtTerminateProcess nt10_fslib_NtTerminateProcess
 
 #define InitializeObjectAttributes nt10_fslib_InitializeObjectAttributes
 #define NtOpenFile nt10_fslib_NtOpenFile

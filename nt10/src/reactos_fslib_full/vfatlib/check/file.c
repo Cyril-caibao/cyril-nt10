@@ -24,10 +24,10 @@
 /* FAT32, VFAT, Atari format support, and various fixes additions May 1998
  * by Roman Hodek <Roman.Hodek@informatik.uni-erlangen.de> */
 
-#include "vfatlib.h"
+#include "../vfatlib.h"
 
 #define NDEBUG
-#include <debug.h>
+#include "../../reactos_fslib_port.h"
 
 FDSC *fp_root = NULL;
 

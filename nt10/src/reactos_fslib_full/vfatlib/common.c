@@ -13,7 +13,7 @@
 #include "vfatlib.h"
 
 #define NDEBUG
-#include <debug.h>
+#include "../reactos_fslib_port.h"
 
 /* FUNCTIONS ******************************************************************/
 
@@ -75,6 +75,9 @@ FatWipeSectors(
                                      Length);
     if (Buffer == NULL)
         return STATUS_INSUFFICIENT_RESOURCES;
+
+    /* NT10 RtlAllocateHeap ignores HEAP_ZERO_MEMORY: zero explicitly. */
+    RtlZeroMemory(Buffer, Length);
 
     /* Wipe all clusters */
     Sector = 0;

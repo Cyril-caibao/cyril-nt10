@@ -4,11 +4,11 @@
 // typedef __int64 off_t;
 #define off_t __int64
 
-#include "check/common.h"
-#include "check/fsck.fat.h"
-#include "check/io.h"
-#include "check/boot.h"
-#include "check/check.h"
-#include "check/fat.h"
-#include "check/file.h"
-#include "check/lfn.h"
+#include "common.h"
+#include "fsck.fat.h"
+#include "io.h"
+#include "boot.h"
+#include "check.h"
+#include "fat.h"
+#include "file.h"
+#include "lfn.h"

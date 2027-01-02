@@ -31,6 +31,18 @@ BOOLEAN NTAPI Ext2Format(IN PUNICODE_STRING DriveRoot, IN PFMIFSCALLBACK Callbac
                          IN MEDIA_TYPE MediaType, IN PUNICODE_STRING Label,
                          IN ULONG ClusterSize);
 
+/* vfatlib exports (no public prototype in the ReactOS header). */
+BOOLEAN NTAPI VfatFormat(IN PUNICODE_STRING DriveRoot, IN PFMIFSCALLBACK Callback,
+                         IN BOOLEAN QuickFormat, IN BOOLEAN BackwardCompatible,
+                         IN MEDIA_TYPE MediaType, IN PUNICODE_STRING Label,
+                         IN ULONG ClusterSize);
+BOOLEAN NTAPI VfatChkdsk(IN PUNICODE_STRING DriveRoot, IN PFMIFSCALLBACK Callback,
+                         IN BOOLEAN FixErrors, IN BOOLEAN Verbose,
+                         IN BOOLEAN CheckOnlyIfDirty, IN BOOLEAN ScanDrive,
+                         IN PVOID pUnknown1, IN PVOID pUnknown2,
+                         IN PVOID pUnknown3, IN PVOID pUnknown4,
+                         IN PULONG ExitStatus);
+
 /* Raw disk geometry exposed to VfatxFormat() for the test volume. */
 #define VFATX_DISK_SECTORS 2048u /* 1 MiB, 512-byte sectors */
 #define VFATX_DISK_BYTES   ((u64)VFATX_DISK_SECTORS * 512u)
@@ -81,7 +93,7 @@ NTSTATUS nt10_fslib_NtOpenFile(PHANDLE FileHandle, ULONG DesiredAccess,
         return STATUS_INVALID_PARAMETER;
     vfatx_oa_to_lower_ascii(ObjectAttributes->ObjectName, low, sizeof(low));
     if (!low[0]) return STATUS_INVALID_PARAMETER;
-    disp = (DesiredAccess & (FILE_GENERIC_WRITE | GENERIC_WRITE)) ? FILE_OVERWRITE_IF : FILE_OPEN;
+    disp = (DesiredAccess & (FILE_WRITE_DATA | FILE_APPEND_DATA | GENERIC_WRITE)) ? FILE_OVERWRITE_IF : FILE_OPEN;
     st = (NTSTATUS)nt10_io_sys_create(low, (u64)DesiredAccess, (u64)ShareAccess, disp,
                                       (u64)OpenOptions, 0x80u, &h, &info);
     if (IoStatusBlock) {
@@ -128,10 +140,26 @@ NTSTATUS nt10_fslib_NtDeviceIoControlFile(HANDLE FileHandle, HANDLE Event,
         p->PartitionLength.QuadPart = (LONGLONG)VFATX_DISK_BYTES;
         p->HiddenSectors = 0;
         p->PartitionNumber = 1;
-        p->PartitionType = 0x0B;
+        p->PartitionType = PARTITION_FAT_12;
         p->BootIndicator = FALSE;
         p->RecognizedPartition = TRUE;
         p->RewritePartition = FALSE;
+        st = STATUS_SUCCESS;
+    } else if (IoControlCode == IOCTL_DISK_GET_PARTITION_INFO_EX) {
+        PARTITION_INFORMATION_EX *p;
+        if (!OutputBuffer || OutputBufferLength < sizeof(PARTITION_INFORMATION_EX))
+            return STATUS_BUFFER_TOO_SMALL;
+        p = (PARTITION_INFORMATION_EX *)OutputBuffer;
+        memset(p, 0, sizeof(*p));
+        p->PartitionStyle = PARTITION_STYLE_MBR;
+        p->StartingOffset.QuadPart = 0;
+        p->PartitionLength.QuadPart = (LONGLONG)VFATX_DISK_BYTES;
+        p->PartitionNumber = 1;
+        p->RewritePartition = FALSE;
+        p->Mbr.PartitionType = PARTITION_FAT_12;
+        p->Mbr.BootIndicator = FALSE;
+        p->Mbr.RecognizedPartition = TRUE;
+        p->Mbr.HiddenSectors = 0;
         st = STATUS_SUCCESS;
     }
     if (IoStatusBlock) {
@@ -243,6 +271,11 @@ NTSTATUS nt10_fslib_NtFsControlFile(HANDLE FileHandle, HANDLE Event,
         FsControlCode == FSCTL_UNLOCK_VOLUME ||
         FsControlCode == FSCTL_DISMOUNT_VOLUME)
         st = STATUS_SUCCESS;
+    else if (FsControlCode == FSCTL_IS_VOLUME_DIRTY) {
+        if (OutputBuffer && OutputBufferLength >= sizeof(ULONG))
+            *(ULONG *)OutputBuffer = 0; /* clean after VfatFormat */
+        st = STATUS_SUCCESS;
+    }
     if (IoStatusBlock) {
         IoStatusBlock->Status = st;
         IoStatusBlock->Information = 0;
@@ -269,6 +302,52 @@ NTSTATUS nt10_fslib_NtQuerySystemTime(PLARGE_INTEGER SystemTime)
     u64 v = KeQuerySystemTime(NULL);
     if (SystemTime) SystemTime->QuadPart = (LONGLONG)v;
     return STATUS_SUCCESS;
+}
+
+NTSTATUS nt10_fslib_NtTerminateProcess(HANDLE ProcessHandle, ULONG ExitStatus)
+{
+    (void)ProcessHandle;
+    kprintf("[vfatlib] NtTerminateProcess(%u) requested\n", ExitStatus);
+    return STATUS_SUCCESS;
+}
+
+u32 RtlStringCbPrintfA(char *buf, u64 cb, const char *fmt, ...)
+{
+    __builtin_va_list ap;
+    __builtin_va_start(ap, fmt);
+    (void)_vsnprintf(buf, cb, fmt, ap);
+    __builtin_va_end(ap);
+    return 0;
+}
+
+time_t time(time_t *t)
+{
+    LARGE_INTEGER now;
+    ULONG secs = 0;
+    now.QuadPart = (LONGLONG)KeQuerySystemTime(NULL);
+    RtlTimeToSecondsSince1970(&now, &secs);
+    if (t) *t = secs;
+    return (time_t)secs;
+}
+
+struct tm *localtime(const time_t *t)
+{
+    static struct tm tm_out;
+    LARGE_INTEGER li;
+    TIME_FIELDS tf;
+    time_t secs = t ? *t : time(NULL);
+    li.QuadPart = (LONGLONG)((u64)secs + 11644473600ULL) * 10000000LL;
+    RtlTimeToTimeFields(&li, &tf);
+    tm_out.tm_sec = tf.Second;
+    tm_out.tm_min = tf.Minute;
+    tm_out.tm_hour = tf.Hour;
+    tm_out.tm_mday = tf.Day;
+    tm_out.tm_mon = tf.Month - 1;
+    tm_out.tm_year = tf.Year - 1900;
+    tm_out.tm_wday = tf.Weekday;
+    tm_out.tm_yday = 0;
+    tm_out.tm_isdst = 0;
+    return &tm_out;
 }
 
 /* ---------------- selftests ---------------- */
@@ -455,5 +534,133 @@ int reactos_ext2lib_full_selftest(void)
         kprintf("[ext2lib-full] PASS full ReactOS sdk/lib/fslib/ext2lib: Ext2Format wrote valid ext2 superblock/label to NT10 RAMFS\n");
     else
         kprintf("[ext2lib-full] FAIL full ReactOS sdk/lib/fslib/ext2lib\n");
+    return ok ? 0 : 1;
+}
+
+
+static u32 g_vfat_progress_calls;
+static u32 g_vfat_output_calls;
+static BOOLEAN NTAPI vfat_test_callback(CALLBACKCOMMAND Command, ULONG SubAction, PVOID ActionInfo)
+{
+    (void)SubAction;
+    if (Command == PROGRESS) g_vfat_progress_calls++;
+    else if (Command == OUTPUT) {
+        TEXTOUTPUT *out = (TEXTOUTPUT *)ActionInfo;
+        if (out && out->Output) g_vfat_output_calls++;
+    }
+    return TRUE;
+}
+
+int reactos_vfatlib_full_selftest(void)
+{
+    static const WCHAR img_path[] = {
+        '\\','?','?','\\','c',':','\\','t','e','m','p','\\',
+        'f','a','t','1','2','.','i','m','g', 0
+    };
+    static const WCHAR label_str[] = { 'N','T','1','0','F','A','T','1','2', 0 };
+    UNICODE_STRING drive, label;
+    BOOLEAN okfmt, okchk;
+    ULONG exit_status = 0xDEADBEEFu;
+    u64 h = 0, info = 0;
+    void *fo;
+    u8 *buf;
+    i64 off;
+    u32 done;
+    int ok = 1;
+
+    drive.Buffer = (WCHAR *)img_path;
+    drive.Length = (USHORT)((sizeof(img_path) / sizeof(WCHAR) - 1) * sizeof(WCHAR));
+    drive.MaximumLength = (USHORT)sizeof(img_path);
+    label.Buffer = (WCHAR *)label_str;
+    label.Length = (USHORT)((sizeof(label_str) / sizeof(WCHAR) - 1) * sizeof(WCHAR));
+    label.MaximumLength = (USHORT)sizeof(label_str);
+
+    if (nt10_io_sys_create("c:\\temp\\fat12.img", GENERIC_READ | GENERIC_WRITE,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE, FILE_OVERWRITE_IF,
+                           0, 0x80u, &h, &info) != 0) {
+        kprintf("[vfatlib-full] FAIL cannot create backing image\n");
+        return 1;
+    }
+    nt10_io_close_handle(h);
+
+    g_vfat_progress_calls = 0;
+    g_vfat_output_calls = 0;
+    okfmt = VfatFormat(&drive, vfat_test_callback, TRUE, FALSE, FixedMedia, &label, 0);
+    if (!okfmt || g_vfat_progress_calls == 0) ok = 0;
+
+    if (ok) {
+        if (nt10_io_sys_create("c:\\temp\\fat12.img", GENERIC_READ, FILE_SHARE_READ,
+                               FILE_OPEN, 0, 0x80u, &h, &info) != 0) {
+            ok = 0;
+        } else {
+            buf = (u8 *)RtlAllocateHeap(RtlGetProcessHeap(), 0, 2048);
+            if (!buf) {
+                ok = 0;
+            } else {
+                fo = nt10_io_file_from_handle(h);
+                off = 0; done = 0;
+                if (!fo || nt10_io_read(fo, &off, buf, 512, &done) != 0 || done < 512) {
+                    ok = 0;
+                } else {
+                    u16 bps = (u16)(buf[11] | ((u16)buf[12] << 8));
+                    u8 spc = buf[13];
+                    u16 rsvd = (u16)(buf[14] | ((u16)buf[15] << 8));
+                    u8 nfats = buf[16];
+                    u16 rootents = (u16)(buf[17] | ((u16)buf[18] << 8));
+                    u8 media = buf[21];
+                    u16 fatsz = (u16)(buf[22] | ((u16)buf[23] << 8));
+                    if (buf[3] != 'M' || buf[4] != 'S' || buf[5] != 'W' || buf[6] != 'I' ||
+                        buf[7] != 'N' || buf[8] != '4' || buf[9] != '.' || buf[10] != '1')
+                        ok = 0;
+                    if (bps != 512 || spc != 8 || rsvd != 1 || nfats != 2)
+                        ok = 0;
+                    if (rootents != 512 || media != 0xF8 || fatsz != 1)
+                        ok = 0;
+                    if (buf[54] != 'F' || buf[55] != 'A' || buf[56] != 'T' ||
+                        buf[57] != '1' || buf[58] != '2')
+                        ok = 0;
+                    if (buf[43] != 'N' || buf[44] != 'T' || buf[45] != '1' ||
+                        buf[46] != '0' || buf[47] != 'F' || buf[48] != 'A' ||
+                        buf[49] != 'T' || buf[50] != '1' || buf[51] != '2')
+                        ok = 0;
+                    if (buf[510] != 0x55 || buf[511] != 0xAA) ok = 0;
+                }
+                if (ok) {
+                    /* FAT1 starts at sector 1 (512), FAT2 at sector 2 (1024). */
+                    off = 512; done = 0;
+                    if (nt10_io_read(fo, &off, buf, 512, &done) != 0 || done < 512) ok = 0;
+                    else if (buf[0] != 0xF8 || buf[1] != 0xFF || buf[2] != 0xFF) ok = 0;
+                    off = 1024; done = 0;
+                    if (ok && (nt10_io_read(fo, &off, buf, 512, &done) != 0 || done < 512)) ok = 0;
+                    else if (ok && (buf[0] != 0xF8 || buf[1] != 0xFF || buf[2] != 0xFF)) ok = 0;
+                }
+                if (ok) {
+                    /* Root directory starts at sector 3 (1536) and is zeroed. */
+                    u32 i;
+                    off = 1536; done = 0;
+                    if (nt10_io_read(fo, &off, buf, 512, &done) != 0 || done < 512) ok = 0;
+                    else {
+                        for (i = 0; i < 512; i++)
+                            if (buf[i] != 0) { ok = 0; break; }
+                    }
+                }
+                RtlFreeHeap(RtlGetProcessHeap(), 0, buf);
+            }
+            nt10_io_close_handle(h);
+        }
+    }
+
+    if (ok) {
+        g_vfat_progress_calls = 0;
+        g_vfat_output_calls = 0;
+        okchk = VfatChkdsk(&drive, vfat_test_callback, FALSE, FALSE, FALSE, FALSE,
+                           NULL, NULL, NULL, NULL, &exit_status);
+        if (!okchk || exit_status != 0 || g_vfat_output_calls == 0) ok = 0;
+    }
+
+    if (ok)
+        kprintf("[vfatlib-full] PASS full ReactOS sdk/lib/fslib/vfatlib: VfatFormat wrote FAT12 boot/FAT/root dir and VfatChkdsk verified it clean\n");
+    else
+        kprintf("[vfatlib-full] FAIL full ReactOS sdk/lib/fslib/vfatlib (exit_status=%lu)\n", exit_status);
     return ok ? 0 : 1;
 }
