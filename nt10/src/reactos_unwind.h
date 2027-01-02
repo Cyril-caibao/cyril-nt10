@@ -205,5 +205,9 @@ extern u8 RtlpUnwindInternal(void *TargetFrame, void *TargetIp, PEXCEPTION_RECOR
 extern void nt10_current_stack_bounds(u64 *low, u64 *high);
 extern void nt10_dispatch_cpu_exception(u32 vec, u64 err, u64 fault_addr, CONTEXT *ctx, u64 control_rip);
 extern int nt10_seh_dispatch_isr(void *isr_frame, u64 vec, u64 err, u64 fault_addr, CONTEXT *ctx);
+extern int nt10_user_build_exception_frame(const EXCEPTION_RECORD *rec, const CONTEXT *ctx, u64 *out_rip, u64 *out_rsp);
+extern void nt10_user_capture_fpu(CONTEXT *ctx);
+extern int nt10_user_exception_dispatch_isr(void *isr_frame, u64 vec, u64 err, u64 fault_addr);
+extern int nt10_user_exception_dispatch_fastfail(void *isr_frame, u64 fail_code);
 
 #endif

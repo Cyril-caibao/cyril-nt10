@@ -30,6 +30,18 @@
 
 static unsigned int g_ws2_last_error = WSAEINVAL;
 static unsigned char g_ws2_nonblocking[WS2_MAX_HANDLES + 1];
+typedef struct {
+    int used;
+    unsigned int op;      /* 7=send, 8=recv */
+    u64 ov;               /* user OVERLAPPED* */
+    u64 buf;
+    u32 len;
+    u32 flags;
+} ws2_pending_t;
+static ws2_pending_t g_ws2_pend[WS2_MAX_HANDLES + 1];
+static u64 ws2_send(u64 s, u64 buf, u64 len, u64 flags);
+static u64 ws2_recv(u64 s, u64 buf, u64 len, u64 flags);
+extern u32 nt10_kobj_iocp_post_file(u64 file_handle, u64 apc_ctx, u32 status, u64 info);
 
 static int ws2_user_ok(u64 addr, u64 len)
 {
@@ -101,6 +113,133 @@ static void ws2_wr32(u64 ptr, unsigned int v)
     if (ptr && ws2_user_ok(ptr, 4)) *(volatile u32 *)ptr = v;
 }
 
+static u64 ws2_rd64_u(u64 addr)
+{
+    if (!addr || !ws2_user_ok(addr, 8)) return 0;
+    return *(volatile u64 *)addr;
+}
+static void ws2_wr64_u(u64 addr, u64 v)
+{
+    if (addr && ws2_user_ok(addr, 8)) *(volatile u64 *)addr = v;
+}
+static void ws2_pending_cancel(unsigned int h, u32 status)
+{
+    ws2_pending_t p;
+    if (h < 1 || h > WS2_MAX_HANDLES || !g_ws2_pend[h].used) return;
+    p = g_ws2_pend[h];
+    g_ws2_pend[h].used = 0;
+    ws2_wr64_u(p.ov + 0, (u64)status);
+    ws2_wr64_u(p.ov + 8, 0);
+    /* Cancellation path: do not queue a completion packet; asyncio has
+     * already marked the overlapped future cancelled and dropped it. */
+}
+static void ws2_pending_complete(unsigned int h, u32 status, u64 info)
+{
+    ws2_pending_t p;
+    if (h < 1 || h > WS2_MAX_HANDLES || !g_ws2_pend[h].used) return;
+    p = g_ws2_pend[h];
+    g_ws2_pend[h].used = 0;
+    ws2_wr64_u(p.ov + 0, (u64)status);
+    ws2_wr64_u(p.ov + 8, info);
+    nt10_kobj_iocp_post_file((u64)h, p.ov, status, info);
+}
+/* Drive lwIP/AFD and complete queued overlapped WSARecv/WSASend requests
+ * whose sockets have become ready.  Called after any ws2 send/wakeup path. */
+void reactos_ws2_poll_pending(void)
+{
+    unsigned int i;
+    afd_poll_once();
+    for (i = 1; i <= WS2_MAX_HANDLES; i++) {
+        ws2_pending_t *p = &g_ws2_pend[i];
+        int r;
+        if (!p->used) continue;
+        if (p->op == 8) {
+            r = afd_recv(i, (void *)p->buf, p->len,
+                         AFD_MSG_DONTWAIT | ((p->flags & 2u) ? AFD_MSG_PEEK : 0));
+            if (r >= 0) ws2_pending_complete(i, 0, (u64)r);
+            else if (r == AFD_STATUS_CLOSED) ws2_pending_complete(i, 0, 0);
+        } else if (p->op == 7) {
+            r = afd_send(i, (const void *)p->buf, p->len, 0);
+            if (r >= 0) ws2_pending_complete(i, 0, (u64)r);
+        }
+    }
+}
+u32 reactos_ws2_cancel_ov(unsigned int h, u64 ov)
+{
+    if (h < 1 || h > WS2_MAX_HANDLES) return 0xC0000008u; /* INVALID_HANDLE */
+    if (!g_ws2_pend[h].used) return 0;
+    if (ov && g_ws2_pend[h].ov != ov) return 0;
+    ws2_pending_cancel(h, 0xC0000120u); /* STATUS_CANCELLED */
+    return 0;
+}
+static u64 ws2_recv_ov(u64 s, u64 buf, u64 len, u64 flags, u64 ov)
+{
+    int r;
+    unsigned int h = (unsigned int)s;
+    unsigned int af;
+    if (h < 1 || h > WS2_MAX_HANDLES) return ws2_fail(WSAENOTSOCK);
+    if (len > 0 && !ws2_user_ok(buf, len)) return ws2_fail(10014);
+    if (!ov) return ws2_recv(s, buf, len, flags);
+    if (!ws2_user_ok(ov, 0x40)) return ws2_fail(10014);
+    if (len == 0) { ws2_wr64_u(ov + 0, 0); ws2_wr64_u(ov + 8, 0); return 0; }
+    if (g_ws2_pend[h].used) return ws2_fail(WSAEINVAL);
+    af = AFD_MSG_DONTWAIT | ((flags & 2u) ? AFD_MSG_PEEK : 0);
+    r = afd_recv(h, (void *)buf, (unsigned int)len, af);
+    if (r >= 0) {
+        ws2_wr64_u(ov + 0, 0);
+        ws2_wr64_u(ov + 8, (u64)r);
+        g_ws2_last_error = 0;
+        return (u64)r;
+    }
+    if (r == AFD_STATUS_CLOSED) {
+        ws2_wr64_u(ov + 0, 0);
+        ws2_wr64_u(ov + 8, 0);
+        g_ws2_last_error = 0;
+        return 0;
+    }
+    if (r == AFD_STATUS_PENDING || r == AFD_STATUS_INVALID) {
+        if (r == AFD_STATUS_INVALID) return ws2_fail(WSAENOTSOCK);
+        g_ws2_pend[h].used = 1;
+        g_ws2_pend[h].op = 8;
+        g_ws2_pend[h].ov = ov;
+        g_ws2_pend[h].buf = buf;
+        g_ws2_pend[h].len = (u32)len;
+        g_ws2_pend[h].flags = (u32)flags;
+        ws2_wr64_u(ov + 0, 0x103ULL); /* STATUS_PENDING */
+        return ws2_fail(997);         /* WSA_IO_PENDING */
+    }
+    return ws2_fail_afd(r);
+}
+static u64 ws2_send_ov(u64 s, u64 buf, u64 len, u64 flags, u64 ov)
+{
+    int r;
+    unsigned int h = (unsigned int)s;
+    (void)flags;
+    if (h < 1 || h > WS2_MAX_HANDLES) return ws2_fail(WSAENOTSOCK);
+    if (len > 0 && !ws2_user_ok(buf, len)) return ws2_fail(10014);
+    if (!ov) return ws2_send(s, buf, len, flags);
+    if (!ws2_user_ok(ov, 0x40)) return ws2_fail(10014);
+    if (len == 0) { ws2_wr64_u(ov + 0, 0); ws2_wr64_u(ov + 8, 0); return 0; }
+    if (g_ws2_pend[h].used) return ws2_fail(WSAEINVAL);
+    r = afd_send(h, (const void *)buf, (unsigned int)len, 0);
+    if (r >= 0) {
+        ws2_wr64_u(ov + 0, 0);
+        ws2_wr64_u(ov + 8, (u64)r);
+        g_ws2_last_error = 0;
+        return (u64)r;
+    }
+    if (r == AFD_STATUS_PENDING) {
+        g_ws2_pend[h].used = 1;
+        g_ws2_pend[h].op = 7;
+        g_ws2_pend[h].ov = ov;
+        g_ws2_pend[h].buf = buf;
+        g_ws2_pend[h].len = (u32)len;
+        g_ws2_pend[h].flags = (u32)flags;
+        ws2_wr64_u(ov + 0, 0x103ULL);
+        return ws2_fail(997);
+    }
+    return ws2_fail_afd(r);
+}
 static u64 ws2_socket(u64 af, u64 type, u64 protocol)
 {
     unsigned int h;
@@ -387,7 +526,7 @@ u64 reactos_ws2_dispatch(unsigned int op, const u64 *a)
 {
     switch (op) {
     case WS2_OP_STARTUP:
-        afd_poll_once();
+        reactos_ws2_poll_pending();
         g_ws2_last_error = 0;
         return 0;
     case WS2_OP_SOCKET:
@@ -400,16 +539,20 @@ u64 reactos_ws2_dispatch(unsigned int op, const u64 *a)
         return ws2_accept(a[0], a[1], a[2]);
     case WS2_OP_CONNECT:
         return ws2_connect(a[0], a[1], a[2]);
-    case WS2_OP_SEND:
-        return ws2_send(a[0], a[1], a[2], a[3]);
+    case WS2_OP_SEND: {
+        u64 rr = ws2_send_ov(a[0], a[1], a[2], a[3], a[4]);
+        reactos_ws2_poll_pending();
+        return rr;
+    }
     case WS2_OP_RECV:
-        return ws2_recv(a[0], a[1], a[2], a[3]);
+        return ws2_recv_ov(a[0], a[1], a[2], a[3], a[4]);
     case WS2_OP_SENDTO:
         return ws2_sendto(a[0], a[1], a[2], a[3], a[4], a[5]);
     case WS2_OP_RECVFROM:
         return ws2_recvfrom(a[0], a[1], a[2], a[3], a[4], a[5]);
     case WS2_OP_CLOSE:
         if (a[0] >= 1 && a[0] <= WS2_MAX_HANDLES) {
+            ws2_pending_cancel((unsigned int)a[0], 0xC0000120u);
             afd_close((unsigned int)a[0]);
             ws2_set_nonblock((unsigned int)a[0], 0);
             g_ws2_last_error = 0;
@@ -452,6 +595,8 @@ u64 reactos_ws2_dispatch(unsigned int op, const u64 *a)
         if (a[0] < 1 || a[0] > WS2_MAX_HANDLES) return ws2_fail(WSAENOTSOCK);
         g_ws2_last_error = 0;
         return 0;
+    case 21: /* WSAIoctl fallback (extension function GUIDs are served in ws2_32 stub) */
+        return ws2_fail(WSAEINVAL);
     default:
         return ws2_fail(WSAEINVAL);
     }

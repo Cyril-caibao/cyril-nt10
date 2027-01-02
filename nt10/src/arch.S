@@ -343,6 +343,8 @@ nt10_syscall_entry:
     movq %r10, %rdx           /* arg1 -> C arg1 */
     movl %eax, %ecx           /* nr -> C arg0 */
     call KiSystemService
+    cmpl $0, g_user_ret_pending(%rip)
+    jne nt10_user_ret_restore
     movq g_syscall_ctx_cur(%rip), %rdi
     movq 0x18(%rdi), %rbx
     movq 0x20(%rdi), %rbp
@@ -359,6 +361,41 @@ nt10_syscall_entry:
     movl $0, 0x70(%rdi)       /* in_syscall = 0 */
     movq 0x28(%rdi), %rdi
     sysretq
+
+/* Full CONTEXT restore from a kernel-side copy (NtContinue / RtlRestoreContext).
+ * g_user_ret_ctx holds a Windows x64 CONTEXT (0x4d0 bytes) captured/copied
+ * while still in kernel; build a user iret frame and load all GPRs + FXSAVE
+ * state, so RAX/RCX/RDX/R8-R11/XMM are genuinely restored (unlike SYSRET). */
+nt10_user_ret_restore:
+    movl $0, g_user_ret_pending(%rip)
+    movq g_syscall_ctx_cur(%rip), %rdi
+    movl $0, 0x70(%rdi)       /* in_syscall = 0 */
+    movabsq $g_user_ret_ctx, %rax
+    fxrstor64 0x100(%rax)
+    pushq $0x1B               /* SS */
+    pushq 0x98(%rax)          /* user RSP from CONTEXT.Rsp */
+    movl 0x44(%rax), %r10d    /* CONTEXT.EFlags */
+    pushq %r10
+    pushq $0x23               /* CS */
+    pushq 0xf8(%rax)          /* CONTEXT.Rip */
+    movq 0x90(%rax), %rbx
+    movq 0xa0(%rax), %rbp
+    movq 0xa8(%rax), %rsi
+    movq 0xb0(%rax), %rdi
+    movq 0xb8(%rax), %r8
+    movq 0xc0(%rax), %r9
+    movq 0xc8(%rax), %r10
+    movq 0xd0(%rax), %r11
+    movq 0xd8(%rax), %r12
+    movq 0xe0(%rax), %r13
+    movq 0xe8(%rax), %r14
+    movq 0xf0(%rax), %r15
+    movq 0x80(%rax), %rcx
+    movq 0x88(%rax), %rdx
+    cli
+    swapgs
+    movq 0x78(%rax), %rax
+    iretq
 
 /* ---- Exception / IRQ entry stubs ---- */
 .macro ISR_NOERR n

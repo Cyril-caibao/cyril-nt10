@@ -205,6 +205,120 @@ int nt10_kernel_exception_dispatch(void *isr_frame, u64 vec, u64 err, u64 fault_
     return 1;
 }
 
+/* ---- User-mode (ring3) exception dispatch: NtRaiseException / CPU faults ----
+ * Builds the Windows x64 user stack frame expected by ntdll!KiUserExceptionDispatcher:
+ *   [rsp+0x000 .. +0x4d0) CONTEXT
+ *   [rsp+0x4d0 .. +0x4f0) 32-byte padding
+ *   [rsp+0x4f0 ..          ) EXCEPTION_RECORD
+ * The dispatcher (ntdll 19045) ignores incoming argument registers and derives
+ * both pointers from RSP (add rsp,0x4f0 -> ExceptionRecord; rsp -> Context). */
+static int sev_user_ok(u64 addr, u64 len)
+{
+    u64 va, last;
+    if (addr < 0x10000ULL || addr >= (1ULL << 39)) return 0;
+    if (len == 0) return 1;
+    if (addr + len < addr) return 0;
+    va = addr & ~0xFFFULL;
+    last = (addr + len - 1) & ~0xFFFULL;
+    while (va <= last) {
+        if (!vmm_user_is_mapped(va)) return 0;
+        if (va + 0x1000ULL < va) return 0;
+        va += 0x1000ULL;
+    }
+    return 1;
+}
+static u64 sev_ki_user_exception_dispatcher(void)
+{
+    u64 ntdll = pe_find_module("ntdll.dll");
+    u64 va = 0;
+    if (ntdll && pe_lookup_export(ntdll, "KiUserExceptionDispatcher", &va) && va)
+        return va;
+    return 0;
+}
+int nt10_user_build_exception_frame(const EXCEPTION_RECORD *rec, const CONTEXT *ctx,
+                                    u64 *out_rip, u64 *out_rsp)
+{
+    u64 kue = sev_ki_user_exception_dispatcher();
+    u64 need = 0x4f0ULL + sizeof(EXCEPTION_RECORD);
+    u64 cand, limit;
+    if (!rec || !ctx || !out_rip || !out_rsp) return 0;
+    if (!kue) {
+        kprintf("[exc] user dispatch: ntdll!KiUserExceptionDispatcher not found\n");
+        return 0;
+    }
+    if (!sev_user_ok(ctx->Rsp, 8)) return 0;
+    cand = (ctx->Rsp - need - 0x40ULL) & ~0xFULL;
+    limit = cand > 0x4000ULL ? cand - 0x4000ULL : 0x10000ULL;
+    while (!(sev_user_ok(cand, need) && cand + need <= ctx->Rsp - 0x10ULL)) {
+        if (cand <= limit) return 0;
+        cand -= 0x10ULL;
+    }
+    memcpy((void *)cand, ctx, sizeof(CONTEXT));
+    memset((void *)(cand + sizeof(CONTEXT)), 0, 0x4f0 - sizeof(CONTEXT));
+    memcpy((void *)(cand + 0x4f0ULL), rec, sizeof(EXCEPTION_RECORD));
+    *out_rip = kue;
+    *out_rsp = cand;
+    return 1;
+}
+void nt10_user_capture_fpu(CONTEXT *ctx)
+{
+    u8 fxs[512] __attribute__((aligned(16)));
+    if (!ctx) return;
+    memset(fxs, 0, sizeof(fxs));
+    __asm__ __volatile__("fxsave64 (%0)" :: "r"(fxs) : "memory");
+    memcpy(&ctx->U, fxs, 512);
+    ctx->MxCsr = *(u32 *)(fxs + 24);
+}
+static int sev_dispatch_isr_frame(nt10_isr_frame_t *f, const EXCEPTION_RECORD *rec, CONTEXT *ctx)
+{
+    u64 rip = 0, rsp = 0;
+    if (!nt10_user_build_exception_frame(rec, ctx, &rip, &rsp)) return 0;
+    f->rip = rip;
+    f->rsp = rsp;
+    f->rflags = 0x202;
+    f->rcx = 0; f->rdx = 0; f->rax = 0;
+    /* Clear GPRs handed to KiUserExceptionDispatcher; it takes its arguments
+     * from the stack frame we just built. */
+    f->rbx = 0; f->rbp = 0; f->rsi = 0; f->rdi = 0;
+    f->r8 = 0; f->r9 = 0; f->r10 = 0; f->r11 = 0;
+    f->r12 = 0; f->r13 = 0; f->r14 = 0; f->r15 = 0;
+    return 1;
+}
+int nt10_user_exception_dispatch_isr(void *isr_frame, u64 vec, u64 err, u64 fault_addr)
+{
+    nt10_isr_frame_t *f = (nt10_isr_frame_t *)isr_frame;
+    EXCEPTION_RECORD rec;
+    CONTEXT ctx;
+    ctx_from_isr(&ctx, f);
+    ctx.ContextFlags = 0x0010001f;
+    nt10_user_capture_fpu(&ctx);
+    nt10_build_cpu_exception_record((u32)vec, err, fault_addr, f->rip, &rec);
+    kprintf("[exc] ring3 CPU vec=%u err=0x%llx code=0x%x rip=0x%llx rsp=0x%llx -> user dispatch\n",
+            (u32)vec, err, (u32)rec.ExceptionCode, f->rip, f->rsp);
+    return sev_dispatch_isr_frame(f, &rec, &ctx);
+}
+/* Windows x64 __fastfail uses INT 29h (vector 41) with ECX=fail-fast code.
+ * Kernel converts it to a first-chance noncontinuable STATUS_STACK_BUFFER_OVERRUN
+ * (0xC0000409) with ExceptionInformation[0]=fail code, matching ntoskrnl. */
+int nt10_user_exception_dispatch_fastfail(void *isr_frame, u64 fail_code)
+{
+    nt10_isr_frame_t *f = (nt10_isr_frame_t *)isr_frame;
+    EXCEPTION_RECORD rec;
+    CONTEXT ctx;
+    memset(&rec, 0, sizeof(rec));
+    rec.ExceptionCode = (i32)0xC0000409u;
+    rec.ExceptionFlags = 0x1; /* EXCEPTION_NONCONTINUABLE */
+    rec.ExceptionAddress = (void *)f->rip;
+    rec.NumberParameters = 1;
+    rec.ExceptionInformation[0] = fail_code;
+    ctx_from_isr(&ctx, f);
+    ctx.ContextFlags = 0x0010001f;
+    nt10_user_capture_fpu(&ctx);
+    kprintf("[exc] ring3 FASTFAIL vec=41 code=0x%llx rip=0x%llx rsp=0x%llx -> user dispatch\n",
+            fail_code, f->rip, f->rsp);
+    return sev_dispatch_isr_frame(f, &rec, &ctx);
+}
+
 int nt10_seh_dispatch_isr(void *isr_frame, u64 vec, u64 err, u64 fault_addr, CONTEXT *ctx)
 {
     nt10_isr_frame_t *f = (nt10_isr_frame_t *)isr_frame;

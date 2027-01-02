@@ -10,6 +10,8 @@
 extern void *memcpy(void *d, const void *s, u64 n);
 extern void *memset(void *d, int c, u64 n);
 extern void kfree(void *p);
+extern u32 nt10_rootfs_entry_count(void);
+extern int nt10_rootfs_get_entry(u32 idx, const char **name, u64 *size);
 
 #define RF_MAX_NODES 2048
 #define RF_NAME_MAX 64
@@ -1039,6 +1041,35 @@ void nt10_ramfs_init(void)
         return;
     }
     kprintf("[ramfs] ready device=\\Device\\RamFs symlink=\\??\\C: nodes_seeded\n");
+}
+
+/* Synchronise the C:\python312 directory seed with the currently mapped
+ * NT10PK01 rootfs pack. The RAMFS is created during early boot hooks, before
+ * the UEFI loader's compat_rootfs blob has been registered, so entries that
+ * only exist in rootfs.pak must be injected once the blob is available. */
+void nt10_ramfs_refresh_rootfs(void)
+{
+    if (!g_rf_ready || !g_rf_root) return;
+    rf_node_t *dir = rf_find_child(g_rf_root, "python312");
+    if (!dir) {
+        dir = rf_node_alloc(g_rf_root, "python312", 1);
+        if (dir) dir->attrs = FILE_ATTRIBUTE_DIRECTORY;
+    }
+    if (!dir) return;
+    u32 rc = nt10_rootfs_entry_count();
+    for (u32 i = 0; i < rc; i++) {
+        const char *rn = 0;
+        u64 rsz = 0;
+        if (!nt10_rootfs_get_entry(i, &rn, &rsz) || !rn || !rn[0]) continue;
+        rf_node_t *n = rf_find_child(dir, rn);
+        if (!n) {
+            n = rf_seed_file(dir, rn, 0);
+            if (n) {
+                n->size = rsz;
+                n->alloc = (rsz + 0xFFFULL) & ~0xFFFULL;
+            }
+        }
+    }
 }
 
 void nt10_ramfs_set_payload(u64 zip, u64 zipsz, u64 pth, u64 pthsz)

@@ -8,6 +8,7 @@
 #include "reactos_ws2.h"
 #include "reactos_com.h"
 #include "kernel_net_events.h"
+#include "reactos_unwind.h"
 #ifndef NULL
 #define NULL ((void *)0)
 #endif
@@ -829,6 +830,20 @@ static u64 sys_query_system_information(u64 cls, u64 buf, u64 len, u64 retlen) {
         if (!user_ptr_ok(buf, 8)) return NT_STATUS_ACCESS_VIOLATION;
         *(volatile u64 *)buf = 0;
         if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 8;
+        return NT_STATUS_SUCCESS;
+    }
+    if (cls == 0x1c) { /* SystemTimeAdjustmentInformation (12 bytes: 3 ULONG) */
+        u8 *b;
+        if (len < 0x0c) {
+            if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 0x0c;
+            return NT_STATUS_INFO_LENGTH_MISMATCH;
+        }
+        if (!user_ptr_ok(buf, 0x0c)) return NT_STATUS_ACCESS_VIOLATION;
+        b = (u8 *)buf;
+        *(volatile u32 *)(b + 0x00) = 156250; /* TimeAdjustment (100ns) */
+        *(volatile u32 *)(b + 0x04) = 156250; /* TimeIncrement (100ns) */
+        *(volatile u32 *)(b + 0x08) = 1;      /* TimeAdjustmentDisabled */
+        if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 0x0c;
         return NT_STATUS_SUCCESS;
     }
     if (cls == 1) { /* SystemProcessorInformation (12 bytes on x64) */
@@ -2258,6 +2273,14 @@ static u64 sys_query_information_file(u64 handle, u64 iosb, u64 info, u64 len, u
 static u64 sys_set_information_file(u64 handle, u64 iosb, u64 info, u64 len, u64 cls64) {
     u32 cls = (u32)cls64;
     fs_entry_t *e = fs_handle_get(handle);
+    if ((cls == 30 || cls == 61) && handle >= 1 && handle <= 64 && !io_handle_is_new(handle)) {
+        if (!info || len < 16 || !user_ptr_ok(info, 16)) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        u64 port = *(volatile u64 *)info;
+        u64 key = *(volatile u64 *)(info + 8);
+        u32 bst = nt10_kobj_iocp_bind_file(handle, port, key);
+        fs_iosb(iosb, (u64)bst, 0);
+        return (u64)bst;
+    }
     if (io_handle_is_new(handle)) {
         void *fo = nt10_io_file_from_handle(handle);
         if (!fo) return NT_STATUS_INVALID_HANDLE;
@@ -4735,6 +4758,61 @@ static u64 sys_dyn_get_module_filename(u64 hmod, u64 buf_ptr, u64 size_chars) {
     return total;
 }
 
+static u64 sys_raise_exception(u64 rec_ptr, u64 ctx_ptr, u64 first_chance)
+{
+    EXCEPTION_RECORD rec;
+    CONTEXT ctx;
+    u64 rip = 0, rsp = 0;
+    nt10_uctx_t *u;
+    if (!rec_ptr || !ctx_ptr ||
+        !user_ptr_ok(rec_ptr, sizeof(rec)) || !user_ptr_ok(ctx_ptr, sizeof(ctx)))
+        return NT_STATUS_INVALID_PARAMETER;
+    memcpy(&rec, (const void *)rec_ptr, sizeof(rec));
+    memcpy(&ctx, (const void *)ctx_ptr, sizeof(ctx));
+    kprintf("[exc] NtRaiseException code=0x%x flags=0x%x addr=0x%llx rip=0x%llx rsp=0x%llx first=%llu\n",
+            (u32)rec.ExceptionCode, rec.ExceptionFlags, (u64)rec.ExceptionAddress,
+            ctx.Rip, ctx.Rsp, first_chance);
+    if (!first_chance) {
+        kprintf("[exc] second chance unhandled code=0x%x rip=0x%llx -> terminate process\n",
+                (u32)rec.ExceptionCode, ctx.Rip);
+        qemu_exit(0xE0u | ((u32)rec.ExceptionCode & 0xFu));
+        return 0;
+    }
+    if (!nt10_user_build_exception_frame(&rec, &ctx, &rip, &rsp)) {
+        kprintf("[exc] failed to build user exception frame (stack=0x%llx)\n", ctx.Rsp);
+        return NT_STATUS_ACCESS_VIOLATION;
+    }
+    u = g_syscall_ctx_cur;
+    if (!u) return 0xC0000001ULL;
+    u->user_rip = rip;
+    u->user_rsp = rsp;
+    u->user_rflags = 0x202;
+    memset(u->saved_regs, 0, sizeof(u->saved_regs));
+    kprintf("[exc] -> KiUserExceptionDispatcher=0x%llx frame_rsp=0x%llx\n", rip, rsp);
+    return NT_STATUS_SUCCESS;
+}
+u64 g_user_ret_pending;
+u8 g_user_ret_ctx[0x4d0] __attribute__((aligned(16)));
+static u64 sys_continue_context(u64 ctx_ptr, u64 arg2, u64 arg3)
+{
+    CONTEXT ctx;
+    (void)arg2; (void)arg3;
+    if (!ctx_ptr || !user_ptr_ok(ctx_ptr, sizeof(ctx))) return NT_STATUS_INVALID_PARAMETER;
+    memcpy(&ctx, (const void *)ctx_ptr, sizeof(ctx));
+    kprintf("[exc] NtContinue -> rip=0x%llx rsp=0x%llx eflags=0x%x rax=0x%llx rdx=0x%llx\n",
+            ctx.Rip, ctx.Rsp, ctx.EFlags, ctx.Rax, ctx.Rdx);
+    /* Sanitize user-controlled selectors/flags: force ring3 CS/SS and IF=1
+     * while preserving arithmetic/condition flags. */
+    ctx.SegCs = 0x23;
+    ctx.SegSs = 0x1B;
+    ctx.EFlags = (ctx.EFlags & 0x3F7FDu) | 0x202u;
+    if (ctx.Rsp < 0x10000ULL || !user_ptr_ok(ctx.Rsp, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    if (ctx.Rip < 0x10000ULL) return NT_STATUS_ACCESS_VIOLATION;
+    memcpy(g_user_ret_ctx, &ctx, sizeof(ctx));
+    __atomic_store_n(&g_user_ret_pending, 1ULL, __ATOMIC_RELEASE);
+    return NT_STATUS_SUCCESS;
+}
+
 __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6) {
     if (g_python_mode) kprintf("[sys-trace] nr=0x%llx stage=%llu\n", nr, *(volatile u64 *)0x70030848ULL);
     /* Win32k USER/GDI service range: desktop adapter gate (not installed). */
@@ -4874,6 +4952,24 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x9c: return sys_compare_signing_levels(a1, a2);
     case 0x1b5: return sys_shutdown_system(a1);
     case 0x10f: return sys_make_permanent_object(a1);
+    case 0x92: { /* NtCancelIoFileEx(handle, ov, iosb) */
+        u64 st = 0;
+        if (a1 >= 1 && a1 <= 64) {
+            extern u32 reactos_ws2_cancel_ov(unsigned int h, u64 ov);
+            st = (u64)reactos_ws2_cancel_ov((unsigned int)a1, a2);
+        } else st = 0xC0000008ULL;
+        if (a3) fs_iosb(a3, st, 0);
+        return st;
+    }
+    case 0x5d: { /* NtCancelIoFile(handle, iosb) */
+        u64 st = 0;
+        if (a1 >= 1 && a1 <= 64) {
+            extern u32 reactos_ws2_cancel_ov(unsigned int h, u64 ov);
+            st = (u64)reactos_ws2_cancel_ov((unsigned int)a1, 0);
+        } else st = 0xC0000008ULL;
+        if (a2) fs_iosb(a2, st, 0);
+        return st;
+    }
     case 0x1e0: { /* NT10 custom: ws2_32 -> AFD bridge */
         u64 wargs[8];
         int wi;
@@ -4888,6 +4984,9 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
         for (wi = 0; wi < 8; wi++) wargs[wi] = *(volatile u64 *)(a2 + (u64)wi * 8);
         return sys_com_user((unsigned int)a1, wargs);
     }
+    case 0x167: return sys_raise_exception(a1, a2, a3); /* NtRaiseException */
+    case 0x43: return sys_continue_context(a1, a2, a3); /* NtContinue */
+    case 0x44: return sys_continue_context(a1, a2, a3); /* NtContinueEx */
     case 0x1d0: /* NtVdmControl */ return NT_STATUS_NOT_IMPLEMENTED;
     case 0xf0: /* NtFreezeTransactions */ return NT_STATUS_NOT_IMPLEMENTED;
     case 0x1c3: /* NtThawTransactions */ return NT_STATUS_NOT_IMPLEMENTED;

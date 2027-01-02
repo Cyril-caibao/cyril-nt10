@@ -214,6 +214,16 @@ void isr_dispatch(void *frame_ptr) {
         sched_tick();     /* preemptive round-robin scheduler */
         return;
     }
+    if (vec == 41) {
+        /* Windows x64 __fastfail: INT 29h (vector 41), ECX = fail-fast code. */
+        if ((f->cs & 3) == 3) {
+            extern int nt10_user_exception_dispatch_fastfail(void *isr_frame, u64 fail_code);
+            if (nt10_user_exception_dispatch_fastfail(frame_ptr, f->rcx)) return;
+        }
+        kprintf("NT10_FASTFAIL ring0 rip=0x%llx code=0x%llx\n", f->rip, f->rcx);
+        qemu_exit(0x90u);
+        return;
+    }
     if (vec >= 33 && vec < 48) {
         /* Other PIC IRQs are masked in this milestone. */
         pic_eoi(vec - 32);
@@ -238,8 +248,11 @@ void isr_dispatch(void *frame_ptr) {
         return;
     }
 
-    /* User-mode faults are reported as user exceptions, not kernel bugchecks. */
+    /* User-mode faults: deliver first-chance exception to ntdll dispatcher. */
     if ((f->cs & 3) == 3) {
+        extern int nt10_user_exception_dispatch_isr(void *isr_frame, u64 vec, u64 err, u64 fault_addr);
+        if (nt10_user_exception_dispatch_isr(frame_ptr, vec, f->err, (vec == 14) ? read_cr2() : 0))
+            return;
         console_puts("\n[user] USER-MODE EXCEPTION (ring3) \n");
         kprintf("  vector=%u err=0x%llx rip=0x%llx rsp=0x%llx cs=0x%llx rflags=0x%llx\n",
                 (u64)vec, f->err, f->rip, f->rsp, f->cs, f->rflags);

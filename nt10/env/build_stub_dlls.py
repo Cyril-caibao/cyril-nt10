@@ -197,9 +197,8 @@ X int setsockopt(u64 s, int level, int optname, const char *optval, int optlen) 
     return (int)(long long)ws2_call(17, s, (u32)level, (u32)optname, (u64)optval, (u32)optlen, 0,0,0);
 }
 X int getsockopt(u64 s, int level, int optname, char *optval, int *optlen) {
-    u64 len = optlen ? (u32)*optlen : 4;
     if (optlen) *optlen = 4;
-    return (int)(long long)ws2_call(18, s, (u32)level, (u32)optname, (u64)optval, len, 0,0,0);
+    return (int)(long long)ws2_call(18, s, (u32)level, (u32)optname, (u64)optval, (u64)optlen, 0,0,0);
 }
 X int getsockname(u64 s, void *name, void *namelen) {
     u64 ip = 0, port = 0;
@@ -215,9 +214,106 @@ X int getpeername(u64 s, void *name, void *namelen) {
     if (name) { fill_sockaddr((u8 *)name, ip, port); if (namelen) *(int *)namelen = 16; }
     return 0;
 }
+X u64 AcceptEx(u64 s, u64 as, void *buf, u32 recvlen, u32 locallen, u32 remoteLen, u32 *bytes, void *ov) {
+    (void)s; (void)as; (void)buf; (void)recvlen; (void)locallen; (void)remoteLen; (void)bytes; (void)ov;
+    WSASetLastError(10022); return 0;
+}
+X u64 ConnectEx(u64 s, const void *name, int namelen, void *sendbuf, u32 sendlen, u32 *sent, void *ov) {
+    (void)s; (void)name; (void)namelen; (void)sendbuf; (void)sendlen; (void)sent; (void)ov;
+    WSASetLastError(10022); return 0;
+}
+X u64 DisconnectEx(u64 s, void *ov, u32 flags, u32 reserved) {
+    (void)s; (void)ov; (void)flags; (void)reserved;
+    WSASetLastError(10022); return 0;
+}
+X u64 TransmitFile(u64 s, u64 hfile, u32 low, u32 high, void *ov, void *bufs, u32 flags) {
+    (void)s; (void)hfile; (void)low; (void)high; (void)ov; (void)bufs; (void)flags;
+    WSASetLastError(10022); return 0;
+}
+X void GetAcceptExSockaddrs(void *buf, u32 recvlen, u32 locallen, u32 remoteLen, void **laddr, int *laddrlen, void **raddr, int *raddrlen) {
+    (void)buf; (void)recvlen; (void)locallen; (void)remoteLen;
+    if (laddr) *laddr = buf; if (laddrlen) *laddrlen = 16;
+    if (raddr) *raddr = buf; if (raddrlen) *raddrlen = 16;
+}
+X u64 WSASend(u64 s, const void *bufs, u32 count, u32 *sent, u32 flags, void *ov, u64 completion) {
+    (void)completion;
+    if (!bufs || count < 1) { WSASetLastError(10022); return (u64)-1; }
+    const u8 *b = (const u8 *)bufs;
+    u64 bufptr = *(const u64 *)(b + 8);
+    u32 buflen = *(const u32 *)(b + 0);
+    int r = (int)(long long)ws2_call(7, s, bufptr, buflen, flags, (u64)ov, 0,0,0);
+    if (r < 0) return (u64)-1;
+    if (sent) *sent = (u32)r;
+    return 0;
+}
+X u64 WSASendTo(u64 s, const void *bufs, u32 count, u32 *sent, u32 flags, const void *to, int tolen, void *ov, u64 completion) {
+    (void)ov; (void)completion;
+    u64 ip = 0, port = 0;
+    if (!parse_sockaddr(to, tolen, &ip, &port)) { WSASetLastError(10047); return (u64)-1; }
+    const u8 *b = (const u8 *)bufs;
+    u64 bufptr = b ? *(const u64 *)(b + 8) : 0;
+    u32 buflen = b ? *(const u32 *)(b + 0) : 0;
+    int r = (int)(long long)ws2_call(9, s, bufptr, buflen, ip, port, flags, 0, 0);
+    if (r < 0) return (u64)-1;
+    if (sent) *sent = (u32)r;
+    return 0;
+}
+X u64 WSARecv(u64 s, void *bufs, u32 count, u32 *recvd, u32 *flags, void *ov, u64 completion) {
+    (void)completion;
+    if (!bufs || count < 1) { WSASetLastError(10022); return (u64)-1; }
+    u8 *b = (u8 *)bufs;
+    u64 bufptr = *(u64 *)(b + 8);
+    u32 buflen = *(u32 *)(b + 0);
+    u32 fl = flags ? *flags : 0;
+    int r = (int)(long long)ws2_call(8, s, bufptr, buflen, fl, (u64)ov, 0,0,0);
+    if (r < 0) return (u64)-1;
+    if (recvd) *recvd = (u32)r;
+    return 0;
+}
+X u64 WSARecvFrom(u64 s, void *bufs, u32 count, u32 *recvd, u32 *flags, void *from, int *fromlen, void *ov, u64 completion) {
+    (void)ov; (void)completion;
+    u64 ip = 0, port = 0;
+    u8 *b = (u8 *)bufs;
+    u64 bufptr = b ? *(u64 *)(b + 8) : 0;
+    u32 buflen = b ? *(u32 *)(b + 0) : 0;
+    u32 fl = flags ? *flags : 0;
+    int r = (int)(long long)ws2_call(10, s, bufptr, buflen, fl, (u64)&ip, (u64)&port, 0, 0);
+    if (r < 0) return (u64)-1;
+    if (recvd) *recvd = (u32)r;
+    if (from) { fill_sockaddr((u8 *)from, ip, port); if (fromlen) *fromlen = 16; }
+    return 0;
+}
+X int WSAConnect(u64 s, const void *name, int namelen, void *callerid, void *calldata, void *sqos, void *gqos) {
+    u64 ip = 0, port = 0;
+    (void)callerid; (void)calldata; (void)sqos; (void)gqos;
+    if (!parse_sockaddr(name, namelen, &ip, &port)) { WSASetLastError(10047); return -1; }
+    return (int)(long long)ws2_call(6, s, ip, port, 0,0,0,0,0);
+}
+X int WSAStringToAddressW(const void *addr, int family, void *info, void *out, int *outlen) {
+    (void)addr; (void)family; (void)info; (void)out; (void)outlen;
+    WSASetLastError(10047); return -1;
+}
 X int WSAIoctl(u64 s, u32 code, void *inbuf, u32 inlen, void *outbuf, u32 outlen, u32 *ret, void *over, void *comp) {
-    (void)s; (void)code; (void)inbuf; (void)inlen; (void)outbuf; (void)outlen; (void)ret; (void)over; (void)comp;
-    WSASetLastError(10022); return -1;
+    typedef struct { u32 d1; u16 d2; u16 d3; u8 d4[8]; } WGUID;
+    static const WGUID g_accept = {0xb5367df1u, 0xcbacu, 0x11cfu, {0x95,0xca,0x00,0x80,0x5f,0x48,0xa1,0x92}};
+    static const WGUID g_connect = {0x25a207b9u, 0xddf3u, 0x4660u, {0x8e,0x58,0x76,0xe9,0xc2,0x63,0xc5,0x42}};
+    static const WGUID g_disconnect = {0x7fda2e11u, 0x8630u, 0x436fu, {0xa0,0x31,0xee,0xf5,0x36,0xa5,0x7f,0x99}};
+    static const WGUID g_transmit = {0xb5367df0u, 0xcbacu, 0x11cfu, {0x95,0xca,0x00,0x80,0x5f,0x48,0xa1,0x92}};
+    static const WGUID g_getaddrs = {0xb5367df2u, 0xcbacu, 0x11cfu, {0x95,0xca,0x00,0x80,0x5f,0x48,0xa1,0x92}};
+    (void)over; (void)comp;
+    if (code == 0xC8000006u && inbuf && inlen >= 16 && outbuf && outlen >= 8) {
+        const WGUID *g = (const WGUID *)inbuf;
+        void *fp = 0;
+        if (g->d1 == g_accept.d1 && g->d2 == g_accept.d2 && g->d3 == g_accept.d3) fp = (void *)&AcceptEx;
+        else if (g->d1 == g_connect.d1 && g->d2 == g_connect.d2 && g->d3 == g_connect.d3) fp = (void *)&ConnectEx;
+        else if (g->d1 == g_disconnect.d1 && g->d2 == g_disconnect.d2 && g->d3 == g_disconnect.d3) fp = (void *)&DisconnectEx;
+        else if (g->d1 == g_transmit.d1 && g->d2 == g_transmit.d2 && g->d3 == g_transmit.d3) fp = (void *)&TransmitFile;
+        else if (g->d1 == g_getaddrs.d1 && g->d2 == g_getaddrs.d2 && g->d3 == g_getaddrs.d3) fp = (void *)&GetAcceptExSockaddrs;
+        if (fp) { *(void **)outbuf = fp; if (ret) *ret = 8; WSASetLastError(0); return 0; }
+    }
+    int r = (int)(long long)ws2_call(21, s, (u32)code, (u64)inbuf, (u32)inlen, (u64)outbuf, (u32)outlen, (u64)ret, 0);
+    if (r < 0) WSASetLastError(10022);
+    return r;
 }
 X int WSADuplicateSocketW(u64 s, u32 pid, void *info) { (void)s; (void)pid; (void)info; WSASetLastError(10038); return -1; }
 X int __WSAFDIsSet(u64 s, void *fds) {
@@ -848,6 +944,8 @@ WS2_ORD = {
     'WSAStartup':115,'WSACleanup':116,'WSASocketW':121,'__WSAFDIsSet':151,
     'freeaddrinfo':191,'getaddrinfo':192,'getnameinfo':193,'inet_ntop':194,'inet_pton':195,
     'InetPtonW':300,'InetNtopW':301,
+    'AcceptEx':500,'ConnectEx':501,'DisconnectEx':502,'TransmitFile':503,'GetAcceptExSockaddrs':504,
+    'WSASend':505,'WSASendTo':506,'WSARecv':507,'WSARecvFrom':508,'WSAConnect':509,'WSAStringToAddressW':510,
 }
 ORDERS = {
     'ws2_32.dll': WS2_ORD,

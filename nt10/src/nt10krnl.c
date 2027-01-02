@@ -570,6 +570,7 @@ __declspec(dllexport) __declspec(code_seg("PAGELK")) u64 KiSystemStartup(NT10_BO
         ps_set_cmdline_override((const char *)bi->compat_cmdline, bi->compat_cmdline_size);
     }
     nt10_set_rootfs_blob(bi->compat_rootfs, bi->compat_rootfs_size);
+    { extern void nt10_ramfs_refresh_rootfs(void); nt10_ramfs_refresh_rootfs(); }
     {
         extern int reactos_edge_loader_selftest(void);
         g_failures += reactos_edge_loader_selftest();

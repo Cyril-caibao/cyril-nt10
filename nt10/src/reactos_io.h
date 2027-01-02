@@ -705,6 +705,7 @@ NT10_IO_API NTSTATUS nt10_io_path_to_device(const char *low_path, PDEVICE_OBJECT
 /* ---- RAMFS driver (reactos_ramfs.c) ---- */
 NT10_IO_API void nt10_ramfs_init(void);
 NT10_IO_API void nt10_ramfs_set_payload(u64 zip, u64 zipsz, u64 pth, u64 pthsz);
+NT10_IO_API void nt10_ramfs_refresh_rootfs(void);
 NT10_IO_API void nt10_ramfs_set_tree(const u8 *tree, u64 treesz);
 
 /* ---- tests (reactos_io_selftest.c) ---- */
