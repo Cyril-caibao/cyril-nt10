@@ -408,7 +408,7 @@
   "nt10krnl": {
     "path": "build/pe10/nt10krnl.exe",
     "size": 4137104,
-    "sha256": "d9879d8e00733e61abe88e982d3675e2233fed8d817818984d2ee1da2a0e4727",
+    "sha256": "bea511c28bb8993a98d1b792b34c7c81b612a9b74cc4eef1dd7e448678bdf418",
     "dos": {
       "e_magic": "0x5a4d",
       "e_lfanew": "0x110"
@@ -439,7 +439,7 @@
       "MinorSubsystemVersion": 0,
       "SizeOfImage": "0xc94000",
       "SizeOfHeaders": "0x800",
-      "CheckSum": "0x3f36c8",
+      "CheckSum": "0x3f5e95",
       "Subsystem": 1,
       "DllCharacteristics": "0x4160",
       "NumberOfRvaAndSizes": 16
@@ -640,7 +640,7 @@
       {
         "name": ".rsrc",
         "va": "0x7db000",
-        "vsize": "0x6c0",
+        "vsize": "0x6c8",
         "raw": "0x3c6000",
         "rawsize": "0x800",
         "chars": "0x42000040"
@@ -717,7 +717,7 @@
       },
       "2": {
         "rva": "0x7db000",
-        "size": "0x6c0"
+        "size": "0x6c8"
       },
       "3": {
         "rva": "0x79f000",

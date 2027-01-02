@@ -71,10 +71,10 @@ loader: jumping to entry 0x000000003b2a541a
 [compat10] INITKDBG=0x4b443130 MINIEX-probe=0x4e54317f dispatch=9179
 
 [irq] enabling interrupts and testing PIT...
-[test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=8)
+[test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5008695/6647799 main=6285056 stacks=3b6a1c40/3b6a5c40
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5845088/5915567 main=9699840 stacks=3b6a1c40/3b6a5c40
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -127,7 +127,7 @@ loader: jumping to entry 0x000000003b2a541a
 [reactos-port] RTL LZNT1 compress/decompress/fragment (ws=0x8010) : PASS
 [reactos-port] executive/I-O work queues async worker threads (ex/io dispatch) : PASS
 [reactos-port] KEVENT blocking wait/wake + notification/sync auto-reset + timeout : PASS
-[reactos-port] LDR PE resources + RtlFindMessage (type=11 count=1 size=444) : PASS
+[reactos-port] LDR PE resources + RtlFindMessage (type=11 count=1 size=456) : PASS
 [reactos-port] RTL range list (add/conflict/shared/available/find/iter/copy/invert/merge) : PASS
 [reactos-port] RTL large integer arithmetic (add/sub/mul/div/shift/magic divide) : PASS
 [reactos-port] RTL NtStatus->Win32 error table (1000+ mappings, last-error, error mode) : PASS
@@ -286,7 +286,7 @@ loader: jumping to entry 0x000000003b2a541a
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 [ps] cmdline.txt absent -> built-in python command
 
-[result] kernel selftest failures=0 total_ticks=170
+[result] kernel selftest failures=0 total_ticks=179
 
 [python] boot flag set: attempting original python.exe entry
 [heapdbg] skip gSharedHeap seed (compact user32 @0x200d00000)
@@ -351,7 +351,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0xf stage=0
 [sys-trace] nr=0xf stage=0
 [sys-trace] nr=0x31 stage=1
-[qpc] ptr=0x7001feb0 freq=0x0 ticks=171 -> 17100000
+[qpc] ptr=0x7001feb0 freq=0x0 ticks=182 -> 18200000
 [sys-trace] nr=0x1f5 stage=1
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=1
@@ -381,7 +381,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x49 stage=1
 [sys-trace] nr=0x49 stage=1
 [sys-trace] nr=0x31 stage=1
-[qpc] ptr=0x7001fe20 freq=0x0 ticks=173 -> 17300000
+[qpc] ptr=0x7001fe20 freq=0x0 ticks=184 -> 18400000
 [sys-trace] nr=0x48 stage=2
 [sys-trace] nr=0xca stage=2
 [syscall] unhandled nr=0xca args=0x501d3f20,0x1,0x0,0x0,0x7001fc30,0x38000038 -> STATUS_NOT_IMPLEMENTED
@@ -411,7 +411,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x1f8 stage=2
 [dynload] GetModuleHandleExW(flags=0x5, addr=0x200808690) -> 0x200800000 OK
 [sys-trace] nr=0x31 stage=29
-[qpc] ptr=0x7001fe80 freq=0x0 ticks=173 -> 17300000
+[qpc] ptr=0x7001fe80 freq=0x0 ticks=185 -> 18500000
 [sys-trace] nr=0x19 stage=30
 [qip] class=0x24 len=0x4 -> 0 (stage=30)
 [sys-trace] nr=0x48 stage=30
@@ -445,7 +445,7 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x8,0x0 -> STATUS_NOT_IMPLEMENTED
 [sys-trace] nr=0xf stage=30
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001fe80 freq=0x0 ticks=174 -> 17400000
+[qpc] ptr=0x7001fe80 freq=0x0 ticks=186 -> 18600000
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0xca stage=31
 [syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x70,0x0 -> STATUS_NOT_IMPLEMENTED
@@ -461,7 +461,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x100 stage=31
 [syscall] NtInitializeNlsFiles (#0x100) -> base=0x6f000000 locale=0x409 size=0xc2276
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001fea0 freq=0x0 ticks=174 -> 17400000
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=187 -> 18700000
 [sys-trace] nr=0x1f5 stage=31
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=31
@@ -511,7 +511,7 @@ loader: jumping to entry 0x000000003b2a541a
 [dynload] wraw=43,3a,5c,50,79,74,68,6f
 [dynload] LoadLibraryW("C:\Python312\hostfxr.dll") -> 0x201400000
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001fad0 freq=0x0 ticks=176 -> 17600000
+[qpc] ptr=0x7001fad0 freq=0x0 ticks=188 -> 18800000
 [sys-trace] nr=0x1f5 stage=31
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=31
@@ -765,7 +765,7 @@ loader: jumping to entry 0x000000003b2a541a
 [dynload] wraw=43,3a,5c,50,79,74,68,6f
 [dynload] LoadLibraryW("C:\Python312\hostpolicy.dll") -> 0x201500000
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001f570 freq=0x0 ticks=181 -> 18100000
+[qpc] ptr=0x7001f570 freq=0x0 ticks=197 -> 19700000
 [sys-trace] nr=0x1f5 stage=31
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=31
@@ -1174,7 +1174,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] TLSCB_OK 201600000 1 20175fd80
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=62
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001f2d0 freq=0x0 ticks=189 -> 18900000
+[qpc] ptr=0x7001f2d0 freq=0x0 ticks=211 -> 21100000
 [sys-trace] nr=0x1f5 stage=31
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=31
@@ -1483,7 +1483,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] HEAPALLOC_OK 501d0000 18 501197a0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=68
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001f150 freq=0x0 ticks=191 -> 19100000
+[qpc] ptr=0x7001f150 freq=0x0 ticks=216 -> 21600000
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x20175dd00 size=0xe0 new=0x40 old=0x40
 [sys-trace] nr=0xdc stage=31
@@ -1500,7 +1500,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] HEAPALLOC_OK 501d0000 50 50206410
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=68
 [sys-trace] nr=0xdc stage=31
-[r3] CG_HS 10000 50206c50 1a1a6a200
+[r3] CG_HS 10000 50206c50 1a1a7c200
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=62
 [sys-trace] nr=0xdc stage=31
 [r3] HEAPALLOC_OK 501d0000 10 501198a0
@@ -1609,7 +1609,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] SYSINFO_FILL 7001eef0 10000 1
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=60
 [sys-trace] nr=0x23 stage=31
-[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x1a1a70000 cls=0x0 buf=0x7001ef90 len=0x30
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x1a1a80000 cls=0x0 buf=0x7001ef90 len=0x30
 [sys-trace] nr=0x23 stage=31
 [qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x181b00000 cls=0x0 buf=0x7001ef90 len=0x30
 [sys-trace] nr=0xdc stage=31
@@ -1725,7 +1725,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001f080 freq=0x0 ticks=195 -> 19500000
+[qpc] ptr=0x7001f080 freq=0x0 ticks=223 -> 22300000
 [sys-trace] nr=0x23 stage=31
 [qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x7001f060 cls=0x0 buf=0x7001f060 len=0x30
 [syscall] NtQueryVirtualMemory (#0x23): base=0x7001f000 state=0x1000 protect=0x4 region=0x1000
@@ -1816,7 +1816,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001eff0 freq=0x0 ticks=197 -> 19700000
+[qpc] ptr=0x7001eff0 freq=0x0 ticks=226 -> 22600000
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x204000000 size=0x1000 ret=0x0
 [a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
@@ -2325,7 +2325,7 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53404000 size=0x4000 ret=0x200d179f0
 [a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001e0f0 freq=0x0 ticks=225 -> 22500000
+[qpc] ptr=0x7001e0f0 freq=0x0 ticks=264 -> 26400000
 [sys-trace] nr=0x1f6 stage=31
 [dynload] GetModuleFileNameW(0x201600000) -> "C:\Python312\coreclr.dll" (24 chars)
 [sys-trace] nr=0x1f0 stage=31
@@ -2336,7 +2336,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] TLSCB_OK 201b00000 0 201c041c0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=62
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001d6c0 freq=0x0 ticks=225 -> 22500000
+[qpc] ptr=0x7001d6c0 freq=0x0 ticks=265 -> 26500000
 [sys-trace] nr=0x1f5 stage=31
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=31
@@ -2376,11 +2376,11 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52408000 size=0x2000 ret=0x5306c0a2
 [a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001e0f0 freq=0x0 ticks=240 -> 24000000
+[qpc] ptr=0x7001e0f0 freq=0x0 ticks=282 -> 28200000
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001e0f0 freq=0x0 ticks=240 -> 24000000
+[qpc] ptr=0x7001e0f0 freq=0x0 ticks=282 -> 28200000
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001e0f0 freq=0x0 ticks=241 -> 24100000
+[qpc] ptr=0x7001e0f0 freq=0x0 ticks=283 -> 28300000
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5240a000 size=0x1000 ret=0x30
 [a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
@@ -2512,7 +2512,7 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53b04000 size=0x1000 ret=0x205000005
 [a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001e0b0 freq=0x0 ticks=247 -> 24700000
+[qpc] ptr=0x7001e0b0 freq=0x0 ticks=292 -> 29200000
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5360e000 size=0x1000 ret=0x7001c298
 [a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
@@ -2583,11 +2583,11 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d0a000 size=0x1000 ret=0x7001a068
 [a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001e0b0 freq=0x0 ticks=252 -> 25200000
+[qpc] ptr=0x7001e0b0 freq=0x0 ticks=299 -> 29900000
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001dec0 freq=0x0 ticks=252 -> 25200000
+[qpc] ptr=0x7001dec0 freq=0x0 ticks=299 -> 29900000
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001dec0 freq=0x0 ticks=252 -> 25200000
+[qpc] ptr=0x7001dec0 freq=0x0 ticks=299 -> 29900000
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d0b000 size=0x1000 ret=0x20162ec94
 [a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
@@ -3602,7 +3602,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] RAISE_STK5 2016718d1 504159c0 201707de3
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=80
 [sys-trace] nr=0xdc stage=31
-[r3] RAISE_STK6 5 50116c80 f1b500000001
+[r3] RAISE_STK6 5 50116c80 607500000001
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=70
 [sys-trace] nr=0xdc stage=31
 [r3] RAISE_STK7 200000000 0 2048078a8
@@ -3670,7 +3670,7 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=80
 [sys-trace] nr=0x167 stage=31
 [raise] NtRaiseException code=0xe0434352 addr=0x20032cf19 first=0 ctx=0x7001eb60
-[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=3762504530, ticks_while_CPL3=94 rip=0x200d0aee5 ret=0x201500000
+[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=3762504530, ticks_while_CPL3=143 rip=0x200d0aee5 ret=0x201500000
   dllmain ret: kb=c0000000 ucrt=1 bcrypt=1 vcrt=0 vcrt1=0 py=0
   user stack trace (from rsp=0x7001ea58):
   raw rsp[0..31]: 201500000 0 0 0 0 0 0 e0434352 200d0a9fc 201452b1c 201400000 201452bd0 201400000 0 0 0 7001f078 0 0 0 7001eb60 7001f1c0 200051161 4000 200051241 0 7001f060 0 7001eb60 7001eb60 7001f080 7001f078

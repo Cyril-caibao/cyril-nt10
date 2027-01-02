@@ -20,7 +20,7 @@ loader: OS version         = 10
 loader: Image version      = 10
 loader: Subsystem version  = 10
 loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
-loader: .reloc RVA/size    = 0x0000634c007dc000
+loader: .reloc RVA/size    = 0x00006350007dc000
 loader: allocated image    = 0x000000001c613000
 loader: reloc delta        = 0xfffffffedc613000
 loader: relocations applied= 12338
@@ -30,7 +30,7 @@ loader: compat java.exe bytes = 60120
 loader: compat jvm.dll bytes = 13851864
 loader: compat modules.pak bytes = 21894984
 loader: compat modules.pak addr  = 0x0000000019d0f000
-loader: compat rootfs.pak bytes = 10580902
+loader: compat rootfs.pak bytes = 14381888
 loader: compat python312.zip bytes = 23227178
 loader: compat python312._pth bytes = 80
 loader: compat locale.nls bytes = 795254
@@ -58,9 +58,9 @@ loader: jumping to entry 0x000000001c61641a
 [test] exception #BP (int3) : PASS
 
 [mm] initializing PMM/VMM/heap...
-[mm] PMM: UEFI map entries=125, conventional ranges=8 (367 MiB)
-[mm] PMM: managed free=93834 pages (366 MiB), kernel [0x1c613000..0x1d2a7000)
-[test] PMM alloc/free/contiguous-4 : PASS - free=93834 pages, alloc4=0x101000, count-restored=yes
+[mm] PMM: UEFI map entries=125, conventional ranges=8 (363 MiB)
+[mm] PMM: managed free=92906 pages (362 MiB), kernel [0x1c613000..0x1d2a7000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=92906 pages, alloc4=0x101000, count-restored=yes
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + 4 GiB direct map @ 0xffff800000000000
 [mm] VMM: direct-map alias check @0x1c613000: low=0x100785a4d high=0x100785a4d -> PASS
@@ -76,7 +76,7 @@ loader: jumping to entry 0x000000001c61641a
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=3394707/3668110 main=8393984 stacks=1ca12c40/1ca16c40
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5735136/5887703 main=9384960 stacks=1ca12c40/1ca16c40
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -358,27 +358,51 @@ loader: jumping to entry 0x000000001c61641a
 [imports] python312.dll SUMMARY: dlls=19 present=19 missing=0 | funcs=361 resolved=361 missing=0
 [imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
 [dll] loader hooks provided by pe.c dynamic trampolines (merged)
-[rootfs] mapped 0x192f7000/10580902 entries=26
-[edge-dll] msedge_elf.dll not in rootfs -> SKIP
-[fs] python312.zip=0x17cd0000/23227178 python312._pth=0x1e9e1000/80 tree=0x0/0 (io/ramfs payload updated)
+[rootfs] mapped 0x18f57000/14381888 entries=27
+[dynload] msedge_elf.dll : mapped @0x240000000 image=0x3cd000 relocs=6330
+[bind] msedge_elf.dll!GetModuleHandleExW IAT=0x240335128 -> dynapi=0x7ff500c0
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 226/226 resolved
+[imports]   ntdll.dll [loaded -> ntdll.dll] : 12/12 resolved
+[imports]     missing api-ms-win-core-winrt-error-l1-1-1.dll!RoOriginateLanguageException
+[imports]   api-ms-win-core-winrt-error-l1-1-1.dll [loaded -> KernelBase.dll] : 1/1 resolved
+[imports] msedge_elf.dll SUMMARY: dlls=3 present=3 missing=0 | funcs=239 resolved=239 missing=0
+[imports] msedge_elf.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports]   delay ADVAPI32.dll -> ADVAPI32.dll : target=found
+[imports]   delay dbghelp.dll -> dbghelp.dll : target=missing
+[imports]   delay ole32.dll -> ole32.dll : target=found
+[imports]   delay VERSION.dll -> VERSION.dll : target=found
+[imports]   delay api-ms-win-core-winrt-l1-1-0.dll -> KernelBase.dll : target=found
+[imports] dlgtrace tag=msedge_elf.dll dll=USER32.dll fn=RegisterClassExW ok=1 va=0x2009072c0 slot=0x24036dab8
+[imports]   delay USER32.dll -> USER32.dll : target=found
+[imports]   delay api-ms-win-core-winrt-string-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay WINMM.dll -> WINMM.dll : target=missing
+[imports]   delay SHELL32.dll -> SHELL32.dll : target=missing
+[imports]   delay SHLWAPI.dll -> SHLWAPI.dll : target=missing
+[imports]   delay OLEAUT32.dll -> OLEAUT32.dll : target=found
+[imports]   delay api-ms-win-core-synch-l1-2-0.dll -> KernelBase.dll : target=found
+[imports]   delay USERENV.dll -> USERENV.dll : target=missing
+[imports] msedge_elf.dll DELAY_IMPORTS: total=109 resolved=81 stub=28
+[edge-dll] real msedge_elf.dll (3800904 B) mapped @0x240000000, PE exports bound : PASS
+[fs] python312.zip=0x17930000/23227178 python312._pth=0x1e9e1000/80 tree=0x0/0 (io/ramfs payload updated)
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 [ps] cmdline.txt absent -> built-in python command
 
-[result] kernel selftest failures=0 total_ticks=197
+[result] kernel selftest failures=0 total_ticks=202
 
 [r3] launching native ring3 syscall test (Windows 19045 syscall numbers)...
 [r3] PE64 test mapped @0x60000000 entry=0x60001000 image=0x5000 sections=4 relocs=4 (preferred=0x140000000)
 [r3] user stack 0x40002000..0x40007000 (U=1), RSP=0x40006000
 [ps] ntdll LdrpImageEntry=0x7ffd0100 (python.exe)
-[ps] RtlPcToFileHeader ranges: count=34 first=180000000 size=1a000
-[ps] ntdll LdrpHashTable@0x20016c140 initialized (34 entries inserted)
-[ps] PEB.Ldr=0x7ffd0000 (34 modules, LDR_DATA_TABLE_ENTRY)
+[ps] RtlPcToFileHeader ranges: count=35 first=180000000 size=1a000
+[ps] ntdll LdrpHashTable@0x20016c140 initialized (35 entries inserted)
+[ps] PEB.Ldr=0x7ffd0000 (35 modules, LDR_DATA_TABLE_ENTRY)
 [ps] PEB.ApiSetMap=0x7ffb0000 (entries=276, hashFactor=65599, v6)
 [ps] KernelBase seStaticServerData -> 0x7ff70000 (zeroed)
 [ps] TLS[0] python312.dll idxva=0x1905ed08c raw=24 zero=0 block=0x7e000000
 [ps] TLS[1] KernelBase.dll idxva=0x2005b7ba8 raw=8 zero=0 block=0x7e001000
 [ps] TLS[2] msvcrt.dll idxva=0x200e94d30 raw=8 zero=0 block=0x7e002000
-[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (3 static TLS modules)
+[ps] TLS[3] msedge_elf.dll idxva=0x24036dbe8 raw=704 zero=0 block=0x7e003000
+[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (4 static TLS modules)
 [ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
 [ps] heap manager globals: lock=0x20016ace0 processHeaps=0x20016ad40
 [ps] environment block @0x7ff92400 (1014 bytes)

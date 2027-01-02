@@ -20,7 +20,7 @@ loader: OS version         = 10
 loader: Image version      = 10
 loader: Subsystem version  = 10
 loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
-loader: .reloc RVA/size    = 0x0000634c007dc000
+loader: .reloc RVA/size    = 0x00006350007dc000
 loader: allocated image    = 0x000000003b36c000
 loader: reloc delta        = 0xfffffffefb36c000
 loader: relocations applied= 12338
@@ -74,7 +74,7 @@ loader: jumping to entry 0x000000003b36f41a
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5771805/5805431 main=9565696 stacks=3b76bc40/3b76fc40
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5518562/5659929 main=9303552 stacks=3b76bc40/3b76fc40
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -327,7 +327,7 @@ loader: jumping to entry 0x000000003b36f41a
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 [ps] cmdline.txt blob=0x223e8000/95 text="C:\compat\msedge.exe" --no-sandbox --single-process --disable-gpu --in-process-gpu about:blank
 
-[result] kernel selftest failures=0 total_ticks=422
+[result] kernel selftest failures=0 total_ticks=432
 
 [python] boot flag set: attempting original python.exe entry
 [heapdbg] skip gSharedHeap seed (compact user32 @0x200900000)
@@ -394,7 +394,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0xf stage=0
 [sys-trace] nr=0xf stage=0
 [sys-trace] nr=0x31 stage=1
-[qpc] ptr=0x7001feb0 freq=0x0 ticks=425 -> 42500000
+[qpc] ptr=0x7001feb0 freq=0x0 ticks=435 -> 43500000
 [sys-trace] nr=0x1f5 stage=1
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=1
@@ -424,7 +424,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x49 stage=1
 [sys-trace] nr=0x49 stage=1
 [sys-trace] nr=0x31 stage=1
-[qpc] ptr=0x7001fe20 freq=0x0 ticks=427 -> 42700000
+[qpc] ptr=0x7001fe20 freq=0x0 ticks=436 -> 43600000
 [sys-trace] nr=0x48 stage=2
 [sys-trace] nr=0xca stage=2
 [syscall] unhandled nr=0xca args=0x501d3f20,0x1,0x0,0x0,0x7001fc30,0x38000038 -> STATUS_NOT_IMPLEMENTED
@@ -454,7 +454,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x1f8 stage=2
 [dynload] GetModuleHandleExW(flags=0x5, addr=0x200808690) -> 0x200800000 OK
 [sys-trace] nr=0x31 stage=3
-[qpc] ptr=0x7001fea0 freq=0x0 ticks=428 -> 42800000
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=438 -> 43800000
 [sys-trace] nr=0x1f0 stage=3
 [dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") ptr=0x2010145d0 rip=0x7ff5000a ret=0x20100572f
 [dynload] wraw=61,70,69,20000002d,6d,73,2d,77
@@ -476,7 +476,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x1f1 stage=3
 [dynload] GetProcAddress(0x200200000, "FlsSetValue") -> 0x20021ca50 OK
 [sys-trace] nr=0x31 stage=4
-[qpc] ptr=0x7001fea0 freq=0x0 ticks=428 -> 42800000
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=438 -> 43800000
 [sys-trace] nr=0x1f0 stage=4
 [dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") ptr=0x2011052d8 rip=0x7ff5000a ret=0x2011034bf
 [dynload] wraw=61,70,69,20000002d,6d,73,2d,77
@@ -498,7 +498,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x1f1 stage=4
 [dynload] GetProcAddress(0x200200000, "FlsSetValue") -> 0x20021ca50 OK
 [sys-trace] nr=0x31 stage=29
-[qpc] ptr=0x7001fe80 freq=0x0 ticks=429 -> 42900000
+[qpc] ptr=0x7001fe80 freq=0x0 ticks=439 -> 43900000
 [sys-trace] nr=0x19 stage=30
 [qip] class=0x24 len=0x4 -> 0 (stage=30)
 [sys-trace] nr=0x48 stage=30
@@ -532,7 +532,7 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x8,0x0 -> STATUS_NOT_IMPLEMENTED
 [sys-trace] nr=0xf stage=30
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001fe80 freq=0x0 ticks=430 -> 43000000
+[qpc] ptr=0x7001fe80 freq=0x0 ticks=440 -> 44000000
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0xca stage=31
 [syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x70,0x0 -> STATUS_NOT_IMPLEMENTED
@@ -546,9 +546,9 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x501d92a0,0x0 -> STATUS_NOT_IMPLEMENTED
 [sys-trace] nr=0xf stage=31
 [sys-trace] nr=0x31 stage=32
-[qpc] ptr=0x7001feb0 freq=0x0 ticks=430 -> 43000000
+[qpc] ptr=0x7001feb0 freq=0x0 ticks=441 -> 44100000
 [sys-trace] nr=0x31 stage=35
-[qpc] ptr=0x7001fea0 freq=0x0 ticks=431 -> 43100000
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=441 -> 44100000
 [sys-trace] nr=0x50 stage=35
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x40
 [sys-trace] nr=0x1f5 stage=35
@@ -560,7 +560,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x50 stage=35
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f0 stage=35
-[dynload] LoadLibraryW("bcryptprimitives.dll") ptr=0x200917da0 rip=0x20090aeb5 ret=0xb5
+[dynload] LoadLibraryW("bcryptprimitives.dll") ptr=0x200917da0 rip=0x20090aee5 ret=0xb5
 [dynload] wraw=62,63,72,79,70,74,70,72
 [dynload] LoadLibraryW("bcryptprimitives.dll") -> 0x202300000
 [sys-trace] nr=0x1f1 stage=35
@@ -599,11 +599,11 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc0000a000 size=0x1000 ret=0x200354268
 [a18] args=ffffffffffffffff,7001fb70,0,7001fb78,500001000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x31 stage=35
-[qpc] ptr=0x7001fe00 freq=0x0 ticks=433 -> 43300000
+[qpc] ptr=0x7001fe00 freq=0x0 ticks=443 -> 44300000
 [sys-trace] nr=0x1f6 stage=35
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\compat\msedge.exe" (20 chars)
 [sys-trace] nr=0x1f0 stage=35
-[dynload] LoadLibraryW("kernel32") ptr=0x200917da0 rip=0x20090aeb5 ret=0x0
+[dynload] LoadLibraryW("kernel32") ptr=0x200917da0 rip=0x20090aee5 ret=0x0
 [dynload] wraw=6b,65,72,6e,65,6c,33,32
 [dynload] LoadLibraryW("kernel32") -> 0x200200000
 [sys-trace] nr=0x1f1 stage=35
@@ -853,7 +853,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x1e stage=35
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc000cc000 size=0x1000 type=0x4000
 [sys-trace] nr=0x31 stage=36
-[qpc] ptr=0x7001fea0 freq=0x0 ticks=439 -> 43900000
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=450 -> 45000000
 [sys-trace] nr=0x50 stage=36
 [syscall] NtProtectVirtualMemory (#0x50): base=0x218feb000 size=0x100 new=0x2 old=0x40
 [sys-trace] nr=0x1f0 stage=36
@@ -911,7 +911,7 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0000a000 size=0x1000 ret=0x200354268
 [a18] args=ffffffffffffffff,7001fba0,0,7001fba8,1000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x31 stage=36
-[qpc] ptr=0x7001fe00 freq=0x0 ticks=441 -> 44100000
+[qpc] ptr=0x7001fe00 freq=0x0 ticks=451 -> 45100000
 [sys-trace] nr=0x1f6 stage=36
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\compat\msedge.exe" (20 chars)
 [sys-trace] nr=0x1f0 stage=36
@@ -1053,7 +1053,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x100 stage=36
 [syscall] NtInitializeNlsFiles (#0x100) -> base=0x6f000000 locale=0x409 size=0xc2276
 [sys-trace] nr=0x31 stage=36
-[qpc] ptr=0x7001fea0 freq=0x0 ticks=445 -> 44500000
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=455 -> 45500000
 [sys-trace] nr=0x50 stage=36
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x40
 [sys-trace] nr=0x1f5 stage=36
@@ -1065,7 +1065,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x50 stage=36
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
 [sys-trace] nr=0x1f0 stage=36
-[dynload] LoadLibraryW("bcryptprimitives.dll") ptr=0x200917da0 rip=0x20090aeb5 ret=0x205815b86
+[dynload] LoadLibraryW("bcryptprimitives.dll") ptr=0x200917da0 rip=0x20090aee5 ret=0x205815b86
 [dynload] wraw=62,63,72,200000079,70,74,70,72
 [dynload] LoadLibraryW("bcryptprimitives.dll") -> 0x202300000
 [sys-trace] nr=0x1f1 stage=36
@@ -1078,7 +1078,7 @@ loader: jumping to entry 0x000000003b36f41a
 [a18] args=ffffffffffffffff,7001f780,0,7001f788,2000,100000001 -> 0xc0000018 rip=0x20009d364
 [sys-trace] nr=0x18 stage=36
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x614000000000 size=0x800000000
-[a18] args=ffffffffffffffff,7001f7f0,0,7001f7f8,b41264ff00002000,91b500000001 -> 0x0 rip=0x20009d364
+[a18] args=ffffffffffffffff,7001f7f0,0,7001f7f8,b41264ff00002000,d3f500000001 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x18 stage=36
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x2ec25bd80000 size=0x400000000
 [a18] args=ffffffffffffffff,7001f800,0,7001f808,800002000,100000001 -> 0x0 rip=0x20009d364
@@ -1136,7 +1136,7 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x61440000a000 size=0x1000 ret=0x200354268
 [a18] args=ffffffffffffffff,7001fc30,0,7001fc38,1000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x31 stage=36
-[qpc] ptr=0x7001fe70 freq=0x0 ticks=448 -> 44800000
+[qpc] ptr=0x7001fe70 freq=0x0 ticks=458 -> 45800000
 [sys-trace] nr=0x1f5 stage=36
 [dynload] GetModuleHandleW("kernel32.dll") -> 0x200200000
 [sys-trace] nr=0x1f1 stage=36
@@ -1148,7 +1148,7 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x61440008c000 size=0x1000 ret=0x200354268
 [a18] args=ffffffffffffffff,7001f430,0,7001f438,1000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x1f0 stage=36
-[dynload] LoadLibraryW("kernel32") ptr=0x200917da0 rip=0x20090aeb5 ret=0x0
+[dynload] LoadLibraryW("kernel32") ptr=0x200917da0 rip=0x20090aee5 ret=0x0
 [dynload] wraw=6b,65,72,6e,65,6c,33,32
 [dynload] LoadLibraryW("kernel32") -> 0x200200000
 [sys-trace] nr=0x1f1 stage=36
@@ -1234,7 +1234,7 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x614400094000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=36
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x61440008c000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001f380,0,7001f388,49f500001000,4 -> 0x0 rip=0x20009d364
+[a18] args=ffffffffffffffff,7001f380,0,7001f388,30d500001000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x23 stage=36
 [qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x1800e93a0 cls=0x0 buf=0x7001fb80 len=0x30
 [syscall] NtQueryVirtualMemory (#0x23): base=0x1800e9000 state=0x1000 protect=0x40 region=0x465000
@@ -1243,7 +1243,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x23 stage=36
 [qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x5a17c0de cls=0x0 buf=0x7001fb80 len=0x30
 [sys-trace] nr=0x1f0 stage=36
-[dynload] LoadLibraryW("version.dll") ptr=0x200917da0 rip=0x20090aeb5 ret=0x614400080100
+[dynload] LoadLibraryW("version.dll") ptr=0x200917da0 rip=0x20090aee5 ret=0x614400080100
 [dynload] wraw=76,65,72,614400000073,614400000069,6f,61440000006e,2e
 [dynload] LoadLibraryW("version.dll") -> 0x201900000
 [sys-trace] nr=0x1f6 stage=36
@@ -1522,8 +1522,8 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x55 stage=36
 [fs] CreateFile "\??\C:\compat\msedge.dll" -> NOT FOUND
 [sys-trace] nr=0x1f0 stage=36
-[dynload] LoadLibraryW("C:\compat\msedge.dll") ptr=0x200917da0 rip=0x20090aeb5 ret=0x91b53b7908a4
-[dynload] wraw=43,3a,5c,91b500000063,6f,6d,70,61
+[dynload] LoadLibraryW("C:\compat\msedge.dll") ptr=0x200917da0 rip=0x20090aee5 ret=0xd3f53b5b08a4
+[dynload] wraw=43,3a,5c,d3f500000063,6f,6d,70,61
 [heapdbg] stubbed ntdll!RtlSetEnvironmentVar (RVA 0x4e160)
 [heapdbg] skip gSharedHeap seed: user32 @0x200900000 is compact (non-Win10 layout)
 [dynload] LoadLibraryW("C:\compat\msedge.dll") -> 0x202500000
@@ -1649,7 +1649,7 @@ loader: jumping to entry 0x000000003b36f41a
 [a18] args=ffffffffffffffff,7001e8e0,0,7001e8e8,1000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x18 stage=36
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000e8000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e9a0,0,7001e9a8,49f500001000,4 -> 0x0 rip=0x20009d364
+[a18] args=ffffffffffffffff,7001e9a0,0,7001e9a8,30d500001000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x1f6 stage=36
 [dynload] GetModuleFileNameW(0x202500000) -> "C:\compat\msedge.dll" (20 chars)
 [sys-trace] nr=0x55 stage=36
@@ -1659,14 +1659,14 @@ loader: jumping to entry 0x000000003b36f41a
 [NtOpenFile] path="\??\C:\compat\" access=100001 share=7 opts=4021 matchKsecDD=498216206336
 [sys-trace] nr=0x8 stage=36
 [console] write handle=0x108 len=97
-[1227/000004.650:ERROR:base\i18n\icu_util.cc:293] Invalid file descriptor to ICU data received.
+[1227/000004.750:ERROR:base\i18n\icu_util.cc:293] Invalid file descriptor to ICU data received.
 [sys-trace] nr=0x1f6 stage=36
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\compat\msedge.exe" (20 chars)
 
 [user] USER-MODE EXCEPTION (ring3) 
   vector=13 err=0x32 rip=0x20b375469 rsp=0x7001ea00 cs=0x23 rflags=0x246
   rax=0x0 rbx=0x0 rcx=0x7001ea50 rdx=0x217d2a6a0
-  rsi=0x7001eb10 rdi=0x7001ea50 rbp=0x3b490d00 r8=0x2a r9=0x30
+  rsi=0x7001eb10 rdi=0x7001ea50 rbp=0x3b4b0d00 r8=0x2a r9=0x30
   r10=0x202500000 r11=0x20583020f r12=0x0 r13=0x0 r14=0x7001f288 r15=0x214e57f20
   ripmod: rip=0x20b375469 msedge.dll+0x8e75469 bytes: cc 0f 0b ff 15 a6 d0 b8 0b 89 05 18 52 9b 0c 8b
   mwdbg: rsi=0x7001eb10 [rsi+0x50]=0x0
@@ -1696,9 +1696,9 @@ loader: jumping to entry 0x000000003b36f41a
   bcryptcs: c1=ffffffffffffffff ffffffff 0 0 c2=ffffffffffffffff ffffffff 0 0
   heapdbg: seeded=501d0000 csrport=501d0000 csrflags=0 pebheap=501d0000 csrflagb=ffffffff00000000
   kb dbg: gAnsiCP=fde9 checkpoint=64 apiSetHashN=501d9c00
-  dbg f0960=28b8ce0 f0968=989680 kuser300=989680
-  ucrt[ef440]=1 cookie=ea354b36fed4 lockcnt=1 cs_lockcnt=ffffffff cs_spin=ffffffff00000000 icsx_enc=20e95ed236fed4
+  dbg f0960=2994880 f0968=989680 kuser300=989680
+  ucrt[ef440]=1 cookie=54754b58fed4 lockcnt=1 cs_lockcnt=ffffffff cs_spin=ffffffff00000000 icsx_enc=20571ed258fed4
   ucrt[ef460]=1 [ef464]=2 [f0178]=fffffffe
-  ucrt onexit tables: f1270=ea354b36fed4 ea354b36fed4 ea354b36fed4 | f1258=ea354b36fed4 ea354b36fed4 ea354b36fed4
-  xi ret: 2006ef001 20ec16b336fe01 ea354b36fe01 1 1 501d0001 0 7ffde001 1 7ff90c01 1 0 0 200c56601 1 1
+  ucrt onexit tables: f1270=54754b58fed4 54754b58fed4 54754b58fed4 | f1258=54754b58fed4 54754b58fed4 54754b58fed4
+  xi ret: 2006ef001 205256b358fe01 54754b58fe01 1 1 501d0001 0 7ffde001 1 7ff90c01 1 0 0 200c56601 1 1
 NT10_USER_EXCEPTION vector=13 rip=0x20b375469

@@ -1,0 +1,22 @@
+built dist/usermode_desktop/nt10_win32u.dll
+built dist/usermode_desktop/nt10_user32.dll
+built dist/usermode_desktop/nt10_gdi32.dll
+built dist/usermode_desktop/nt10_shell32.dll
+built dist/usermode_desktop/nt10_shlwapi.dll
+built dist/usermode_desktop/nt10_oleaut32.dll
+built dist/usermode_desktop/nt10_ole32.dll
+nt10_win32u.dll: machine=0x8664 dll=True exports=1316 size=64512
+  first: NtBindCompositionSurface last: NtVisualCaptureBits
+nt10_user32.dll: machine=0x8664 dll=True exports=284 size=53248
+  first: AddClipboardFormatListener last: keybd_event
+nt10_gdi32.dll: machine=0x8664 dll=True exports=102 size=9728
+  first: BeginPath last: WidenPath
+nt10_shell32.dll: machine=0x8664 dll=True exports=9 size=5120
+  first: CommandLineToArgvW last: ShellExecuteW
+nt10_shlwapi.dll: machine=0x8664 dll=True exports=14 size=3584
+  first: PathAppendW last: StrStrW
+nt10_oleaut32.dll: machine=0x8664 dll=True exports=31 size=6656
+  first: CreateErrorInfo last: VariantInit
+nt10_ole32.dll: machine=0x8664 dll=True exports=24 size=5632
+  first: CLSIDFromProgID last: StringFromGUID2
+usermode desktop DLL build OK

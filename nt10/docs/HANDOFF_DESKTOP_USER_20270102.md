@@ -7,9 +7,9 @@
 
 ---
 
-## 0G. round37 最终（合并远端 round27 交接）：真实 PowerShell 7.4.6 / CoreCLR 探针到达 `coreclr_initialize` = S_OK，全量回归 PASS
+## 0G. round37 最终（合并远端 round28 交接）：真实 PowerShell 7.4.6 / CoreCLR 探针到达 `coreclr_initialize` = S_OK，全量回归 PASS
 
-> 本轮最终工作树基于 GitHub `cyril-nt10` 远端提交 `e8b70934`（round27，已通过 `11a59dce` 合并桌面线原 round37 提交 `dd6cc1d4`，并包含另一 agent 的 round25/26/27 改动）。已阅读远端 `docs/HANDOFF_20270102_ROUND26.md`、`docs/HANDOFF_20270102_ROUND27.md`。保留并接受其共享修复：`uefi_loader.c` 读取缓冲 4→16 MiB、`pe.c` entry_rva==0 返回 0、`syscall.c` compact user32 seed 门控 `nt10_mod_has_rva`、仅加载 msedge.dll 时覆盖 Edge 路径、PowerShell 保留默认 `C:\Python312\python.exe`。本 agent 不修改共享文件，只在其上补齐桌面/用户态负责范围。
+> 本轮最终工作树基于 GitHub `cyril-nt10` 最新远端提交 `526e9531`（round28，已包含 round27 `e8b70934` 通过 `11a59dce` 合并桌面线原 round37 提交 `dd6cc1d4` 及另一 agent 的 round25/26/27/28 改动），合并提交见 `5dd04f8e`。已阅读远端 `docs/HANDOFF_20270102_ROUND26.md`、`ROUND27.md`、`ROUND28.md`。保留并接受其共享修复：`uefi_loader.c` 读取缓冲 4→16 MiB、`pe.c` entry_rva==0 返回 0、`syscall.c` compact user32 seed 门控 `nt10_mod_has_rva`、仅加载 msedge.dll 时覆盖 Edge 路径、PowerShell 保留默认 `C:\Python312\python.exe`、round28 共享内核对 `NtRaiseException`(0x167) 的真实派发（first!=0 复制 CONTEXT/EXCEPTION_RECORD 到用户栈并改 rip/rsp 到 ntdll`!KiUserExceptionDispatcher`(RVA 0xa0ee0)，first==0 按 ExceptionCode 终止进程）。本 agent 不修改共享文件，只在其上补齐桌面/用户态负责范围。
 
 ### 0G.1 本轮改了什么
 
@@ -26,23 +26,23 @@
 
 ### 0G.2 本轮实测结果（2027-01-02 最终工作树）
 
-- `./env/build_usermode_desktop.sh > logs/build_usermode_round37_final.log 2>&1`：**EXIT=0**；`dist/usermode_desktop/nt10_user32.dll` **53,248 B、exports=284**、sha256 `2a888c41a2a6ce0d3c0e4f98c10f20adc8acd7c8516c83ab2cad757184e9848e`；win32u(1316)/gdi32(102)/shell32(9)/shlwapi(14)/oleaut32(31)/ole32(24)。
-- `./env/build_nt10.sh > logs/build_round37_final.log 2>&1`：**EXIT=0**；`dist/nt10krnl.exe` **4,137,104 B**、sha256 `df0a711ccf101a868adf022cebb307d7fbd34cb9da1767d102d3c8aac8807825`；PDB sha256 `2bc5f5452049b206b7b79893e8df660f7fda1df126ee334459cedf7535fde0e7`；`BOOTX64.EFI` sha256 `eae7e003d3163840697f3eabec29c078ea39bbbe500c88d0b27a7df2eeacdcec`；`nt10krnl-esp.img` sha256 `a77d8d7e62e3ad8d5b9d755d9ecf81cf79e56e96fb8c9132954869f9d4e3d1a2`。PE10 对比：sections **33**、exports **3335**、reloc_entries **12386**、exception_functions **4282**，`SizeOfHeaders/ImageBase/SectionAlignment/FileAlignment/Machine/Characteristics` 等同原版检查项全部 true。
-- PowerShell 探针（`./env/run_qemu_powershell.sh > logs/run_round37_final_ps.out 2>&1`，完整串口 `logs/qemu_ps_serial_round37_final.log`）：
+- `./env/build_usermode_desktop.sh > logs/build_usermode_round37_final2.log 2>&1`：**EXIT=0**；`dist/usermode_desktop/nt10_user32.dll` **53,248 B、exports=284**、sha256 `33fef2066f144267d661a4550cbecc048c63e9ff367913c7d79e6287823ea792`；win32u(1316)/gdi32(102)/shell32(9)/shlwapi(14)/oleaut32(31)/ole32(24)。
+- `./env/build_nt10.sh > logs/build_round37_final2.log 2>&1`：**EXIT=0**；`dist/nt10krnl.exe` **4,137,104 B**、sha256 `bea511c28bb8993a98d1b792b34c7c81b612a9b74cc4eef1dd7e448678bdf418`；PDB sha256 `6a79a714d4f04180dcbe7c61298e87894daf036ffa64f5094450144ce4cce26d`；`BOOTX64.EFI` sha256 `4a3da29ccba25f643ca3fedb1c08069ae9f7a332dbc71ccd930f13a4312bbcb3`；`nt10krnl-esp.img` sha256 `97dc46a2d818fb5ce92ccdd8acb236fd8a30f1a83e2d218c2352555ea7c36eb8`。PE10 对比：sections **33**、exports **3335**、reloc_entries **12388**、exception_functions **4282**，`SizeOfHeaders/ImageBase/SectionAlignment/FileAlignment/Machine/Characteristics` 等同原版检查项全部 true。
+- PowerShell 探针（合并 round28 内核后重跑：`./env/run_qemu_powershell.sh > logs/run_round37_final2_ps.out 2>&1`，完整串口 `logs/qemu_ps_serial_round37_final2.log`；round27 基线日志为 `logs/run_round37_final_ps.out` / `logs/qemu_ps_serial_round37_final.log`）：
   - `HOOK_NTRAISE 200000000 20009fd20 200d0a970`、`INIT_DFT 200000000 2001812b8 2001812b8`；
   - `MAP_IMG_OK 52600000 c8d000 fffffffed2600000`（System.Private.CoreLib.dll）；
   - **`CLRINIT_HR 0 5043ec30 1`** —— 真实 CoreCLR `coreclr_initialize` 返回 **S_OK**，AppDomain 句柄 `0x5043ec30`、domain id 1；
-  - `MAP_IMG_OK 53f00000 24000 fffffffed3f00000`（pwsh.dll）；随后缺少 `C:\Python312\System.Runtime.dll`（tree pak 只含 9 文件），CoreCLR 抛托管异常 `e0434352`：`RAISE_EXC e0434352 1 5` → `VEH_IN e0434352 1 201663c00` → `VEH_RET e0434352 1 0` → `NTRAISE e0434352 0 1` → `NTRAISE_RIP 20032cf19` → `PYTHON_ATTEMPT_EXIT status=3762504530`（**0xE0434352**），无栈溢出递归。
-- `./env/run_qemu_m1.sh > logs/run_round37_final_m1.out 2>&1`：**QEMU_M1_PASS / NT10_SELFTEST_PASS**，`kernel selftest failures=0`；串口 `logs/qemu_m1_serial.log` 中 `[win32k-user] PASS (fail=0)`、`[win32k-input] PASS`、`[win32k-display] PASS`、`[agent-desktop] Win32k USER/GDI display/input/explorer/syscall selftests fail=0`、`NT10_R3_SYSCALL_PASS`。
-- `./env/build_usermode_desktop_r3.sh` + `./src/usermode_desktop/run_win32u_r3.sh > logs/run_round37_final_r3.out 2>&1`：**R3_USER32_PASS / WIN32U_R3_PASS**，`PYTHON_ATTEMPT_EXIT status=0`。
-- `./src/usermode_desktop/run_desktop_shot.sh > logs/run_round37_final_shot.out 2>&1` + `snap_to_png.py`：**DESKTOP_SHOT_PASS**；生成 `artifacts/nt10_desktop_round37_final_{1,2,3}.png`，与 round36/round33 三张图同哈希（本轮未改桌面绘制像素）：`e0df48d62bda0beafe204b1692b26f04e963198d313f1acc9905a3809be90ebf`（桌面+Notepad）/`8775860d00ccab024e7e7ae561c12ceb760902d23568ff528da36b139f933530`（Start 菜单）/`d6a5fc749dffd8c963919fe006aa4959c8eb31418f9380bc0e47ddb3444ea8de`（File Explorer）。
-- Edge 大 payload 探针（`python3 env/make_edge_pak.py --with-msedge-dll build/compat/edge_modules_full.pak` + `./env/run_qemu_edge.sh > logs/run_round37_final_edge.out 2>&1`，完整串口 `logs/qemu_edge_serial_round37_final.log`）：
+  - `MAP_IMG_OK 53f00000 24000 fffffffed3f00000`（pwsh.dll）；随后缺少 `C:\Python312\System.Runtime.dll`（tree pak 只含 9 文件），CoreCLR 抛托管异常 `e0434352`：`RAISE_EXC e0434352 1 5` → `VEH_IN e0434352 1 201663c00` → `VEH_RET e0434352 1 0` → `NTRAISE e0434352 0 1` → `NTRAISE_RIP 20032cf19 7001f1c0 7001eb60` → 内核 round28 日志 `[raise] NtRaiseException code=0xe0434352 addr=0x20032cf19 first=0 ctx=0x7001eb60` → `PYTHON_ATTEMPT_EXIT status=3762504530`（**0xE0434352**），无栈溢出递归。按远端 round28 反汇编结论，`ntdll!RtlRaiseException` 自己先调 `RtlDispatchException`(0x51260) 返回 FALSE 后才以 first=0 调 `NtRaiseException`，后续需解决 `RtlDispatchException` 未命中 CoreCLR SEH/VEH 处理器的问题（共享内核/ntdll 层）。
+- `./env/run_qemu_m1.sh > logs/run_round37_final2_m1.out 2>&1`（round28 合并内核重跑）：**QEMU_M1_PASS / NT10_SELFTEST_PASS**，`kernel selftest failures=0`；串口 `logs/qemu_m1_serial.log` 中 `[win32k-user] PASS (fail=0)`、`[win32k-input] PASS`、`[win32k-display] PASS`、`[agent-desktop] Win32k USER/GDI display/input/explorer/syscall selftests fail=0`、`NT10_R3_SYSCALL_PASS`。
+- `./env/build_usermode_desktop_r3.sh` + `./src/usermode_desktop/run_win32u_r3.sh > logs/run_round37_final2_r3.out 2>&1`：**R3_USER32_PASS / WIN32U_R3_PASS**，`PYTHON_ATTEMPT_EXIT status=0`。
+- `./src/usermode_desktop/run_desktop_shot.sh > logs/run_round37_final2_shot.out 2>&1` + `snap_to_png.py`：**DESKTOP_SHOT_PASS**；生成 `artifacts/nt10_desktop_round37_final2_{1,2,3}.png`（round27 基线为 `..._final_{1,2,3}.png`），与 round36/round33 三张图同哈希（本轮未改桌面绘制像素）：`e0df48d62bda0beafe204b1692b26f04e963198d313f1acc9905a3809be90ebf`（桌面+Notepad）/`8775860d00ccab024e7e7ae561c12ceb760902d23568ff528da36b139f933530`（Start 菜单）/`d6a5fc749dffd8c963919fe006aa4959c8eb31418f9380bc0e47ddb3444ea8de`（File Explorer）。
+- Edge 大 payload 探针（`python3 env/make_edge_pak.py --with-msedge-dll build/compat/edge_modules_full.pak` + `./env/run_qemu_edge.sh > logs/run_round37_final2_edge.out 2>&1`，完整串口 `logs/qemu_edge_serial_round37_final2.log`；合并 round28 前后两次运行结果一致，round27 基线日志为 `logs/run_round37_final_edge.out` / `logs/qemu_edge_serial_round37_final.log`）：
   - 380 MB module pack（35 模块，含真实 365 MB `msedge.dll`、`msedge_elf.dll`、`gdi32full.dll` 等），600 MB FAT32 ESP、2560 MiB RAM；成功 post-init `msedge_elf.dll`/`msedge.dll` DllMain，`LoadLibraryW("C:\compat\msedge.dll") -> 0x202500000`，`GetProcAddress(msedge.dll, "ChromeMain") -> 0x2039c5470 OK`；
   - 进入 msedge.dll 后在 `msedge.dll+0x8e75469`（字节 `cc 0f 0b`）触发 `NT10_USER_EXCEPTION vector=13 err=0x32`，当时栈上正在构造 `C:\compat\icudtl.dat` 宽字符路径（本地工作区没有 Edge 的 `icudtl.dat/resources.pak/*.pak/v8_context_snapshot.bin/en-US.pak` 资源文件，无法完成资源加载）。远端 round27 在带完整资源文件的机器上记录的是同一 ChromeMain 之后 `msedge.dll+0x8db0541`（`cc 0f 0b cc`）`FATAL:base\message_pump_win...` + `vector=13 err=0x32`。两处都表明 Edge 真实进入 365 MB `msedge.dll`，但尚未到窗口/无截图，不能宣称 Edge 启动成功。
 
 ### 0G.3 诚实边界（未完成，不隐瞒）
 
-- **PowerShell 仍未完整启动**：已证明真实 `pwsh.exe` → hostfxr/hostpolicy → CoreCLR `coreclr_initialize = S_OK`；执行 `pwsh.dll` 需 128 个托管程序集约 83.5 MB，而共享 `uefi_loader.c` 固定 tree/rootfs 各 24 MiB、共享 `pe.c` rootfs 最多 64 项，本职责范围不能改共享限制，也不能伪造成功，所以停在缺失 `System.Runtime.dll` 的托管异常（随后 `NtRaiseException` 垫片仅负责干净终止，不负责 CLR 异常派发）。
+- **PowerShell 仍未完整启动**：已证明真实 `pwsh.exe` → hostfxr/hostpolicy → CoreCLR `coreclr_initialize = S_OK`；执行 `pwsh.dll` 需 128 个托管程序集约 83.5 MB，而共享 `uefi_loader.c` 固定 tree/rootfs 各 24 MiB、共享 `pe.c` rootfs 最多 64 项，本职责范围不能改共享限制，也不能伪造成功，所以停在缺失 `System.Runtime.dll` 的托管异常；合并 round28 后 `NtRaiseException` 已经转发真实内核 syscall 0x167，内核日志确认 `first=0` 终止（first!=0 派发路径代码已在共享 `syscall.c`，但本次未走到 first!=0 的 KiUserExceptionDispatcher 帧），`RtlDispatchException` 命中 CoreCLR SEH/VEH 的真实用户态异常派发链仍未打通（共享内核/ntdll 层）。
 - `NtCreateThreadEx`/`NtCreateMutant` 仍是用户态伪句柄，CLR 终结器线程/第二线程未真实运行；`NtRaiseException`(0x167) 仅在 PowerShell 探针路径 patch ntdll stub，共享 `syscall.c` 通用路径仍未实现用户态异常派发（`KiUserExceptionDispatcher`/`RtlDispatchException` 链）。
 - Edge 完整启动仍被共享内核/用户态缺口的 FATAL failfast 阻挡：本工作区实测 `msedge.dll+0x8e75469`（缺 Edge 资源数据导致 `icudtl.dat` 路径加载失败路径）；远端 round27 实测 `msedge.dll+0x8db0541` `message_pump_win` FATAL 后被 `__security_check_cookie` failfast。根因（栈 cookie / LoadConfig / DllMain 顺序或资源路径）需后续在共享内核与 Edge 专项继续定位，本轮不伪造窗口或截图。
 - 桌面视觉像素本轮未变；ReactOS 完整 USER/GDI 启动链等边界与 0E/0F 相同（共享内核桩限制）。
@@ -51,19 +51,19 @@
 
 ```bash
 cd /home/user/Doubao/chats/38463205363599362/nt10/nt10
-./env/build_usermode_desktop.sh > logs/build_usermode_round37_final.log 2>&1
-./env/build_nt10.sh > logs/build_round37_final.log 2>&1
-./env/run_qemu_powershell.sh > logs/run_round37_final_ps.out 2>&1
-cp logs/qemu_ps_serial.log logs/qemu_ps_serial_round37_final.log
-./env/run_qemu_m1.sh > logs/run_round37_final_m1.out 2>&1
-./env/build_usermode_desktop_r3.sh > logs/build_r3_round37_final.log 2>&1
-./src/usermode_desktop/run_win32u_r3.sh > logs/run_round37_final_r3.out 2>&1
-./src/usermode_desktop/run_desktop_shot.sh > logs/run_round37_final_shot.out 2>&1
-python3 src/usermode_desktop/snap_to_png.py logs/qemu_desktop_shot_serial.log artifacts/nt10_desktop_round37_final
+./env/build_usermode_desktop.sh > logs/build_usermode_round37_final2.log 2>&1
+./env/build_nt10.sh > logs/build_round37_final2.log 2>&1
+./env/run_qemu_powershell.sh > logs/run_round37_final2_ps.out 2>&1
+cp logs/qemu_ps_serial.log logs/qemu_ps_serial_round37_final2.log
+./env/run_qemu_m1.sh > logs/run_round37_final2_m1.out 2>&1
+./env/build_usermode_desktop_r3.sh > logs/build_r3_round37_final2.log 2>&1
+./src/usermode_desktop/run_win32u_r3.sh > logs/run_round37_final2_r3.out 2>&1
+./src/usermode_desktop/run_desktop_shot.sh > logs/run_round37_final2_shot.out 2>&1
+python3 src/usermode_desktop/snap_to_png.py logs/qemu_desktop_shot_serial.log artifacts/nt10_desktop_round37_final2
 python3 env/build_stub_dlls.py > logs/stubs_round37_final.log 2>&1   # 需要时补 CFGMGR32 等 stub
 python3 env/make_edge_pak.py --with-msedge-dll build/compat/edge_modules_full.pak
-./env/run_qemu_edge.sh > logs/run_round37_final_edge.out 2>&1
-cp logs/qemu_edge_serial.log logs/qemu_edge_serial_round37_final.log
+./env/run_qemu_edge.sh > logs/run_round37_final2_edge.out 2>&1
+cp logs/qemu_edge_serial.log logs/qemu_edge_serial_round37_final2.log
 ```
 
 ---
