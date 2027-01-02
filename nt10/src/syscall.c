@@ -2983,52 +2983,36 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x12: return sys_open_key(a1, a2, a3, 0);
     case 0x1d: return sys_create_key(a1, a2, a3, a4, a5, a6);
     case 0x17: return sys_query_value_key(a1, a2, a3, a4, a5, a6);
-    case 0x167: {
+    case 0x167: { /* NtRaiseException(er, ctx, first) -> 真实用户态异常派发（round28） */
         u32 code = 0; u64 addr = 0;
         if (a1 && user_ptr_ok(a1, 0x18)) {
             code = *(volatile u32 *)a1;
             addr = *(volatile u64 *)(a1 + 0x10);
         }
-        kprintf("[raise] NtRaiseException code=0x%x addr=0x%llx first=%llu ctx=0x%llx\n",
-                code, addr, a3, a2);
-        if (a1 && user_ptr_ok(a1, 0x60)) {
-            u64 np = *(volatile u64 *)(a1 + 0x18);
-            kprintf("[raise] numparams=%llu args=%llx,%llx,%llx raw=%llx,%llx,%llx,%llx\n",
-                    np, *(volatile u64 *)(a1 + 0x20), *(volatile u64 *)(a1 + 0x28), *(volatile u64 *)(a1 + 0x30),
-                    *(volatile u64 *)(a1), *(volatile u64 *)(a1 + 8), *(volatile u64 *)(a1 + 0x10), *(volatile u64 *)(a1 + 0x18));
+        kprintf("[raise] NtRaiseException code=0x%x addr=0x%llx first=%llu ctx=0x%llx\n", code, addr, a3, a2);
+        if (!a3) { /* 第二机会：未处理，按 Windows 语义以 ExceptionCode 终止进程 */
+            sys_terminate_process(~0ULL, (u64)code);
+            return NT_STATUS_SUCCESS;
         }
-        if (a2 && user_ptr_ok(a2, 0x100)) {
-            u64 ursp = *(volatile u64 *)(a2 + 0x98);
-            int ri;
-            kprintf("[raise] ctx.rip=0x%llx ctx.rsp=0x%llx ctx.rbp=0x%llx\n",
-                    *(volatile u64 *)(a2 + 0xf8), ursp, *(volatile u64 *)(a2 + 0xa0));
-            if (ursp && user_ptr_ok(ursp, 0x100)) {
-                kprintf("[raise] ctxraw:");
-                for (ri = 0; ri < 40; ri++) kprintf(" %llx", *(volatile u64 *)(ursp + (u64)ri * 8));
-                kprintf("\n");
-                kprintf("[raise] msedge-ret:");
-                for (ri = 0; ri < 500; ri++) {
-                    u64 v = *(volatile u64 *)(ursp + (u64)ri * 8);
-                    if (v >= 0x202701000ULL && v < 0x20440bf2eULL)
-                        kprintf(" [%d]%llx", ri, v);
-                }
-                kprintf("\n");
+        {
+            extern u64 g_syscall_user_rsp, g_syscall_user_rip;
+            u64 ntdll = pe_find_module("ntdll.dll"), kued = 0;
+            if (ntdll) pe_lookup_export(ntdll, "KiUserExceptionDispatcher", &kued);
+            if (!kued || !a1 || !a2 || !user_ptr_ok(a1, 0x98) || !user_ptr_ok(a2, 0x4d0) ||
+                !user_ptr_ok(g_syscall_user_rsp, 0x720)) {
+                kprintf("[raise] cannot dispatch (kued=%llx er=%llx ctx=%llx ursp=%llx)\n", kued, a1, a2, g_syscall_user_rsp);
+                sys_terminate_process(~0ULL, (u64)code);
+                return NT_STATUS_SUCCESS;
             }
+            /* 布局同 Windows 内核派发帧：RSP 处为 CONTEXT(0x4d0)，RSP+0x4f0 处为 EXCEPTION_RECORD */
+            u64 nrsp = (g_syscall_user_rsp - 0x720ULL) & ~0xFULL;
+            for (u64 i = 0; i < 0x4d0; i++) *(volatile u8 *)(nrsp + i) = *(volatile u8 *)(a2 + i);
+            for (u64 i = 0; i < 0x98; i++) *(volatile u8 *)(nrsp + 0x4f0 + i) = *(volatile u8 *)(a1 + i);
+            g_syscall_user_rsp = nrsp;
+            g_syscall_user_rip = kued;
+            kprintf("[raise] dispatch -> KiUserExceptionDispatcher 0x%llx rsp=0x%llx\n", kued, nrsp);
+            return NT_STATUS_SUCCESS;
         }
-        extern u64 g_syscall_user_rsp;
-        if (g_syscall_user_rsp && user_ptr_ok(g_syscall_user_rsp, 0x400)) {
-            int ri;
-            kprintf("[raise] mstack:");
-            for (ri = 0; ri < 160; ri++) {
-                u64 v = *(volatile u64 *)(g_syscall_user_rsp + (u64)ri * 8);
-                if ((v >= 0x202700000ULL && v < 0x220000000ULL) ||
-                    (v >= 0x200300000ULL && v < 0x200600000ULL) ||
-                    (v >= 0x180000000ULL && v < 0x181000000ULL))
-                    kprintf(" %llx", v);
-            }
-            kprintf("\n");
-        }
-        return NT_STATUS_NOT_IMPLEMENTED;
     }
     case 0x60: return sys_set_value_key(a1, a2, a3, a4, a5, a6);
     case 0x16: return sys_query_key(a1, a2, a3, a4, a5);

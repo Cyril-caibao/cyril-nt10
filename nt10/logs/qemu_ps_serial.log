@@ -20,7 +20,7 @@ loader: OS version         = 10
 loader: Image version      = 10
 loader: Subsystem version  = 10
 loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
-loader: .reloc RVA/size    = 0x0000634c007dc000
+loader: .reloc RVA/size    = 0x00006350007dc000
 loader: allocated image    = 0x000000003b2a2000
 loader: reloc delta        = 0xfffffffefb2a2000
 loader: relocations applied= 12338
@@ -74,7 +74,7 @@ loader: jumping to entry 0x000000003b2a541a
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=8)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5583011/5807503 main=9190912 stacks=3b6a1c40/3b6a5c40
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5008695/6647799 main=6285056 stacks=3b6a1c40/3b6a5c40
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -127,7 +127,7 @@ loader: jumping to entry 0x000000003b2a541a
 [reactos-port] RTL LZNT1 compress/decompress/fragment (ws=0x8010) : PASS
 [reactos-port] executive/I-O work queues async worker threads (ex/io dispatch) : PASS
 [reactos-port] KEVENT blocking wait/wake + notification/sync auto-reset + timeout : PASS
-[reactos-port] LDR PE resources + RtlFindMessage (type=11 count=1 size=456) : PASS
+[reactos-port] LDR PE resources + RtlFindMessage (type=11 count=1 size=444) : PASS
 [reactos-port] RTL range list (add/conflict/shared/available/find/iter/copy/invert/merge) : PASS
 [reactos-port] RTL large integer arithmetic (add/sub/mul/div/shift/magic divide) : PASS
 [reactos-port] RTL NtStatus->Win32 error table (1000+ mappings, last-error, error mode) : PASS
@@ -286,7 +286,7 @@ loader: jumping to entry 0x000000003b2a541a
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 [ps] cmdline.txt absent -> built-in python command
 
-[result] kernel selftest failures=0 total_ticks=186
+[result] kernel selftest failures=0 total_ticks=170
 
 [python] boot flag set: attempting original python.exe entry
 [heapdbg] skip gSharedHeap seed (compact user32 @0x200d00000)
@@ -351,7 +351,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0xf stage=0
 [sys-trace] nr=0xf stage=0
 [sys-trace] nr=0x31 stage=1
-[qpc] ptr=0x7001feb0 freq=0x0 ticks=188 -> 18800000
+[qpc] ptr=0x7001feb0 freq=0x0 ticks=171 -> 17100000
 [sys-trace] nr=0x1f5 stage=1
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=1
@@ -381,7 +381,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x49 stage=1
 [sys-trace] nr=0x49 stage=1
 [sys-trace] nr=0x31 stage=1
-[qpc] ptr=0x7001fe20 freq=0x0 ticks=190 -> 19000000
+[qpc] ptr=0x7001fe20 freq=0x0 ticks=173 -> 17300000
 [sys-trace] nr=0x48 stage=2
 [sys-trace] nr=0xca stage=2
 [syscall] unhandled nr=0xca args=0x501d3f20,0x1,0x0,0x0,0x7001fc30,0x38000038 -> STATUS_NOT_IMPLEMENTED
@@ -411,7 +411,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x1f8 stage=2
 [dynload] GetModuleHandleExW(flags=0x5, addr=0x200808690) -> 0x200800000 OK
 [sys-trace] nr=0x31 stage=29
-[qpc] ptr=0x7001fe80 freq=0x0 ticks=191 -> 19100000
+[qpc] ptr=0x7001fe80 freq=0x0 ticks=173 -> 17300000
 [sys-trace] nr=0x19 stage=30
 [qip] class=0x24 len=0x4 -> 0 (stage=30)
 [sys-trace] nr=0x48 stage=30
@@ -445,7 +445,7 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x8,0x0 -> STATUS_NOT_IMPLEMENTED
 [sys-trace] nr=0xf stage=30
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001fe80 freq=0x0 ticks=193 -> 19300000
+[qpc] ptr=0x7001fe80 freq=0x0 ticks=174 -> 17400000
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0xca stage=31
 [syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x70,0x0 -> STATUS_NOT_IMPLEMENTED
@@ -461,7 +461,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x100 stage=31
 [syscall] NtInitializeNlsFiles (#0x100) -> base=0x6f000000 locale=0x409 size=0xc2276
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001fea0 freq=0x0 ticks=193 -> 19300000
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=174 -> 17400000
 [sys-trace] nr=0x1f5 stage=31
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=31
@@ -507,11 +507,11 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x147 stage=31
 [fs/io] QueryFullAttributes "C:\Python312\hostfxr.dll" -> io ok
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("C:\Python312\hostfxr.dll") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0x1
+[dynload] LoadLibraryW("C:\Python312\hostfxr.dll") ptr=0x200d17da0 rip=0x200d0aee5 ret=0x1
 [dynload] wraw=43,3a,5c,50,79,74,68,6f
 [dynload] LoadLibraryW("C:\Python312\hostfxr.dll") -> 0x201400000
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001fad0 freq=0x0 ticks=195 -> 19500000
+[qpc] ptr=0x7001fad0 freq=0x0 ticks=176 -> 17600000
 [sys-trace] nr=0x1f5 stage=31
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=31
@@ -551,7 +551,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x147 stage=31
 [fs/io] QueryFullAttributes "C:\Python312\pwsh.runtimeconfig.json" -> io ok
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("kernel32") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0x10
+[dynload] LoadLibraryW("kernel32") ptr=0x200d17da0 rip=0x200d0aee5 ret=0x10
 [dynload] wraw=6b,65,72,6e,2e67696600000065,6e6f736a0000006c,33,32
 [dynload] LoadLibraryW("kernel32") -> 0x200200000
 [sys-trace] nr=0x1f1 stage=31
@@ -761,11 +761,11 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x147 stage=31
 [fs/io] QueryFullAttributes "C:\Python312\hostpolicy.dll" -> io ok
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("C:\Python312\hostpolicy.dll") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0x0
+[dynload] LoadLibraryW("C:\Python312\hostpolicy.dll") ptr=0x200d17da0 rip=0x200d0aee5 ret=0x0
 [dynload] wraw=43,3a,5c,50,79,74,68,6f
 [dynload] LoadLibraryW("C:\Python312\hostpolicy.dll") -> 0x201500000
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001f570 freq=0x0 ticks=204 -> 20400000
+[qpc] ptr=0x7001f570 freq=0x0 ticks=181 -> 18100000
 [sys-trace] nr=0x1f5 stage=31
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=31
@@ -1164,7 +1164,7 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50408000 size=0x4000 ret=0x20000ed8a
 [a18] args=ffffffffffffffff,7001eb90,0,7001eb80,1000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("C:\Python312\coreclr.dll") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0x0
+[dynload] LoadLibraryW("C:\Python312\coreclr.dll") ptr=0x200d17da0 rip=0x200d0aee5 ret=0x0
 [dynload] wraw=43,3a,5c,50,79,74,68,6f
 [dynload] LoadLibraryW("C:\Python312\coreclr.dll") -> 0x201600000
 [sys-trace] nr=0xdc stage=31
@@ -1174,7 +1174,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] TLSCB_OK 201600000 1 20175fd80
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=62
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001f2d0 freq=0x0 ticks=218 -> 21800000
+[qpc] ptr=0x7001f2d0 freq=0x0 ticks=189 -> 18900000
 [sys-trace] nr=0x1f5 stage=31
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=31
@@ -1241,7 +1241,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] DLLMAIN_OK 200900000 5def0 956601
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=68
 [sys-trace] nr=0xdc stage=31
-[r3] PATCH_CORECLR 0 200d0aa10 0
+[r3] PATCH_CORECLR 0 200d0aa40 0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=56
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2019be000 size=0x1000 new=0x4 old=0x40
@@ -1259,28 +1259,28 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2019be000 size=0x1000 new=0x2 old=0x4
 [sys-trace] nr=0xdc stage=31
-[r3] HOOK_MUTEX 0 200d0ab70 0
+[r3] HOOK_MUTEX 0 200d0aba0 0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=50
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2019be000 size=0x1000 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2019be000 size=0x1000 new=0x2 old=0x4
 [sys-trace] nr=0xdc stage=31
-[r3] HOOK_CTHREAD 0 200d0abd0 0
+[r3] HOOK_CTHREAD 0 200d0ac00 0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=54
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2019be000 size=0x1000 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2019be000 size=0x1000 new=0x2 old=0x4
 [sys-trace] nr=0xdc stage=31
-[r3] HOOK_RESUME 0 200d0ac30 0
+[r3] HOOK_RESUME 0 200d0ac60 0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=52
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2019be000 size=0x1000 new=0x4 old=0x2
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2019be000 size=0x1000 new=0x2 old=0x4
 [sys-trace] nr=0xdc stage=31
-[r3] HOOK_ADDVEH 0 200d0ac60 0
+[r3] HOOK_ADDVEH 0 200d0ac90 0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=52
 [sys-trace] nr=0x1f5 stage=31
 [dynload] GetModuleHandleW("kernel32.dll") -> 0x200200000
@@ -1474,7 +1474,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] HEAPALLOC_OK 501d0000 12 50119760
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=68
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("kernel32") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0x12
+[dynload] LoadLibraryW("kernel32") ptr=0x200d17da0 rip=0x200d0aee5 ret=0x12
 [dynload] wraw=6b,65,72,6e,65,6c,33,32
 [dynload] LoadLibraryW("kernel32") -> 0x200200000
 [sys-trace] nr=0x1f1 stage=31
@@ -1483,7 +1483,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] HEAPALLOC_OK 501d0000 18 501197a0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=68
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001f150 freq=0x0 ticks=223 -> 22300000
+[qpc] ptr=0x7001f150 freq=0x0 ticks=191 -> 19100000
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x20175dd00 size=0xe0 new=0x40 old=0x40
 [sys-trace] nr=0xdc stage=31
@@ -1549,7 +1549,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2019dead0 size=0x8 new=0x40 old=0x4
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("ntdll") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0xc
+[dynload] LoadLibraryW("ntdll") ptr=0x200d17da0 rip=0x200d0aee5 ret=0xc
 [dynload] wraw=6e,74,64,6c,6c,0,33,32
 [dynload] LoadLibraryW("ntdll") -> 0x200000000
 [sys-trace] nr=0x1f1 stage=31
@@ -1588,7 +1588,7 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=62
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50500000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0xdc stage=31
 [r3] VALLOC_OK 50500000 10000 0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=54
@@ -1597,7 +1597,7 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=74
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50500000 size=0x1000 ret=0x200000000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0xdc stage=31
 [r3] VALLOC_OK 50500000 1000 50500000
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=66
@@ -1617,7 +1617,7 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=62
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x50600000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0xdc stage=31
 [r3] VALLOC_OK 50600000 10000 0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=54
@@ -1626,7 +1626,7 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=62
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x50700000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0xdc stage=31
 [r3] VALLOC_OK 50700000 10000 0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=54
@@ -1718,14 +1718,14 @@ loader: jumping to entry 0x000000003b2a541a
 [qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2019bd000 cls=0x3 buf=0x7001ef00 len=0x30
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50501000 size=0x1000 ret=0x7001e8a8
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x24 stage=31
 [syscall] unhandled nr=0x24 args=0xfffffffffffffffe,0x4,0x1,0x7001f118,0x501177a0,0x20166adad -> STATUS_NOT_IMPLEMENTED
 [sys-trace] nr=0x3c stage=31
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001f080 freq=0x0 ticks=230 -> 23000000
+[qpc] ptr=0x7001f080 freq=0x0 ticks=195 -> 19500000
 [sys-trace] nr=0x23 stage=31
 [qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x7001f060 cls=0x0 buf=0x7001f060 len=0x30
 [syscall] NtQueryVirtualMemory (#0x23): base=0x7001f000 state=0x1000 protect=0x4 region=0x1000
@@ -1755,12 +1755,12 @@ loader: jumping to entry 0x000000003b2a541a
 [qip] class=0x3 len=0x58 -> 0 (stage=31)
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x202000 prot=0x4 -> reserve base=0x50900000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,202000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,202000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x1e stage=31
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x50900000 size=0x10000 type=0x8000
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x201d00000 size=0x4000000000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50900000 size=0x100000
 [a18] args=ffffffffffffffff,7001ebd8,0,7001ebe0,2000,4 -> 0x0 rip=0x20009d364
@@ -1775,25 +1775,25 @@ loader: jumping to entry 0x000000003b2a541a
 [sysinfo] NtQuerySystemInformationEx class=0x49 qlen=0x2 olen=0x0 -> zeroed SUCCESS
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x4201d00000 size=0x94b27000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x4201d00000 size=0xa000 ret=0x50000000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x4209cff000 size=0xb000 ret=0x50000000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x4211cff000 size=0x1000 ret=0x50000000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x4211d1f000 size=0x5000 ret=0x50000000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x4215d1e000 size=0x1000 ret=0x50000000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x4215d2e000 size=0x2000 ret=0x50000000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50b00000 size=0x200000
 [a18] args=ffffffffffffffff,7001ebd8,0,7001ebe0,2000,4 -> 0x0 rip=0x20009d364
@@ -1816,22 +1816,22 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001eff0 freq=0x0 ticks=234 -> 23400000
+[qpc] ptr=0x7001eff0 freq=0x0 ticks=197 -> 19700000
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x204000000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x204400000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x204800000 size=0x1000 ret=0x4215d2f270
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x204c00000 size=0x1000 ret=0x4215d2f320
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x202000000 size=0x1000 ret=0x4215d2f320
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50301000 size=0x3d000 ret=0x20000ed8a
 [a18] args=ffffffffffffffff,7001ec50,0,7001ec40,1000,4 -> 0x0 rip=0x20009d364
@@ -1849,7 +1849,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] THREAD_FAKE dd840 0 4141
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=50
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("kernel32.dll") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0x1a
+[dynload] LoadLibraryW("kernel32.dll") ptr=0x200d17da0 rip=0x200d0aee5 ret=0x1a
 [dynload] wraw=6b,65,72,6e,65,6c,ffff800000000033,8000000000000032
 [dynload] LoadLibraryW("kernel32.dll") -> 0x200200000
 [sys-trace] nr=0x1f1 stage=31
@@ -1868,7 +1868,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x55 stage=31
 [fs/io] CreateFile "\??\C:\Python312\System.Private.CoreLib.dll" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("C:\Python312\System.Private.CoreLib.dll") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0x20167e1ca
+[dynload] LoadLibraryW("C:\Python312\System.Private.CoreLib.dll") ptr=0x200d17da0 rip=0x200d0aee5 ret=0x20167e1ca
 [dynload] wraw=43,3a,5c,200000050,6c2d736400000079,6c642e3300000074,ffff800000000068,800000000000006f
 [dynload] system.private.corelib.dll : NOT_IN_ROOTFS
 [dynload] LoadLibraryW("C:\Python312\System.Private.CoreLib.dll") FAILED
@@ -1893,18 +1893,18 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x11 stage=31
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x51929000 size=0xc90000
-[a18] args=ffffffffffffffff,7001d6a0,0,7001d6a8,3000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,7001d6a0,0,7001d6a8,3000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x6 stage=31
 [fs/io] ReadFile handle=0x50004 len=13170952 -> status=0x0 done=13170952
 [sys-trace] nr=0xf stage=31
 [fs/io] Close handle=0x50004 -> status=0x0
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x52600000 size=0xc90000
-[a18] args=ffffffffffffffff,7001d690,0,7001d6c8,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,7001d690,0,7001d6c8,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52600000 size=0xc8d000 ret=0x50004
 [alloc-big] caller=0x200d085b5 caller2=0x7001d828
-[a18] args=ffffffffffffffff,7001d690,0,7001d6f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,7001d690,0,7001d6f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x52601000 size=0xbfe7d9 new=0x20 old=0x4
 [sys-trace] nr=0x50 stage=31
@@ -1918,425 +1918,425 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=88
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50600000 size=0x1000 ret=0x501dccd0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50604000 size=0x1000 ret=0x370000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x51a00000 size=0x70000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51a00000 size=0x6e000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50605000 size=0x5000 ret=0x1
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x51b00000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51b00000 size=0x6000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51a6e000 size=0x1000 ret=0x2016b6062
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51a6f000 size=0x1000 ret=0x2016b6062
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51b06000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x51c00000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x51c00000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51c04000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x51d00000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x51d00000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51d04000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5040e000 size=0xa000 ret=0x20000ed8a
 [a18] args=ffffffffffffffff,7001d3a0,0,7001d390,1000,200000004 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x51e00000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e00000 size=0x1000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51b07000 size=0x1000 ret=0x201717e0a
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50426000 size=0xb000 ret=0x20000ed8a
 [a18] args=ffffffffffffffff,7001b890,0,7001b880,1000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51b08000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51b09000 size=0x1000 ret=0x50436048
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51b0a000 size=0x1000 ret=0x201717e0a
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51b0b000 size=0x1000 ret=0x7001d880
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e01000 size=0x1000 ret=0x201a95608
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x51c08000 size=0x4000 ret=0x7001e7b0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51c0c000 size=0x4000 ret=0x7001e7b0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51b0c000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x202001000 size=0x10000 ret=0x51b0c360
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51b0d000 size=0x1000 ret=0x7001d798
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e02000 size=0x1000 ret=0x30
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51b0e000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e03000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51b0f000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x51f00000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f00000 size=0x1000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f01000 size=0x1000 ret=0x201a95608
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e04000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f02000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f03000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f04000 size=0x1000 ret=0x50436038
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e05000 size=0x1000 ret=0x204
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f05000 size=0x1000 ret=0x50436108
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x52000000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x52000000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52004000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e06000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f06000 size=0x1000 ret=0x50604000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f07000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e07000 size=0x1000 ret=0x201a940e8
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f08000 size=0x1000 ret=0x50435fd0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e08000 size=0x1000 ret=0x70019020
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f09000 size=0x1000 ret=0x50604000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f0a000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f0b000 size=0x1000 ret=0x201a95698
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f0c000 size=0x1000 ret=0x50436430
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e09000 size=0x1000 ret=0x7001b9d0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f0d000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f0e000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e0a000 size=0x1000 ret=0x1
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51f0f000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x52100000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52100000 size=0x1000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x52008000 size=0x4000 ret=0x7001e7a0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5200c000 size=0x4000 ret=0x7001e7a0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52101000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52102000 size=0x1000 ret=0x201a95608
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52103000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52104000 size=0x1000 ret=0x201a95608
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52105000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52106000 size=0x1000 ret=0x201a95608
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e0b000 size=0x1000 ret=0x2
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x52200000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x52200000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52204000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52107000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52108000 size=0x1000 ret=0x201a95608
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52109000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5210a000 size=0x1000 ret=0x201a95608
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5210b000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5210c000 size=0x1000 ret=0x201a95608
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e0c000 size=0x1000 ret=0x2
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5210d000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x52208000 size=0x4000 ret=0x7001ca60
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5220c000 size=0x4000 ret=0x7001ca60
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5210e000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5210f000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x52300000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52300000 size=0x1000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52301000 size=0x1000 ret=0x504362c0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5020f000 size=0xe000 ret=0x20000ed8a
 [a18] args=ffffffffffffffff,7001d140,0,7001d130,1000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e0d000 size=0x1000 ret=0x5011dbe0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52302000 size=0x1000 ret=0x2016e6e65
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52303000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e0e000 size=0x1000 ret=0x201a940e8
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52304000 size=0x1000 ret=0x50436038
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x51e0f000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52305000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52306000 size=0x1000 ret=0x50206170
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x52400000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52400000 size=0x1000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52307000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x52500000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x52500000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52504000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52308000 size=0x1000 ret=0x200025ba1
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52401000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52309000 size=0x1000 ret=0x20002b86b
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5230a000 size=0x1000 ret=0x50604000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52402000 size=0x1000 ret=0x50436108
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5230b000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5230c000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52403000 size=0x1000 ret=0x200025d6f
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5230d000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5230e000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52404000 size=0x1000 ret=0x70018d70
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5230f000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x53300000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53300000 size=0x1000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53301000 size=0x1000 ret=0x20
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52405000 size=0x1000 ret=0x50436108
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53302000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x52508000 size=0x4000 ret=0x7001b0b0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5250c000 size=0x4000 ret=0x7001b0b0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53303000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53304000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53305000 size=0x1000 ret=0x201717e0a
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52406000 size=0x1000 ret=0x3000003
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53306000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53307000 size=0x1000 ret=0x201717e0a
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53308000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53309000 size=0x1000 ret=0x50940dc0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x53400000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x53400000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53404000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001e0f0 freq=0x0 ticks=275 -> 27500000
+[qpc] ptr=0x7001e0f0 freq=0x0 ticks=225 -> 22500000
 [sys-trace] nr=0x1f6 stage=31
 [dynload] GetModuleFileNameW(0x201600000) -> "C:\Python312\coreclr.dll" (24 chars)
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("C:\Python312\clrjit.dll") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0x20167e1ca
+[dynload] LoadLibraryW("C:\Python312\clrjit.dll") ptr=0x200d17da0 rip=0x200d0aee5 ret=0x20167e1ca
 [dynload] wraw=43,3a,5c,200000050,79,74,68,6f
 [dynload] LoadLibraryW("C:\Python312\clrjit.dll") -> 0x201b00000
 [sys-trace] nr=0xdc stage=31
 [r3] TLSCB_OK 201b00000 0 201c041c0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=62
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001d6c0 freq=0x0 ticks=275 -> 27500000
+[qpc] ptr=0x7001d6c0 freq=0x0 ticks=225 -> 22500000
 [sys-trace] nr=0x1f5 stage=31
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=31
@@ -2356,91 +2356,91 @@ loader: jumping to entry 0x000000003b2a541a
 [dynload] GetProcAddress(0x201b00000, "getJit") -> 0x201c033e0 OK
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5330a000 size=0x1000 ret=0x201a940e8
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52407000 size=0x1000 ret=0x50435ff8
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5330b000 size=0x1000 ret=0x21b002239
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5330c000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x53500000 size=0x80000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x53500000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x52408000 size=0x2000 ret=0x5306c0a2
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001e0f0 freq=0x0 ticks=294 -> 29400000
+[qpc] ptr=0x7001e0f0 freq=0x0 ticks=240 -> 24000000
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001e0f0 freq=0x0 ticks=294 -> 29400000
+[qpc] ptr=0x7001e0f0 freq=0x0 ticks=240 -> 24000000
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001e0f0 freq=0x0 ticks=295 -> 29500000
+[qpc] ptr=0x7001e0f0 freq=0x0 ticks=241 -> 24100000
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5240a000 size=0x1000 ret=0x30
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5330d000 size=0x1000 ret=0x3000003
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5330e000 size=0x1000 ret=0x201a95608
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5330f000 size=0x1000 ret=0x20162ec94
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x53600000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53600000 size=0x1000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x53408000 size=0x4000 ret=0x7001e5e0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5340c000 size=0x4000 ret=0x7001e5e0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5240b000 size=0x1000 ret=0x3000003
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53601000 size=0x1000 ret=0x7001d880
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53602000 size=0x1000 ret=0x7001d7a8
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x53700000 size=0x400000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53700000 size=0x10000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0xc000000d rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0xc000000d rip=0x200d0aee5
 [sys-trace] nr=0x4 stage=31
 [sys-trace] nr=0xdc stage=31
 [r3] MUTEX_REL 60000001 0 0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=46
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53603000 size=0x1000 ret=0x2016a08c3
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53604000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5240c000 size=0x1000 ret=0x5040e8c0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53605000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53606000 size=0x1000 ret=0x501d0000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0x24 stage=31
 [syscall] unhandled nr=0x24 args=0xfffffffffffffffe,0x4,0x1,0x7001e7d0,0x7e005000,0x20166adad -> STATUS_NOT_IMPLEMENTED
@@ -2456,147 +2456,147 @@ loader: jumping to entry 0x000000003b2a541a
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=50
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53607000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5240d000 size=0x1000 ret=0x5340b6f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5240e000 size=0x1000 ret=0x7001b810
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53608000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5240f000 size=0x1000 ret=0x7001b810
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x53b00000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53b00000 size=0x2000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53609000 size=0x1000 ret=0x50000000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5360a000 size=0x1000 ret=0x2016a07fe
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x53c00000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x53c00000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53c04000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53b02000 size=0x1000 ret=0x5040f728
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x204801000 size=0x10000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5360b000 size=0x1000 ret=0x316072657261
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5360c000 size=0x1000 ret=0x200000004
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5360d000 size=0x1000 ret=0x3be
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53b03000 size=0x1000 ret=0x20160c30f
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53b04000 size=0x1000 ret=0x205000005
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001e0b0 freq=0x0 ticks=305 -> 30500000
+[qpc] ptr=0x7001e0b0 freq=0x0 ticks=247 -> 24700000
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5360e000 size=0x1000 ret=0x7001c298
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5360f000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x53d00000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d00000 size=0x1000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d01000 size=0x1000 ret=0x5011dbe0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x53c08000 size=0x4000 ret=0x7001d540
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53c0c000 size=0x4000 ret=0x7001d540
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d02000 size=0x1000 ret=0x7001c298
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d03000 size=0x1000 ret=0x7001c700
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d04000 size=0x1000 ret=0x20002df00
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53b05000 size=0x1000 ret=0x3000003
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d05000 size=0x1000 ret=0x201a95608
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53b06000 size=0x1000 ret=0x5
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d06000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d07000 size=0x1000 ret=0x201a95608
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53b07000 size=0x1000 ret=0x51b05ee0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x53e00000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x53e00000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53e04000 size=0x4000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d08000 size=0x1000 ret=0x3ff
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53b08000 size=0x1000 ret=0x51b05ee0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d09000 size=0x1000 ret=0x201a95608
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d0a000 size=0x1000 ret=0x7001a068
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001e0b0 freq=0x0 ticks=312 -> 31200000
+[qpc] ptr=0x7001e0b0 freq=0x0 ticks=252 -> 25200000
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001dec0 freq=0x0 ticks=312 -> 31200000
+[qpc] ptr=0x7001dec0 freq=0x0 ticks=252 -> 25200000
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001dec0 freq=0x0 ticks=312 -> 31200000
+[qpc] ptr=0x7001dec0 freq=0x0 ticks=252 -> 25200000
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d0b000 size=0x1000 ret=0x20162ec94
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x53501000 size=0x1000 ret=0xfffffff8
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50700000 size=0x1000 ret=0x0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0xdc stage=31
 [r3] CLRINIT_HR 0 5043ec30 1
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=48
@@ -2604,7 +2604,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] ERRWRITER_SET 0 20175a960 0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=56
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("C:\Python312\pwsh.dll") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0x20167e1ca
+[dynload] LoadLibraryW("C:\Python312\pwsh.dll") ptr=0x200d17da0 rip=0x200d0aee5 ret=0x20167e1ca
 [dynload] wraw=43,3a,5c,200000050,79,74,68,6f
 [dynload] pwsh.dll : NOT_IN_ROOTFS
 [dynload] LoadLibraryW("C:\Python312\pwsh.dll") FAILED
@@ -2629,17 +2629,17 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x11 stage=31
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x525b9000 size=0x27000
-[a18] args=ffffffffffffffff,7001ee20,0,7001ee28,3000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,7001ee20,0,7001ee28,3000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x6 stage=31
 [fs/io] ReadFile handle=0x50004 len=157728 -> status=0x0 done=157728
 [sys-trace] nr=0xf stage=31
 [fs/io] Close handle=0x50004 -> status=0x0
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x53f00000 size=0x30000
-[a18] args=ffffffffffffffff,7001ee10,0,7001ee48,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,7001ee10,0,7001ee48,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53f00000 size=0x24000 ret=0x50004
-[a18] args=ffffffffffffffff,7001ee10,0,7001ee70,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,7001ee10,0,7001ee70,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x50 stage=31
 [syscall] NtProtectVirtualMemory (#0x50): base=0x53f01000 size=0x20ad2 new=0x20 old=0x4
 [sys-trace] nr=0x50 stage=31
@@ -2655,24 +2655,24 @@ loader: jumping to entry 0x000000003b2a541a
 [fs/io] CreateFile "\??\C:\Python312\pwsh.dll" -> io handle=0x50004 (create_info=1)
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53b09000 size=0x1000 ret=0x2000247b1
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d0c000 size=0x1000 ret=0x1
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x40 -> commit base=0x53e08000 size=0x4000 ret=0x7001ecb0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,40 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53e0c000 size=0x4000 ret=0x7001ecb0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x55 stage=31
 [fs] CreateFile "\??\C:\Python312\System.Runtime.dll" -> NOT FOUND
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d0d000 size=0x1000 ret=0x7001abc8
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d0e000 size=0x1000 ret=0x1
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x23 stage=31
 [qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x201a811c0 cls=0x6 buf=0x7001d200 len=0x18
 [syscall] NtQueryVirtualMemory class=6 base=0x201a811c0 -> image=0x201600000 size=0x4e7000
@@ -3450,7 +3450,7 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0x1f6 stage=31
 [dynload] GetModuleFileNameW(0x201600000) -> "C:\Python312\coreclr.dll" (24 chars)
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("C:\Python312\en-US\mscorrc.dll") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0x20167e1ca
+[dynload] LoadLibraryW("C:\Python312\en-US\mscorrc.dll") ptr=0x200d17da0 rip=0x200d0aee5 ret=0x20167e1ca
 [dynload] wraw=43,3a,5c,200000050,79,74,68,6f
 [dynload] mscorrc.dll : NOT_IN_ROOTFS
 [dynload] LoadLibraryW("C:\Python312\en-US\mscorrc.dll") FAILED
@@ -3476,7 +3476,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] MAP_OPENFAIL ffffffffffffffff 0 0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=68
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("C:\Python312\en\mscorrc.dll") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0x20167e1ca
+[dynload] LoadLibraryW("C:\Python312\en\mscorrc.dll") ptr=0x200d17da0 rip=0x200d0aee5 ret=0x20167e1ca
 [dynload] wraw=43,3a,5c,200000050,79,74,68,6f
 [dynload] mscorrc.dll : NOT_IN_ROOTFS
 [dynload] LoadLibraryW("C:\Python312\en\mscorrc.dll") FAILED
@@ -3502,7 +3502,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] MAP_OPENFAIL ffffffffffffffff 0 0
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=68
 [sys-trace] nr=0x1f0 stage=31
-[dynload] LoadLibraryW("C:\Python312\mscorrc.dll") ptr=0x200d17da0 rip=0x200d0aeb5 ret=0x20167e1ca
+[dynload] LoadLibraryW("C:\Python312\mscorrc.dll") ptr=0x200d17da0 rip=0x200d0aee5 ret=0x20167e1ca
 [dynload] wraw=43,3a,5c,200000050,79,74,68,6f
 [dynload] mscorrc.dll : NOT_IN_ROOTFS
 [dynload] LoadLibraryW("C:\Python312\mscorrc.dll") FAILED
@@ -3561,19 +3561,19 @@ loader: jumping to entry 0x000000003b2a541a
 [qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200300000 cls=0x2 buf=0x50413cc0 len=0x2be
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53d0f000 size=0x1000 ret=0x53d0e578
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x53b0a000 size=0x1000 ret=0x42
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x54000000 size=0x10000
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,2000,1 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x54000000 size=0x1000 ret=0x200d179f0
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0x18 stage=31
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x54001000 size=0x1000 ret=0x2016a03ef
-[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aeb5
+[a18] args=ffffffffffffffff,200d179e8,0,200d179f0,1000,4 -> 0x0 rip=0x200d0aee5
 [sys-trace] nr=0xdc stage=31
 [r3] RAISE_EXC e0434352 1 5
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=46
@@ -3602,7 +3602,7 @@ loader: jumping to entry 0x000000003b2a541a
 [r3] RAISE_STK5 2016718d1 504159c0 201707de3
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=80
 [sys-trace] nr=0xdc stage=31
-[r3] RAISE_STK6 5 50116c80 31d500000001
+[r3] RAISE_STK6 5 50116c80 f1b500000001
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=70
 [sys-trace] nr=0xdc stage=31
 [r3] RAISE_STK7 200000000 0 2048078a8
@@ -3668,79 +3668,80 @@ loader: jumping to entry 0x000000003b2a541a
 [sys-trace] nr=0xdc stage=31
 [r3] NTRAISE_RIP 20032cf19 7001f1c0 7001eb60
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x200d184f0 len=80
-[sys-trace] nr=0x2c stage=31
-[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=3762504530, ticks_while_CPL3=151 rip=0x200d0aeb5 ret=0x201500000
+[sys-trace] nr=0x167 stage=31
+[raise] NtRaiseException code=0xe0434352 addr=0x20032cf19 first=0 ctx=0x7001eb60
+[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=3762504530, ticks_while_CPL3=94 rip=0x200d0aee5 ret=0x201500000
   dllmain ret: kb=c0000000 ucrt=1 bcrypt=1 vcrt=0 vcrt1=0 py=0
-  user stack trace (from rsp=0x7001ea78):
-  raw rsp[0..31]: 201500000 0 0 0 0 0 0 e0434352 200d0a9f5 201452b28 0 2b995dde4b62 7001f078 0 0 0 0 7001eb60 7001f1c0 200051161 200051241 0 7001f060 0 7001eb60 7001eb60 7001f080 7001f078 0 7001ec20 4 3
+  user stack trace (from rsp=0x7001ea58):
+  raw rsp[0..31]: 201500000 0 0 0 0 0 0 e0434352 200d0a9fc 201452b1c 201400000 201452bd0 201400000 0 0 0 7001f078 0 0 0 7001eb60 7001f1c0 200051161 4000 200051241 0 7001f060 0 7001eb60 7001eb60 7001f080 7001f078
     [rsp+0x0] hostpolicy.dll+0x0 (0x201500000)
-    [rsp+0x40] USER32.dll+0xa9f5 (0x200d0a9f5)
-    [rsp+0x48] hostfxr.dll+0x52b28 (0x201452b28)
-    [rsp+0x98] ntdll.dll+0x51161 (0x200051161)
-    [rsp+0xa0] ntdll.dll+0x51241 (0x200051241)
-    [rsp+0x140] coreclr.dll+0x15d9c3 (0x20175d9c3)
-    [rsp+0x1e0] KernelBase.dll+0x2cf19 (0x20032cf19)
-    [rsp+0x220] ntdll.dll+0x0 (0x200000000)
-    [rsp+0x2c0] coreclr.dll+0xf24ea (0x2016f24ea)
-    [rsp+0x388] ntdll.dll+0x3 (0x200000003)
-    [rsp+0x390] ntdll.dll+0x2 (0x200000002)
-    [rsp+0x430] coreclr.dll+0x3c5188 (0x2019c5188)
-    [rsp+0x520] coreclr.dll+0x270b6 (0x2016270b6)
-    [rsp+0x560] ntdll.dll+0x51dec (0x200051dec)
-    [rsp+0x5a0] ntdll.dll+0x5113d (0x20005113d)
-    [rsp+0x5e8] ntdll.dll+0x4f7 (0x2000004f7)
-    [rsp+0x5f0] ntdll.dll+0x0 (0x200000000)
-    [rsp+0x620] ntdll.dll+0x51070 (0x200051070)
-    [rsp+0x628] ntdll.dll+0x5124b (0x20005124b)
-    [rsp+0x630] ntdll.dll+0x0 (0x200000000)
-    [rsp+0x638] ntdll.dll+0x17494c (0x20017494c)
-    [rsp+0x690] coreclr.dll+0xf1b07 (0x2016f1b07)
-    [rsp+0x6b0] coreclr.dll+0xf5cef (0x2016f5cef)
-    [rsp+0x700] coreclr.dll+0x1272d9 (0x2017272d9)
-    [rsp+0x720] KernelBase.dll+0x2cf19 (0x20032cf19)
-    [rsp+0x740] USER32.dll+0x9368 (0x200d09368)
-    [rsp+0x758] KernelBase.dll+0x2cf19 (0x20032cf19)
-    [rsp+0x788] coreclr.dll+0x0 (0x201600000)
-    [rsp+0x7a0] USER32.dll+0xa29b (0x200d0a29b)
-    [rsp+0x7f0] USER32.dll+0xab47 (0x200d0ab47)
-    [rsp+0x800] coreclr.dll+0x63426 (0x201663426)
-    [rsp+0x850] ntdll.dll+0x247b1 (0x2000247b1)
-    [rsp+0x880] coreclr.dll+0x718d1 (0x2016718d1)
-    [rsp+0x8b0] ntdll.dll+0x0 (0x200000000)
-    [rsp+0x8f0] coreclr.dll+0x0 (0x201600000)
-    [rsp+0x920] coreclr.dll+0x62428 (0x201662428)
-    [rsp+0x960] coreclr.dll+0xf111b (0x2016f111b)
-    [rsp+0xa20] coreclr.dll+0x139be4 (0x201739be4)
-    [rsp+0xa60] coreclr.dll+0x139878 (0x201739878)
-    [rsp+0xa80] hostpolicy.dll+0x228d (0x20150228d)
-    [rsp+0xaa0] ucrtbase.dll+0x179f1 (0x2006179f1)
-    [rsp+0xad0] ucrtbase.dll+0x19006 (0x200619006)
-    [rsp+0xb00] hostpolicy.dll+0x2269f (0x20152269f)
-    [rsp+0xbf8] hostfxr.dll+0x50230 (0x201450230)
-    [rsp+0xc20] hostpolicy.dll+0x2297c (0x20152297c)
-    [rsp+0xc38] hostpolicy.dll+0x5a1e0 (0x20155a1e0)
-    [rsp+0xc60] hostpolicy.dll+0x2328a (0x20152328a)
-    [rsp+0xd60] hostfxr.dll+0xb4d9 (0x20140b4d9)
-    [rsp+0xd88] hostpolicy.dll+0x25190 (0x201525190)
-    [rsp+0xd98] hostfxr.dll+0x50230 (0x201450230)
-    [rsp+0xda0] hostpolicy.dll+0x22ab0 (0x201522ab0)
-    [rsp+0xda8] hostpolicy.dll+0x241d0 (0x2015241d0)
-    [rsp+0xdb0] hostpolicy.dll+0x25190 (0x201525190)
-    [rsp+0xdb8] hostpolicy.dll+0x23d30 (0x201523d30)
-    [rsp+0xdc0] hostpolicy.dll+0x23130 (0x201523130)
-    [rsp+0xdc8] hostpolicy.dll+0x232c0 (0x2015232c0)
-    [rsp+0xe40] hostfxr.dll+0xde86 (0x20140de86)
-    [rsp+0xe60] ucrtbase.dll+0xfde6 (0x20060fde6)
-    [rsp+0xe90] ntdll.dll+0x247b1 (0x2000247b1)
-    [rsp+0xec0] hostfxr.dll+0x35be (0x2014035be)
-    [rsp+0xf30] hostfxr.dll+0x100dc (0x2014100dc)
-    [rsp+0xf38] hostfxr.dll+0x415d8 (0x2014415d8)
-    [rsp+0xf80] ntdll.dll+0x0 (0x200000000)
-    [rsp+0xfe0] hostfxr.dll+0xe453 (0x20140e453)
-    [rsp+0x10f0] hostfxr.dll+0x8400 (0x201408400)
-    [rsp+0x1120] hostfxr.dll+0x84a0 (0x2014084a0)
-    [rsp+0x11f0] ucrtbase.dll+0x19006 (0x200619006)
-    [rsp+0x1218] hostfxr.dll+0x9a00 (0x201409a00)
-    [rsp+0x1220] python.exe+0xf878 (0x18000f878)
-    [rsp+0x1228] ucrtbase.dll+0xef4e8 (0x2006ef4e8)
+    [rsp+0x40] USER32.dll+0xa9fc (0x200d0a9fc)
+    [rsp+0x48] hostfxr.dll+0x52b1c (0x201452b1c)
+    [rsp+0x50] hostfxr.dll+0x0 (0x201400000)
+    [rsp+0x58] hostfxr.dll+0x52bd0 (0x201452bd0)
+    [rsp+0x60] hostfxr.dll+0x0 (0x201400000)
+    [rsp+0xb0] ntdll.dll+0x51161 (0x200051161)
+    [rsp+0xc0] ntdll.dll+0x51241 (0x200051241)
+    [rsp+0x160] coreclr.dll+0x15d9c3 (0x20175d9c3)
+    [rsp+0x200] KernelBase.dll+0x2cf19 (0x20032cf19)
+    [rsp+0x240] ntdll.dll+0x0 (0x200000000)
+    [rsp+0x2e0] coreclr.dll+0xf24ea (0x2016f24ea)
+    [rsp+0x3a8] ntdll.dll+0x3 (0x200000003)
+    [rsp+0x3b0] ntdll.dll+0x2 (0x200000002)
+    [rsp+0x450] coreclr.dll+0x3c5188 (0x2019c5188)
+    [rsp+0x540] coreclr.dll+0x270b6 (0x2016270b6)
+    [rsp+0x580] ntdll.dll+0x51dec (0x200051dec)
+    [rsp+0x5c0] ntdll.dll+0x5113d (0x20005113d)
+    [rsp+0x608] ntdll.dll+0x4f7 (0x2000004f7)
+    [rsp+0x610] ntdll.dll+0x0 (0x200000000)
+    [rsp+0x640] ntdll.dll+0x51070 (0x200051070)
+    [rsp+0x648] ntdll.dll+0x5124b (0x20005124b)
+    [rsp+0x650] ntdll.dll+0x0 (0x200000000)
+    [rsp+0x658] ntdll.dll+0x17494c (0x20017494c)
+    [rsp+0x6b0] coreclr.dll+0xf1b07 (0x2016f1b07)
+    [rsp+0x6d0] coreclr.dll+0xf5cef (0x2016f5cef)
+    [rsp+0x720] coreclr.dll+0x1272d9 (0x2017272d9)
+    [rsp+0x740] KernelBase.dll+0x2cf19 (0x20032cf19)
+    [rsp+0x760] USER32.dll+0x9368 (0x200d09368)
+    [rsp+0x778] KernelBase.dll+0x2cf19 (0x20032cf19)
+    [rsp+0x7a8] coreclr.dll+0x0 (0x201600000)
+    [rsp+0x7c0] USER32.dll+0xa29b (0x200d0a29b)
+    [rsp+0x810] USER32.dll+0xab77 (0x200d0ab77)
+    [rsp+0x820] coreclr.dll+0x63426 (0x201663426)
+    [rsp+0x870] ntdll.dll+0x247b1 (0x2000247b1)
+    [rsp+0x8a0] coreclr.dll+0x718d1 (0x2016718d1)
+    [rsp+0x8d0] ntdll.dll+0x0 (0x200000000)
+    [rsp+0x910] coreclr.dll+0x0 (0x201600000)
+    [rsp+0x940] coreclr.dll+0x62428 (0x201662428)
+    [rsp+0x980] coreclr.dll+0xf111b (0x2016f111b)
+    [rsp+0xa40] coreclr.dll+0x139be4 (0x201739be4)
+    [rsp+0xa80] coreclr.dll+0x139878 (0x201739878)
+    [rsp+0xaa0] hostpolicy.dll+0x228d (0x20150228d)
+    [rsp+0xac0] ucrtbase.dll+0x179f1 (0x2006179f1)
+    [rsp+0xaf0] ucrtbase.dll+0x19006 (0x200619006)
+    [rsp+0xb20] hostpolicy.dll+0x2269f (0x20152269f)
+    [rsp+0xc18] hostfxr.dll+0x50230 (0x201450230)
+    [rsp+0xc40] hostpolicy.dll+0x2297c (0x20152297c)
+    [rsp+0xc58] hostpolicy.dll+0x5a1e0 (0x20155a1e0)
+    [rsp+0xc80] hostpolicy.dll+0x2328a (0x20152328a)
+    [rsp+0xd80] hostfxr.dll+0xb4d9 (0x20140b4d9)
+    [rsp+0xda8] hostpolicy.dll+0x25190 (0x201525190)
+    [rsp+0xdb8] hostfxr.dll+0x50230 (0x201450230)
+    [rsp+0xdc0] hostpolicy.dll+0x22ab0 (0x201522ab0)
+    [rsp+0xdc8] hostpolicy.dll+0x241d0 (0x2015241d0)
+    [rsp+0xdd0] hostpolicy.dll+0x25190 (0x201525190)
+    [rsp+0xdd8] hostpolicy.dll+0x23d30 (0x201523d30)
+    [rsp+0xde0] hostpolicy.dll+0x23130 (0x201523130)
+    [rsp+0xde8] hostpolicy.dll+0x232c0 (0x2015232c0)
+    [rsp+0xe60] hostfxr.dll+0xde86 (0x20140de86)
+    [rsp+0xe80] ucrtbase.dll+0xfde6 (0x20060fde6)
+    [rsp+0xeb0] ntdll.dll+0x247b1 (0x2000247b1)
+    [rsp+0xee0] hostfxr.dll+0x35be (0x2014035be)
+    [rsp+0xf50] hostfxr.dll+0x100dc (0x2014100dc)
+    [rsp+0xf58] hostfxr.dll+0x415d8 (0x2014415d8)
+    [rsp+0xfa0] ntdll.dll+0x0 (0x200000000)
+    [rsp+0x1000] hostfxr.dll+0xe453 (0x20140e453)
+    [rsp+0x1110] hostfxr.dll+0x8400 (0x201408400)
+    [rsp+0x1140] hostfxr.dll+0x84a0 (0x2014084a0)
+    [rsp+0x1210] ucrtbase.dll+0x19006 (0x200619006)
 PYTHON_ATTEMPT_EXIT status=3762504530

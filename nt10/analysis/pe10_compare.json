@@ -408,7 +408,7 @@
   "nt10krnl": {
     "path": "build/pe10/nt10krnl.exe",
     "size": 4137104,
-    "sha256": "df0a711ccf101a868adf022cebb307d7fbd34cb9da1767d102d3c8aac8807825",
+    "sha256": "d9879d8e00733e61abe88e982d3675e2233fed8d817818984d2ee1da2a0e4727",
     "dos": {
       "e_magic": "0x5a4d",
       "e_lfanew": "0x110"
@@ -439,7 +439,7 @@
       "MinorSubsystemVersion": 0,
       "SizeOfImage": "0xc94000",
       "SizeOfHeaders": "0x800",
-      "CheckSum": "0x3fdce1",
+      "CheckSum": "0x3f36c8",
       "Subsystem": 1,
       "DllCharacteristics": "0x4160",
       "NumberOfRvaAndSizes": 16
@@ -448,7 +448,7 @@
       {
         "name": ".text",
         "va": "0x1000",
-        "vsize": "0x186acc",
+        "vsize": "0x186a1c",
         "raw": "0x800",
         "rawsize": "0x186c00",
         "chars": "0x68000020"
@@ -456,7 +456,7 @@
       {
         "name": ".rdata",
         "va": "0x188000",
-        "vsize": "0x1d6e74",
+        "vsize": "0x1d6e54",
         "raw": "0x187400",
         "rawsize": "0x1d7000",
         "chars": "0x48000040"
@@ -640,7 +640,7 @@
       {
         "name": ".rsrc",
         "va": "0x7db000",
-        "vsize": "0x6c8",
+        "vsize": "0x6c0",
         "raw": "0x3c6000",
         "rawsize": "0x800",
         "chars": "0x42000040"
@@ -648,7 +648,7 @@
       {
         "name": ".reloc",
         "va": "0x7dc000",
-        "vsize": "0x634c",
+        "vsize": "0x6350",
         "raw": "0x3c6800",
         "rawsize": "0x6400",
         "chars": "0x42000040"
@@ -717,7 +717,7 @@
       },
       "2": {
         "rva": "0x7db000",
-        "size": "0x6c8"
+        "size": "0x6c0"
       },
       "3": {
         "rva": "0x79f000",
@@ -729,14 +729,14 @@
       },
       "5": {
         "rva": "0x7dc000",
-        "size": "0x634c"
+        "size": "0x6350"
       },
       "6": {
         "rva": "0x809000",
         "size": "0x38"
       },
       "10": {
-        "rva": "0x32f0b8",
+        "rva": "0x32f098",
         "size": "0x118"
       }
     },
@@ -781,7 +781,7 @@
       "chars": "0x42000040"
     },
     "reloc_blocks": 81,
-    "reloc_entries": 12386,
+    "reloc_entries": 12388,
     "tls": false
   }
 }
