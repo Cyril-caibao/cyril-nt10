@@ -273,7 +273,7 @@ static u64 sys_display_string(u64 ustr_addr) {
  * so MEM_RELEASE with RegionSize=0 frees exactly the original allocation.
  * Without this, adjacent allocations get merged: RtlFreeHeap(buf,0) walked
  * every contiguous mapped page and unmapped the neighboring Python arena. */
-#define VM_REC_MAX 128
+#define VM_REC_MAX 1024
 typedef struct { u64 base, size; } vm_rec_t;
 static vm_rec_t g_vm_recs[VM_REC_MAX];
 static void vm_rec_add(u64 base, u64 size) {
@@ -306,12 +306,92 @@ static int vm_rec_get(u64 base, u64 *size) {
     return 0;
 }
 
+/* High-VA fallback reservation pool for NtAllocateVirtualMemory.
+ * Shared mm.c owns the low 0x50000000..0x5F000000 (240 MiB) arena with a
+ * 128-slot reservation table.  Chromium/Edge reserves much larger address
+ * ranges (hundreds of MiB to GiB) and many regions; keep those in this
+ * syscall-layer table (64 GiB..504 GiB, inside PML4[0]/512 GiB) instead of
+ * modifying the shared read-only mm.c.  Commit/release still use vmm_*. */
+#define VM_FB_MAX 256
+typedef struct { u64 base, size; } vm_fb_t;
+static vm_fb_t g_vm_fb[VM_FB_MAX];
+static u64 g_vm_fb_cursor = 0x1000000000ULL; /* 64 GiB */
+#define VM_FB_LOW  0x1000000000ULL
+#define VM_FB_HIGH 0x7E00000000ULL
+
+static int vm_fb_overlap(u64 a, u64 asz, u64 b, u64 bsz)
+{
+    return (a < b + bsz) && (b < a + asz);
+}
+static int vm_fb_conflict(u64 base, u64 size)
+{
+    int i;
+    for (i = 0; i < VM_FB_MAX; i++)
+        if (g_vm_fb[i].size && vm_fb_overlap(base, size, g_vm_fb[i].base, g_vm_fb[i].size))
+            return 1;
+    return 0;
+}
+static u64 vm_fb_reserve(u64 size)
+{
+    int tries, i;
+    if (!size) return 0;
+    size = (size + 0xFFFULL) & ~0xFFFULL;
+    for (tries = 0; tries < VM_FB_MAX + 4; tries++) {
+        u64 base = g_vm_fb_cursor & ~0xFFFFULL;
+        int clash = 0;
+        if (base < VM_FB_LOW || base + size < base || base + size > VM_FB_HIGH)
+            base = VM_FB_LOW;
+        for (i = 0; i < VM_FB_MAX; i++) {
+            if (!g_vm_fb[i].size) continue;
+            if (vm_fb_overlap(base, size, g_vm_fb[i].base, g_vm_fb[i].size)) {
+                base = (g_vm_fb[i].base + g_vm_fb[i].size + 0xFFFFULL) & ~0xFFFFULL;
+                clash = 1;
+                break;
+            }
+        }
+        if (clash) { g_vm_fb_cursor = base; continue; }
+        for (i = 0; i < VM_FB_MAX; i++) {
+            if (!g_vm_fb[i].size) {
+                g_vm_fb[i].base = base;
+                g_vm_fb[i].size = size;
+                g_vm_fb_cursor = base + size;
+                return base;
+            }
+        }
+        return 0;
+    }
+    return 0;
+}
+static void vm_fb_release(u64 base, u64 size)
+{
+    int i;
+    u64 end = base + size;
+    if (!size || end < base) return;
+    for (i = 0; i < VM_FB_MAX; i++) {
+        u64 rb, re;
+        if (!g_vm_fb[i].size) continue;
+        rb = g_vm_fb[i].base; re = rb + g_vm_fb[i].size;
+        if (!vm_fb_overlap(base, size, rb, re)) continue;
+        if (base <= rb && re <= end) { g_vm_fb[i].size = 0; }
+        else if (base <= rb && end < re) { g_vm_fb[i].base = end; g_vm_fb[i].size = re - end; }
+        else if (rb < base && end >= re) { g_vm_fb[i].size = base - rb; }
+        else {
+            int j, slot = -1;
+            for (j = 0; j < VM_FB_MAX; j++) if (!g_vm_fb[j].size) { slot = j; break; }
+            g_vm_fb[i].size = base - rb;
+            if (slot >= 0) { g_vm_fb[slot].base = end; g_vm_fb[slot].size = re - end; }
+        }
+    }
+}
+
 /* NtAllocateVirtualMemory(ProcessHandle, BaseAddress*, ZeroBits, RegionSize*,
  *                         AllocationType, Protect) — syscall 0x18. */
 static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
                                        u64 size_ptr, u64 alloc_type, u64 protect) {
     u64 base, size, aligned_size, flags, va;
     (void)zero_bits;
+    alloc_type &= 0xFFFFFFFFULL;
+    protect &= 0xFFFFFFFFULL;
     if (process != ~0ULL && process != 0xFFFFFFFFULL) return NT_STATUS_INVALID_HANDLE;
     if (!user_ptr_ok(base_ptr, 8) || !user_ptr_ok(size_ptr, 8))
         return NT_STATUS_ACCESS_VIOLATION;
@@ -319,13 +399,32 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
     size = *(volatile u64 *)size_ptr;
     if (size == 0) return NT_STATUS_INVALID_PARAMETER;
     aligned_size = (size + 0xFFFULL) & ~0xFFFULL;
-    if (aligned_size < size || aligned_size > 0x10000000ULL) return NT_STATUS_NO_MEMORY;
+    /* NT10 user page tables support PML4[0] (<512 GiB); allow large
+     * reservations up to 256 GiB instead of the old 256 MiB cap that made
+     * Chromium/Edge VirtualAlloc/operator new fail with ERROR_NOT_ENOUGH_MEMORY. */
+    if (aligned_size < size || aligned_size > 0x4000000000ULL) {
+        kprintf("[syscall] NtAllocateVirtualMemory rejected size=0x%llx (aligned=0x%llx)\n", size, aligned_size);
+        return NT_STATUS_NO_MEMORY;
+    }
     flags = protect_to_pte(protect);
     if (flags == 0) flags = 0x7ULL;
     if ((alloc_type & 0x2000ULL) && !(alloc_type & 0x1000ULL)) {
         u64 hint = base & ~0xFFFULL;
-        va = vmm_user_reserve(hint, aligned_size);
-        if (!va) return base ? NT_STATUS_CONFLICTING_ADDRESSES : NT_STATUS_NO_MEMORY;
+        u64 req = aligned_size;
+        /* NT10 page tables currently cover PML4[0] (<512 GiB).  Chromium
+         * picks random 64-bit hint addresses across the full 128 TiB Windows
+         * user range; reject hints outside the supported VA window and let
+         * vm_fb_reserve place the reservation in the 64..504 GiB pool,
+         * returning the actual base to the caller (VirtualAlloc contract). */
+        if (hint >= 0x8000000000ULL || aligned_size > 0x8000000000ULL - hint) hint = 0;
+        va = 0;
+        if (!hint || !vm_fb_conflict(hint, aligned_size))
+            va = vmm_user_reserve(hint, aligned_size);
+        if (!va) va = vm_fb_reserve(aligned_size);
+        if (!va) {
+            kprintf("[syscall] NtAllocateVirtualMemory reserve FAIL hint=0x%llx size=0x%llx\n", hint, req);
+            return base ? NT_STATUS_CONFLICTING_ADDRESSES : NT_STATUS_NO_MEMORY;
+        }
         *(volatile u64 *)base_ptr = va;
         *(volatile u64 *)size_ptr = aligned_size;
         vm_rec_add(va, aligned_size);
@@ -349,20 +448,47 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
                 alloc_type, protect, hint, aligned_size);
         return NT_STATUS_SUCCESS;
     }
-    va = vmm_user_alloc_pages(base & ~0xFFFULL, aligned_size >> 12, flags);
-    if (!va) return base ? NT_STATUS_CONFLICTING_ADDRESSES : NT_STATUS_NO_MEMORY;
-    *(volatile u64 *)base_ptr = va;
-    *(volatile u64 *)size_ptr = aligned_size;
-    vm_rec_add(va, aligned_size);
-    g_r3_mem_alloc_count++;
-    kprintf("[syscall] NtAllocateVirtualMemory (#0x18): type=0x%llx prot=0x%llx -> base=0x%llx size=0x%llx\n",
-            alloc_type, protect, va, aligned_size);
-    return NT_STATUS_SUCCESS;
+    {
+        u64 hint = base & ~0xFFFULL;
+        va = 0;
+        /* Fast path for <=256 MiB combined allocations in the low arena. */
+        if (aligned_size <= 0x10000000ULL)
+            va = vmm_user_alloc_pages(hint, aligned_size >> 12, flags);
+        if (!va) {
+            /* Large or low-arena-exhausted MEM_RESERVE|MEM_COMMIT: reserve
+             * (low arena first, then high fallback pool) and commit pages. */
+            if (hint >= 0x8000000000ULL || aligned_size > 0x8000000000ULL - hint) hint = 0;
+            if (!hint || !vm_fb_conflict(hint, aligned_size))
+                va = vmm_user_reserve(hint, aligned_size);
+            if (!va) va = vm_fb_reserve(aligned_size);
+            if (va) {
+                if (!vmm_user_commit(va, aligned_size, flags)) {
+                    kprintf("[syscall] NtAllocateVirtualMemory combined commit FAIL base=0x%llx size=0x%llx\n",
+                            va, aligned_size);
+                    vm_fb_release(va, aligned_size);
+                    vmm_user_release(va, aligned_size);
+                    va = 0;
+                }
+            }
+        }
+        if (!va) {
+            kprintf("[syscall] NtAllocateVirtualMemory combined FAIL hint=0x%llx size=0x%llx\n", hint, aligned_size);
+            return base ? NT_STATUS_CONFLICTING_ADDRESSES : NT_STATUS_NO_MEMORY;
+        }
+        *(volatile u64 *)base_ptr = va;
+        *(volatile u64 *)size_ptr = aligned_size;
+        vm_rec_add(va, aligned_size);
+        g_r3_mem_alloc_count++;
+        kprintf("[syscall] NtAllocateVirtualMemory (#0x18): type=0x%llx prot=0x%llx -> base=0x%llx size=0x%llx\n",
+                alloc_type, protect, va, aligned_size);
+        return NT_STATUS_SUCCESS;
+    }
 }
 
 /* NtFreeVirtualMemory(ProcessHandle, BaseAddress*, RegionSize*, FreeType) — 0x1e. */
 static u64 sys_free_virtual_memory(u64 process, u64 base_ptr, u64 size_ptr, u64 free_type) {
     u64 base, size, end, va;
+    free_type &= 0xFFFFFFFFULL;
     if (process != ~0ULL && process != 0xFFFFFFFFULL) return NT_STATUS_INVALID_HANDLE;
     if (!user_ptr_ok(base_ptr, 8) || !user_ptr_ok(size_ptr, 8))
         return NT_STATUS_ACCESS_VIOLATION;
@@ -374,11 +500,14 @@ static u64 sys_free_virtual_memory(u64 process, u64 base_ptr, u64 size_ptr, u64 
          * fall back to contiguous pages only for untracked reservations. */
         if (!vm_rec_get(base, &size)) {
             u64 count = 0;
-            while (count < 0x10000ULL && vmm_user_is_mapped(base + count * 0x1000ULL)) count++;
+            while (count < 0x100000ULL && vmm_user_is_mapped(base + count * 0x1000ULL)) count++;
             size = count * 0x1000ULL;
         }
     }
-    if (free_type == MEM_RELEASE) vm_rec_take(base, 0);
+    if (free_type == MEM_RELEASE) {
+        vm_rec_take(base, 0);
+        vm_fb_release(base, size);
+    }
     if (size == 0) return NT_STATUS_INVALID_PARAMETER;
     size = (size + 0xFFFULL) & ~0xFFFULL;
     end = base + size;

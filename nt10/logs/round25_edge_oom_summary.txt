@@ -1,0 +1,20 @@
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x1000000000 size=0x7ffd0000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x1000000000 size=0x7ffd0000 type=0x8000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x107ffd0000 size=0x800000000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x107ffd0000 size=0x800000000 type=0x8000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x187ffd0000 size=0x800000000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x187ffd0000 size=0x800000000 type=0x8000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x207ffd0000 size=0x800000000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x207ffd0000 size=0x800000000 type=0x8000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x287ffd0000 size=0xfffff0000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x287ffd0000 size=0xfffff0000 type=0x8000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x3000000000 size=0x800000000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x387ffc0000 size=0x400000000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x3c7ffc0000 size=0x7ffd0000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x3cfff90000 size=0x800000000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x44fff90000 size=0x800000000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x4cfff90000 size=0x800000000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x54fff90000 size=0xfffff0000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x5800000000 size=0x800000000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x64fff80000 size=0x400000000
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=13, ticks_while_CPL3=36

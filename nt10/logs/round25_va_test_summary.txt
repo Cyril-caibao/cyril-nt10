@@ -1,0 +1,12 @@
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x1000000000 size=0x40000000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x1000000000 size=0x1000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x1000000000 size=0x40000000 type=0x8000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x1040000000 size=0x800000000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x1040000000 size=0x800000000 type=0x8000
+big1g 0x1000000000
+c 0x1000000000
+bb 66
+fbig 1
+r32g 0x1040000000
+f32g 1
+done
