@@ -1,0 +1,281 @@
+[2J[01;01H[=3h[2J[01;01HBdsDxe: failed to load Boot0001 "UEFI QEMU DVD-ROM QM00005 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0): Not Found
+BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
+BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
+
+=== NT10 UEFI loader : PE10 kernel image test ===
+loader: nt10krnl.exe bytes = 1213584
+loader: PE Machine          = 0x0000000000008664
+loader: NumberOfSections   = 33
+loader: Characteristics    = 0x0000000000000022
+loader: Magic              = 0x000000000000020b
+loader: AddressOfEntryPoint= 0x00000000000024fa
+loader: ImageBase          = 0x0000000140000000
+loader: SectionAlignment   = 0x0000000000001000
+loader: FileAlignment      = 0x0000000000000200
+loader: SizeOfImage        = 0x00000000006ea000
+loader: SizeOfHeaders      = 0x0000000000000800
+loader: Subsystem          = 0x0000000000000001
+loader: DllCharacteristics = 0x0000000000004160
+loader: OS version         = 10
+loader: Image version      = 10
+loader: Subsystem version  = 10
+loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
+loader: .reloc RVA/size    = 0x0000522400238000
+loader: allocated image    = 0x000000001d7bd000
+loader: reloc delta        = 0xfffffffedd7bd000
+loader: relocations applied= 10209
+loader: compat python.exe bytes = 5120
+loader: compat java.exe bytes = 60120
+loader: compat jvm.dll bytes = 13851864
+loader: compat modules.pak bytes = 71424
+loader: compat rootfs.pak bytes = 10574128
+loader: compat python312.zip bytes = 3825985
+loader: compat python312._pth bytes = 80
+loader: compat locale.nls bytes = 795254
+loader: compat python_mode.flag bytes = 1
+loader: ExitBootServices OK, map_size=0x0000000000001740 desc_size=0x0000000000000030 version=0x0000000000000001
+loader: jumping to entry 0x000000001d7bf4fa
+
+============================================================
+ NT10 KERNEL M1 selftest : KiSystemStartup reached
+============================================================
+[boot] base=0x1d7bd000 pe_base=0x140000000 delta=0xfffffffedd7bd000 image=0x6ea000
+[boot] CPU=AuthenticAMD ABI=10.0 (build 19045)
+[boot] relocation self-test=PASS
+
+[arch] initializing GDT/TSS/IDT/PIC/PIT...
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d7bf5a3 FMASK=0x700
+
+[sched] initializing kernel threads (main/idle + per-thread stacks)...
+[cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
+[cpu] CR0=0x80010033 CR4=0x668 EFER=0xd01
+[test] GDT/TSS/IDT loaded : PASS
+[test] exception #DE (div-by-zero) : PASS
+[test] exception #UD (ud2) : PASS
+[test] exception #GP (bad segment) : PASS
+[test] exception #PF (unmapped read) : PASS
+[test] exception #BP (int3) : PASS
+
+[mm] initializing PMM/VMM/heap...
+[mm] PMM: UEFI map entries=124, conventional ranges=7 (329 MiB)
+[mm] PMM: managed free=84239 pages (329 MiB), kernel [0x1d7bd000..0x1dea7000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=84239 pages, alloc4=0x101000, count-restored=yes
+[mm] VMM: own 4-level page tables active, CR3=0x105000
+[mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
+[mm] VMM: direct-map alias check @0x1d7bd000: low=0x100785a4d high=0x100785a4d -> PASS
+
+[heap] initializing kernel heap...
+[mm] HEAP: arena 0x10a000 size=4096 KiB
+[test] HEAP alloc/free/reuse : PASS - 256/1024/4096 blocks, reuse=yes, used=0
+[kd] INITKDBG debugger hooks ready
+[compat10] INITKDBG=0x4b443130 MINIEX-probe=0x4e54317f dispatch=9179
+
+[irq] enabling interrupts and testing PIT...
+[test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
+
+[threads] testing real kernel threads, per-thread stacks and PIT preemption...
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5903640/6006004 main=9327360 stacks=1d8fc6d0/1d9006d0
+[test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
+[test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
+
+[reactos-port] selective ReactOS ports: RTL trees, AMD64 unwind/SEH, dynamic tables, Ke DPC/timer...
+[reactos-port] RTL AVL generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] RTL RB tree (20 insert/remove, parent/color/black-height/min) : PASS
+[reactos-port] RTL AVL node Ex (insert/remove/get-element stage=0) : PASS
+[reactos-port] RTL AVL enumerate like a directory (restart/delete/next) : PASS
+[reactos-port] RTL splay generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] AMD64 unwind (lookup+virt-unwind frames=5 walk=3) : PASS
+[reactos-port] Ke DPC/timer queue (flush/remove/50ms tick delivery) : PASS
+[reactos-port] Ke DPC/timer dynamic wheel (80 timers, periodic, 96 DPCs) : PASS
+[reactos-port] Ex lookaside list (depth/misses/cache/flush) : PASS
+[reactos-port] Ob object manager (type/ref/name/handle/duplicate) : PASS (stage=578)
+[reactos-port] registry core + desktop adapter (keys/values/handles/not-installed) : PASS (stage=654)
+[reactos-port] FsRtl ext (dynamic MCB/tunnel, contexts, byte locks) : PASS (stage=740)
+[reactos-port] dynamic function table (add/lookup/callback/delete) : PASS
+[reactos-port] AMD64 SEH dispatch (RtlRaiseException->EHANDLER->RtlUnwindEx->RtlRestoreContext) ret=0x5678 eh=1 uh=1 tgt=1 : PASS
+[reactos-port] vectored exception handler + RtlRestoreContext ret=0x2468 calls=1 : PASS
+[reactos-port] RTL environment block (create/query/expand/set/grow/delete) : PASS
+[reactos-port] RTL critical section + SRW lock primitives : PASS
+[reactos-port] RTL SID/ACL (allocate SID, prefix compare, deny/audit ACE) : PASS
+[reactos-port] RTL 16-byte SLIST (push/pop/flush/push-list) + version/PEB/perf queries : PASS
+[reactos-port] RTL process parameters (create/copy/env/normalize/destroy) + WoW64 machine query : PASS
+[reactos-port] lwIP 2.2.0 loopback TCP (connect/hello/world/1 iters) : PASS
+[rtlx] st1 ok=1
+[rtlx] st2 ok=1
+[rtlx] st3 ok=1
+[rtlx] exists python312=1 nosuch=0
+[rtlx] st4 ok=1
+[rtlx] st5 ok=1
+[rtlx] st6 ok=1
+[rtlx] st7 ok=1
+[rtlx] st8 ok=1
+[rtlx] st9 ok=1
+[rtlx] st10 ok=1
+[rtlx] st11 ok=1
+[rtlx] st12 ok=1
+[rtlx] st13 ok=1
+[rtlx] st14 ok=1
+[reactos-port] RTL extras: path/name/image/uniform/memstream/handle/FLS/condvar : PASS
+[win32k-core] winsta/desktop/window + client metrics + show/Z-order + NC hit-test : PASS
+[win32k-gdi] region algebra + DIB32/24 + DC fill/BitBlt + pen/brush/font + text/clip : PASS
+[win32k-user] class/WndProc + post/get/peek/dispatch + SendMessage + timer + WM_QUIT + per-thread queue/focus/activation/paint : PASS (fail=0)
+[win32k-gdi-draw] Bresenham line + rect + ellipse fill/frame + polygon + polyline : PASS (fail=0 first_step=0)
+[reactos-port] RTL timer queue (one-shot/periodic update/delete on Ke timer wheel) : PASS
+[reactos-port] registry hive image save/delete/restore + corruption reject : PASS
+[reactos-port] RTL LZNT1 compress/decompress/fragment (ws=0x8010) : PASS
+[reactos-port] executive/I-O work queues async worker threads (ex/io dispatch) : PASS
+[reactos-port] KEVENT blocking wait/wake + notification/sync auto-reset + timeout : PASS
+[reactos-port] LDR PE resources + RtlFindMessage (type=11 count=1 size=456) : PASS
+[reactos-port] RTL range list (add/conflict/shared/available/find/iter/copy/invert/merge) : PASS
+[reactos-port] RTL large integer arithmetic (add/sub/mul/div/shift/magic divide) : PASS
+[reactos-port] RTL NtStatus->Win32 error table (1000+ mappings, last-error, error mode) : PASS
+[reactos-port] RTL safe string/byte-swap/ULONG overflow helpers : PASS
+[reactos-port] RTL IPv4/IPv6 address conversion (ReactOS network.c exact port) : PASS (fail=0)
+
+[io] NT10 I/O manager selftest (ReactOS selective port)...
+[ramfs] ready device=\Device\RamFs symlink=\??\C: nodes_seeded
+[reactos-port] I/O core (IRP/device/symlink/timer) : PASS
+[reactos-port] RAMFS + IoCreateFile/read/write/query/volume/ioctl/share : PASS
+[reactos-port] I/O queues + device stacks + IRP builders : PASS
+[win32k-display] 1280x720 primary + per-window DIB surfaces + caption/frame/title + Z composite : PASS
+[win32k-input] cursor/button routing + caption NC close/minimize + WM_SYSCOMMAND + focus key/char + capture : PASS
+[win32k-explorer] Progman wallpaper + topmost taskbar/Start + StartMenu popup (open/close/launch) + Notepad paint/input/minimize/restore/close + task buttons : PASS
+[win32k-syscall] real win32u numbers dispatch (Peek/Post/GetDC/BeginPaint/SetWindowText/FindWindowEx/Rectangle/SetPixel/GetPixel) + private bridge 0x1Fxx + unhandled=1 : PASS
+[agent-desktop] Win32k USER/GDI display/input/explorer/syscall selftests fail=0, online syscall hook=installed
+
+[pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=4157 base=0x1d7bd000
+[NtQueryDebugFilterState] comp=0x0 level=0 -> 0
+[test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
+
+[compat] === original Windows Python/Java PE probe (parse stage) ===
+[compat] python.exe : size=5120 machine=0x8664 magic=0x20b sections=2 subsystem=3 entry=0x1000 image=0x3000
+[compat]   import[0]: nt10_user32.dll (17 entries)
+[compat]   import[1]: nt10_gdi32.dll (6 entries)
+[compat]   import[2]: nt10_win32u.dll (4 entries)
+[compat] python.exe : IMPORT_SUMMARY dlls=3 functions=27; STAGE=PE_PARSE_OK, RUN=NOT_ATTEMPTED(no ntdll/Win32 yet)
+[compat] python312.dll : NOT LOADED (payload=0)
+[compat] java.exe : size=60120 machine=0x8664 magic=0x20b sections=6 subsystem=3 entry=0x1434 image=0xe000
+[compat]   import[0]: jli.dll (6 entries)
+[compat]   import[1]: KERNEL32.dll (14 entries)
+[compat]   import[2]: VCRUNTIME140.dll (5 entries)
+[compat]   import[3]: api-ms-win-crt-stdio-l1-1-0.dll (4 entries)
+[compat]   import[4]: api-ms-win-crt-runtime-l1-1-0.dll (18 entries)
+[compat]   import[5]: api-ms-win-crt-environment-l1-1-0.dll (1 entries)
+[compat]   import[6]: api-ms-win-crt-math-l1-1-0.dll (1 entries)
+[compat]   import[7]: api-ms-win-crt-locale-l1-1-0.dll (1 entries)
+[compat]   import[8]: api-ms-win-crt-heap-l1-1-0.dll (1 entries)
+[compat] java.exe : IMPORT_SUMMARY dlls=9 functions=51; STAGE=PE_PARSE_OK, RUN=NOT_ATTEMPTED(no ntdll/Win32 yet)
+[compat] jvm.dll : size=13851864 machine=0x8664 magic=0x20b sections=6 subsystem=2 entry=0x947340 image=0xd8f000
+[compat]   import[0]: KERNEL32.dll (128 entries)
+[compat]   import[1]: USER32.dll (3 entries)
+[compat]   import[2]: ADVAPI32.dll (22 entries)
+[compat]   import[3]: POWRPROF.dll (1 entries)
+[compat]   import[4]: WS2_32.dll (2 entries)
+[compat]   import[5]: WINMM.dll (2 entries)
+[compat]   import[6]: VERSION.dll (3 entries)
+[compat]   import[7]: VCRUNTIME140.dll (11 entries)
+[compat]   import[8]: VCRUNTIME140_1.dll (1 entries)
+[compat]   import[9]: api-ms-win-crt-stdio-l1-1-0.dll (25 entries)
+[compat]   import[10]: api-ms-win-crt-string-l1-1-0.dll (17 entries)
+[compat]   import[11]: api-ms-win-crt-math-l1-1-0.dll (14 entries)
+[compat]   ... more import descriptors omitted
+[compat] jvm.dll : IMPORT_SUMMARY dlls=12 functions=229; STAGE=PE_PARSE_OK, RUN=NOT_ATTEMPTED(no ntdll/Win32 yet)
+[compat] --- kernel PE64 mapper (sections + DIR64 relocations -> user VA) ---
+[compat] python.exe : PE_MAP_OK base=0x180000000 entry=0x180001000 image=0x3000 sections=2 relocs=0 (preferred=0x180000000)
+[compat] python.exe : registered in module table at 0x180000000
+[compat] python.exe : STAGE=PE_MAPPED_IN_USER_VA, NEXT=ntdll/Win32 imports+run NOT_ATTEMPTED
+[compat] python312.dll : MAP SKIPPED (payload not loaded)
+[compat] --- kernel PE module pack (system/Python DLLs) ---
+[pack] mapped nt10_user32.dll @0x200000000 image=0x3000 relocs=0
+[pack] mapped nt10_gdi32.dll @0x200100000 image=0x3000 relocs=0
+[pack] mapped nt10_win32u.dll @0x200200000 image=0x11000 relocs=0
+[compat] --- kernel PE export lookup + import binding probe ---
+[imports] delay-fallback stub @0x7ff60000
+[imports] nt10_user32.dll : no import directory
+[imports] nt10_gdi32.dll : no import directory
+[imports] nt10_win32u.dll : no import directory
+[imports] BIND_ALL: attempted 3 additional modules (quiet mode)
+[imports]   nt10_user32.dll [loaded -> nt10_user32.dll] : 17/17 resolved
+[imports]   nt10_gdi32.dll [loaded -> nt10_gdi32.dll] : 6/6 resolved
+[imports]   nt10_win32u.dll [loaded -> nt10_win32u.dll] : 4/4 resolved
+[imports] python.exe SUMMARY: dlls=3 present=3 missing=0 | funcs=27 resolved=27 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] python312.dll : NOT_REGISTERED
+[dll] loader hooks provided by pe.c dynamic trampolines (merged)
+[rootfs] mapped 0x17336000/10574128 entries=25
+[edge-dll] msedge_elf.dll not in rootfs -> SKIP
+[fs] python312.zip=0x15336000/3825985 python312._pth=0x1e9e1000/80 tree=0x0/0 (io/ramfs payload updated)
+[ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
+[ps] cmdline.txt absent -> built-in python command
+
+[result] kernel selftest failures=0 total_ticks=136
+
+[python] boot flag set: attempting original python.exe entry
+[python] RtlCreateHeap not resolved
+[python] init module missing: KernelBase.dll
+[python] init module missing: ucrtbase.dll
+[python] init module missing: bcrypt.dll
+[python] init module missing: VCRUNTIME140.dll
+[python] init module missing: VCRUNTIME140_1.dll
+[python] init module missing: python312.dll
+[python] patched BCryptGenRandom IAT -> RNG stub @0x70030e00 (slots=0)
+[ps] PEB.Ldr=0x7ffd0000 (4 modules, LDR_DATA_TABLE_ENTRY)
+[ps] PEB.ApiSetMap=0x7ffb0000 (entries=276, hashFactor=65599, v6)
+[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (0 static TLS modules)
+[ps] TLS bitmap init: ntdll base not found
+[ps] environment block @0x7ff92400 (1014 bytes)
+[ps] CommandLine len=440 text="C:\Python312\python.exe" -c "import re, collections, functools; print('stdlib-ok', re.sub('NT10','kernel','hello NT10'), collections.Counter('abracadabra').most_common(2), functools.reduce(lambda a,b:a+b, range(1,11)))"
+[ps] ProcessParameters=0x7ff90000 (image=46 cmd=50 curdir=24)
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x180001000
+[sys-trace] nr=0x10ae stage=0
+[sys-trace] nr=0x10ae stage=0
+[sys-trace] nr=0x1f3a stage=0
+[sys-trace] nr=0x1f25 stage=0
+[sys-trace] nr=0x1f34 stage=0
+[sys-trace] nr=0x1f23 stage=0
+[sys-trace] nr=0x1f22 stage=0
+[sys-trace] nr=0x1f34 stage=0
+[sys-trace] nr=0x1053 stage=0
+[sys-trace] nr=0x10c1 stage=0
+[sys-trace] nr=0x1053 stage=0
+[sys-trace] nr=0x1014 stage=0
+[sys-trace] nr=0x1014 stage=0
+[sys-trace] nr=0x100f stage=0
+[sys-trace] nr=0x1432 stage=0
+[sys-trace] nr=0x1001 stage=0
+[sys-trace] nr=0x1036 stage=0
+[sys-trace] nr=0x1001 stage=0
+[sys-trace] nr=0x100f stage=0
+[sys-trace] nr=0x1006 stage=0
+[sys-trace] nr=0x100d stage=0
+[sys-trace] nr=0x1036 stage=0
+[sys-trace] nr=0x100a stage=0
+[sys-trace] nr=0x10b0 stage=0
+[sys-trace] nr=0x1f06 stage=0
+[sys-trace] nr=0x108d stage=0
+[sys-trace] nr=0x10a7 stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x10b7 stage=0
+[sys-trace] nr=0x1108 stage=0
+[sys-trace] nr=0x100a stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x14ac stage=0
+[sys-trace] nr=0x1023 stage=0
+[sys-trace] nr=0x109a stage=0
+[sys-trace] nr=0x1f25 stage=0
+[sys-trace] nr=0xdc stage=0
+[r3] WIN32U_R3_PASS
+[syscall] NtDisplayString (#0xDC) handled: ustr=0x7001fda0 len=30
+[sys-trace] nr=0x2c stage=0
+[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=0, ticks_while_CPL3=1
+  dllmain ret: kb=0 ucrt=0 bcrypt=0 vcrt=0 vcrt1=0 py=0
+  user stack trace (from rsp=0x7001fdb8):
+    [rsp+0x0] python.exe+0x164b (0x18000164b)
+    [rsp+0x100] python.exe+0x1000 (0x180001000)
+    [rsp+0x110] python.exe+0x1009 (0x180001009)
+PYTHON_ATTEMPT_EXIT status=0

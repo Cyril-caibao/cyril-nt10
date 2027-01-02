@@ -407,8 +407,8 @@
   },
   "nt10krnl": {
     "path": "build/pe10/nt10krnl.exe",
-    "size": 1116816,
-    "sha256": "2073cdec43f39982291175a8e01dceaf53d64d5da14460d8e0dd22a6f2808816",
+    "size": 1213584,
+    "sha256": "75fcca11febfcaddb66173bfa646b05f4e6e7666aba8db037a5b84394c57c1f7",
     "dos": {
       "e_magic": "0x5a4d",
       "e_lfanew": "0x110"
@@ -437,9 +437,9 @@
       "MinorImageVersion": 0,
       "MajorSubsystemVersion": 10,
       "MinorSubsystemVersion": 0,
-      "SizeOfImage": "0x6b9000",
+      "SizeOfImage": "0x6ea000",
       "SizeOfHeaders": "0x800",
-      "CheckSum": "0x1143bb",
+      "CheckSum": "0x130508",
       "Subsystem": 1,
       "DllCharacteristics": "0x4160",
       "NumberOfRvaAndSizes": 16
@@ -448,238 +448,238 @@
       {
         "name": ".text",
         "va": "0x1000",
-        "vsize": "0x5e52c",
+        "vsize": "0x737fc",
         "raw": "0x800",
-        "rawsize": "0x5e600",
+        "rawsize": "0x73800",
         "chars": "0x68000020"
       },
       {
         "name": ".rdata",
-        "va": "0x60000",
-        "vsize": "0x2fe3c",
-        "raw": "0x5ee00",
-        "rawsize": "0x30000",
+        "va": "0x75000",
+        "vsize": "0x31a54",
+        "raw": "0x74000",
+        "rawsize": "0x31c00",
         "chars": "0x48000040"
       },
       {
         "name": ".data",
-        "va": "0x90000",
-        "vsize": "0x1421ec",
-        "raw": "0x8ee00",
+        "va": "0xa7000",
+        "vsize": "0x15b81c",
+        "raw": "0xa5c00",
         "rawsize": "0x37a00",
         "chars": "0xc8000040"
       },
       {
         "name": ".pdata",
-        "va": "0x1d3000",
-        "vsize": "0x44d0",
-        "raw": "0xc6800",
-        "rawsize": "0x4600",
+        "va": "0x203000",
+        "vsize": "0x4a7c",
+        "raw": "0xdd600",
+        "rawsize": "0x4c00",
         "chars": "0x48000040"
       },
       {
         "name": "ALMOSTRO",
-        "va": "0x1d8000",
+        "va": "0x208000",
         "vsize": "0x40",
-        "raw": "0xcae00",
+        "raw": "0xe2200",
         "rawsize": "0x200",
         "chars": "0xc8000040"
       },
       {
         "name": "CACHEALI",
-        "va": "0x1d9000",
+        "va": "0x209000",
         "vsize": "0x40",
-        "raw": "0xcb000",
+        "raw": "0xe2400",
         "rawsize": "0x200",
         "chars": "0xc8000040"
       },
       {
         "name": "CFGRO",
-        "va": "0x1da000",
+        "va": "0x20a000",
         "vsize": "0x18",
-        "raw": "0xcb200",
+        "raw": "0xe2600",
         "rawsize": "0x200",
         "chars": "0xc8000040"
       },
       {
         "name": "INIT",
-        "va": "0x1db000",
+        "va": "0x20b000",
         "vsize": "0x123",
-        "raw": "0xcb400",
+        "raw": "0xe2800",
         "rawsize": "0x200",
         "chars": "0x62000020"
       },
       {
         "name": "INITDATA",
-        "va": "0x1dc000",
+        "va": "0x20c000",
         "vsize": "0x20",
-        "raw": "0xcb600",
+        "raw": "0xe2a00",
         "rawsize": "0x200",
         "chars": "0xc2000020"
       },
       {
         "name": "INITKDBG",
-        "va": "0x1dd000",
+        "va": "0x20d000",
         "vsize": "0x16",
-        "raw": "0xcb800",
+        "raw": "0xe2c00",
         "rawsize": "0x200",
         "chars": "0x68000020"
       },
       {
         "name": "KVASCODE",
-        "va": "0x1de000",
+        "va": "0x20e000",
         "vsize": "0xdd",
-        "raw": "0xcba00",
+        "raw": "0xe2e00",
         "rawsize": "0x200",
         "chars": "0x68000020"
       },
       {
         "name": "MINIEX",
-        "va": "0x1df000",
+        "va": "0x20f000",
         "vsize": "0x1a",
-        "raw": "0xcbc00",
+        "raw": "0xe3000",
         "rawsize": "0x200",
         "chars": "0x62000020"
       },
       {
         "name": "PAGE",
-        "va": "0x1e0000",
+        "va": "0x210000",
         "vsize": "0x19afc",
-        "raw": "0xcbe00",
+        "raw": "0xe3200",
         "rawsize": "0x19c00",
         "chars": "0x60000020"
       },
       {
         "name": "PAGEBGFX",
-        "va": "0x1fa000",
+        "va": "0x22a000",
         "vsize": "0x111",
-        "raw": "0xe5a00",
+        "raw": "0xfce00",
         "rawsize": "0x200",
         "chars": "0x60000020"
       },
       {
         "name": "PAGEDATA",
-        "va": "0x1fb000",
+        "va": "0x22b000",
         "vsize": "0x8a0",
-        "raw": "0xe5c00",
+        "raw": "0xfd000",
         "rawsize": "0xa00",
         "chars": "0xc0000040"
       },
       {
         "name": "PAGEHDLS",
-        "va": "0x1fc000",
+        "va": "0x22c000",
         "vsize": "0x1c76",
-        "raw": "0xe6600",
+        "raw": "0xfda00",
         "rawsize": "0x1e00",
         "chars": "0x60000020"
       },
       {
         "name": "PAGEKD",
-        "va": "0x1fe000",
+        "va": "0x22e000",
         "vsize": "0x303",
-        "raw": "0xe8400",
+        "raw": "0xff800",
         "rawsize": "0x400",
         "chars": "0x60000020"
       },
       {
         "name": "PAGELK",
-        "va": "0x1ff000",
+        "va": "0x22f000",
         "vsize": "0x1124",
-        "raw": "0xe8800",
+        "raw": "0xffc00",
         "rawsize": "0x1200",
         "chars": "0x60000020"
       },
       {
         "name": "PAGEVRFD",
-        "va": "0x201000",
+        "va": "0x231000",
         "vsize": "0x18",
-        "raw": "0xe9a00",
+        "raw": "0x100e00",
         "rawsize": "0x200",
         "chars": "0xc0000040"
       },
       {
         "name": "PAGEVRFY",
-        "va": "0x202000",
+        "va": "0x232000",
         "vsize": "0x116",
-        "raw": "0xe9c00",
+        "raw": "0x101000",
         "rawsize": "0x200",
         "chars": "0x60000020"
       },
       {
         "name": "POOLCODE",
-        "va": "0x203000",
+        "va": "0x233000",
         "vsize": "0x2e9",
-        "raw": "0xe9e00",
+        "raw": "0x101200",
         "rawsize": "0x400",
         "chars": "0x68000020"
       },
       {
         "name": "PROTDATA",
-        "va": "0x204000",
+        "va": "0x234000",
         "vsize": "0x1",
-        "raw": "0xea200",
+        "raw": "0x101600",
         "rawsize": "0x200",
         "chars": "0x48000040"
       },
       {
         "name": "RETPOL",
-        "va": "0x205000",
+        "va": "0x235000",
         "vsize": "0xff",
-        "raw": "0xea400",
+        "raw": "0x101800",
         "rawsize": "0x200",
         "chars": "0x68000020"
       },
       {
         "name": "TRACESUP",
-        "va": "0x206000",
+        "va": "0x236000",
         "vsize": "0x399",
-        "raw": "0xea600",
+        "raw": "0x101a00",
         "rawsize": "0x400",
         "chars": "0x68000020"
       },
       {
         "name": ".rsrc",
-        "va": "0x207000",
-        "vsize": "0x6c0",
-        "raw": "0xeaa00",
+        "va": "0x237000",
+        "vsize": "0x6c8",
+        "raw": "0x101e00",
         "rawsize": "0x800",
         "chars": "0x42000040"
       },
       {
         "name": ".reloc",
-        "va": "0x208000",
-        "vsize": "0x51fc",
-        "raw": "0xeb200",
-        "rawsize": "0x5200",
+        "va": "0x238000",
+        "vsize": "0x5224",
+        "raw": "0x102600",
+        "rawsize": "0x5400",
         "chars": "0x42000040"
       },
       {
         "name": ".edata",
-        "va": "0x20e000",
+        "va": "0x23e000",
         "vsize": "0x1afab",
-        "raw": "0xf0400",
+        "raw": "0x107a00",
         "rawsize": "0x1b000",
         "chars": "0x40000040"
       },
       {
         "name": "GFIDS",
-        "va": "0x229000",
-        "vsize": "0x4da3",
-        "raw": "0x10b400",
-        "rawsize": "0x4e00",
+        "va": "0x259000",
+        "vsize": "0x5131",
+        "raw": "0x122a00",
+        "rawsize": "0x5200",
         "chars": "0x42000040"
       },
       {
         "name": ".debug",
-        "va": "0x22e000",
+        "va": "0x25f000",
         "vsize": "0x5c",
-        "raw": "0x110200",
+        "raw": "0x127c00",
         "rawsize": "0x200",
         "chars": "0x40000040"
       },
       {
         "name": "Pad1",
-        "va": "0x22f000",
+        "va": "0x260000",
         "vsize": "0xa9000",
         "raw": "0x0",
         "rawsize": "0x0",
@@ -687,7 +687,7 @@
       },
       {
         "name": "Pad2",
-        "va": "0x2d8000",
+        "va": "0x309000",
         "vsize": "0x157000",
         "raw": "0x0",
         "rawsize": "0x0",
@@ -695,7 +695,7 @@
       },
       {
         "name": "Pad3",
-        "va": "0x42f000",
+        "va": "0x460000",
         "vsize": "0x8c000",
         "raw": "0x0",
         "rawsize": "0x0",
@@ -703,7 +703,7 @@
       },
       {
         "name": "Pad4",
-        "va": "0x4bb000",
+        "va": "0x4ec000",
         "vsize": "0x1fe000",
         "raw": "0x0",
         "rawsize": "0x0",
@@ -712,31 +712,31 @@
     ],
     "data_directories_nonzero": {
       "0": {
-        "rva": "0x20e000",
+        "rva": "0x23e000",
         "size": "0x1afab"
       },
       "2": {
-        "rva": "0x207000",
-        "size": "0x6c0"
+        "rva": "0x237000",
+        "size": "0x6c8"
       },
       "3": {
-        "rva": "0x1d3000",
-        "size": "0x44d0"
+        "rva": "0x203000",
+        "size": "0x4a7c"
       },
       "4": {
-        "rva": "0x110400",
+        "rva": "0x127e00",
         "size": "0x690"
       },
       "5": {
-        "rva": "0x208000",
-        "size": "0x51fc"
+        "rva": "0x238000",
+        "size": "0x5224"
       },
       "6": {
-        "rva": "0x22e000",
+        "rva": "0x25f000",
         "size": "0x38"
       },
       "10": {
-        "rva": "0x6cfc8",
+        "rva": "0x83518",
         "size": "0x118"
       }
     },
@@ -749,14 +749,14 @@
       "count": 3332,
       "dll_name": "nt10krnl.exe"
     },
-    "exception_functions": 1468,
+    "exception_functions": 1589,
     "load_config": {
       "Size": 280,
-      "SecurityCookie": "0x140090030",
-      "GuardCFCheckFunctionPointer": "0x140090048",
-      "GuardCFDispatchFunctionPointer": "0x140090050",
-      "GuardCFFunctionTable": "0x140229000",
-      "GuardCFFunctionCount": 3975,
+      "SecurityCookie": "0x1400a7030",
+      "GuardCFCheckFunctionPointer": "0x1400a7048",
+      "GuardCFDispatchFunctionPointer": "0x1400a7050",
+      "GuardCFFunctionTable": "0x140259000",
+      "GuardCFFunctionCount": 4157,
       "GuardFlags": "0x10000500"
     },
     "resources": [
@@ -775,13 +775,13 @@
       }
     ],
     "gfids": {
-      "rva": "0x229000",
-      "vsize": "0x4da3",
-      "rawsize": "0x4e00",
+      "rva": "0x259000",
+      "vsize": "0x5131",
+      "rawsize": "0x5200",
       "chars": "0x42000040"
     },
     "reloc_blocks": 66,
-    "reloc_entries": 10230,
+    "reloc_entries": 10250,
     "tls": false
   }
 }

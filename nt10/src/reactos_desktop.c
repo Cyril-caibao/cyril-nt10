@@ -76,12 +76,19 @@ EXPORT u32 reactos_desktop_attach(u32 session_id, u32 flags, u64 *out_cookie)
      * implemented: report NOT_IMPLEMENTED instead of faking success. */
     return STATUS_NOT_IMPLEMENTED_;
 }
+extern int win32k_syscall_installed(void);
+extern u64 win32k_syscall_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6);
 EXPORT u64 reactos_desktop_syscall(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6)
 {
-    (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6;
     if (!g_desktop_inited) reactos_desktop_init();
     g_desktop_syscalls++;
     g_desktop_last_nr = (u32)nr;
+    /* Opt-in online hook (round 23): when the real Win32k USER/GDI module is
+     * installed, dispatch the Win10 win32u syscall numbers 0x1000..0x1fff;
+     * default stays off so the legacy adapt-not-installed selftest holds. */
+    if (win32k_syscall_installed())
+        return win32k_syscall_dispatch((u32)nr, a1, a2, a3, a4, a5, a6);
+    (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6;
     return STATUS_NOT_IMPLEMENTED_;
 }
 EXPORT void reactos_desktop_stats(u32 *total, u32 *last_nr)

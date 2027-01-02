@@ -1,10 +1,11 @@
-/* win32k_user.c — NT10 Win32k USER message/class/timer core (round 22).
+/* win32k_user.c — NT10 Win32k USER message/class/timer core (round 23).
  * Semantic reference: ReactOS win32ss/user/ntuser/{message.c,queue.c,
- * class.c,timer.c}.  Keeps NT10's self-contained kernel object layer:
- * window classes with WndProc dispatch, posted message queue, SendMessage,
- * Get/Peek/DispatchMessage, PostQuitMessage and window timers.  This is the
- * kernel-side USER core; user-mode user32/explorer and input queues still
- * attach on top through the functions below.
+ * class.c,timer.c,window.c,focus.c} and Win10 19045 win32u syscall map
+ * (analysis/win32u_syscall_map.csv, REA).
+ * Per-thread input queues (8 threads), window lifecycle messages
+ * (CREATE/SHOW/SIZE/PAINT/DESTROY), focus/active/foreground activation state,
+ * BeginPaint/EndPaint, invalidate and a dirty-window painter hooking into
+ * win32k_display.c compositing.
  */
 #include "nt10.h"
 #include "compat_abi.h"
@@ -15,40 +16,95 @@
 #define W32K_CLASS_MAX   32
 #define W32K_MSG_MAX     128
 #define W32K_TIMER_MAX   32
+#define W32K_THREADS     8
 
 #define WM_NULL          0x0000
 #define WM_CREATE        0x0001
 #define WM_DESTROY       0x0002
+#define WM_MOVE          0x0003
 #define WM_SIZE          0x0005
+#define WM_ACTIVATE      0x0006
 #define WM_SETFOCUS      0x0007
+#define WM_KILLFOCUS     0x0008
+#define WM_ENABLE        0x000A
+#define WM_SETTEXT       0x000C
+#define WM_GETTEXT       0x000D
+#define WM_GETTEXTLENGTH 0x000E
 #define WM_PAINT         0x000F
 #define WM_CLOSE         0x0010
 #define WM_QUIT          0x0012
 #define WM_ERASEBKGND    0x0014
-#define WM_SETTEXT       0x000C
-#define WM_GETTEXT       0x000D
-#define WM_GETTEXTLENGTH 0x000E
+#define WM_SHOWWINDOW    0x0018
+#define WM_ACTIVATEAPP   0x001C
+#define WM_WINDOWPOSCHANGING 0x0046
+#define WM_WINDOWPOSCHANGED  0x0047
+#define WM_NCDESTROY     0x0082
+#define WM_NCACTIVATE    0x0086
 #define WM_KEYDOWN       0x0100
 #define WM_KEYUP         0x0101
 #define WM_CHAR          0x0102
+#define WM_SYSKEYDOWN    0x0104
+#define WM_SYSKEYUP      0x0105
+#define WM_SYSCOMMAND    0x0112
 #define WM_TIMER         0x0113
 #define WM_MOUSEMOVE     0x0200
 #define WM_LBUTTONDOWN   0x0201
 #define WM_LBUTTONUP     0x0202
 #define WM_USER          0x0400
-#define WM_NCDESTROY     0x0082
+
+#define WA_INACTIVE      0
+#define WA_ACTIVE        1
+#define SIZE_RESTORED    0
 
 #define W32K_PM_REMOVE    0x0001
 #define W32K_PM_NOYIELD   0x0002
+#define W32K_QS_POSTMESSAGE 0x0008
+#define W32K_QS_PAINT       0x0080
+#define W32K_QS_TIMER       0x0010
+
+#define W32K_PAINT_SLOTS 16
 
 typedef i64 (*w32k_wndproc_t)(u64 hwnd, u32 msg, u64 wparam, i64 lparam);
 
+/* core layer (win32k_core.c) */
 extern u64 w32k_create_winsta(const char *name);
 extern u64 w32k_create_desktop(u64 winsta, const char *name);
 extern u64 w32k_create_window(u64 desktop, u64 parent, const char *cls, const char *title, u32 style, i32 x, i32 y, i32 w, i32 h);
+extern u64 w32k_create_window_ex(u64 desktop, u64 parent, const char *cls, const char *title,
+                                 u32 style, u32 exstyle, i32 x, i32 y, i32 w, i32 h, u32 thread_id, u32 pid);
 extern int w32k_set_window_title(u64 hwnd, const char *title);
 extern int w32k_window_info(u64 hwnd, const char **cls, const char **title, u64 *parent, u32 *style);
+extern int w32k_window_get_style(u64 hwnd, u32 *style);
+extern int w32k_window_set_style(u64 hwnd, u32 style);
+extern int w32k_window_set_thread(u64 hwnd, u32 tid, u32 pid);
+extern u32 w32k_window_thread(u64 hwnd);
+extern int w32k_window_get_rect(u64 hwnd, i32 *l, i32 *t, i32 *r, i32 *b);
+extern int w32k_window_set_rect(u64 hwnd, i32 l, i32 t, i32 r, i32 b);
+extern int w32k_window_client_rect(u64 hwnd, i32 *l, i32 *t, i32 *r, i32 *b);
+extern int w32k_window_screen_to_client(u64 hwnd, i32 sx, i32 sy, i32 *cx, i32 *cy);
+extern int w32k_window_get_visible(u64 hwnd, u32 *visible, u32 *minimized, u32 *maximized);
+extern int w32k_window_show(u64 hwnd, int cmd);
+extern int w32k_window_set_z_top(u64 hwnd);
+extern int w32k_window_invalidate(u64 hwnd, i32 l, i32 t, i32 r, i32 b, int erase);
+extern int w32k_window_validate(u64 hwnd);
+extern int w32k_window_dirty_rect(u64 hwnd, i32 *l, i32 *t, i32 *r, i32 *b, u32 *erase);
+extern int w32k_window_has_caption(u64 hwnd);
+extern u32 w32k_enum_desktop_windows(u64 desktop, u64 *out, u32 cap);
+extern u32 w32k_enum_children(u64 parent, u64 *out, u32 cap);
 extern int w32k_destroy_window(u64 hwnd);
+extern u64 w32k_current_desktop(void);
+extern u32 w32k_window_state_flags(u64 hwnd);
+
+/* display layer (win32k_display.c) */
+extern u64 win32k_display_window_dc(u64 hwnd);
+extern int win32k_display_paint_window(u64 hwnd, int active);
+extern int win32k_display_detach_window(u64 hwnd);
+extern u32 win32k_display_window_bg(u64 hwnd);
+extern void win32k_display_set_origin(u64 hdc, i32 ox, i32 oy);
+extern void win32k_display_reset_dc(u64 hdc);
+extern int gdi_set_clip_rect(u64 hdc, i32 l, i32 t, i32 r, i32 b);
+extern int gdi_reset_clip(u64 hdc);
+extern i32 win32k_font_default_extent(const char *s);
 
 typedef struct {
     u32 in_use;
@@ -64,7 +120,16 @@ typedef struct {
     u32 time;
     i32 x, y;
     u32 posted;
+    u32 seq;
 } w32k_msg_t;
+
+typedef struct {
+    w32k_msg_t m[W32K_MSG_MAX];
+    u32 count;
+    u32 quit_code;
+    u32 has_quit;
+    u32 wake_bits;
+} w32k_tq_t;
 
 typedef struct {
     u32 in_use;
@@ -74,14 +139,26 @@ typedef struct {
     u32 next_tick;
 } w32k_timer_t;
 
+typedef struct {
+    u32 active;
+    u64 hwnd;
+    u64 hdc;
+    u32 erase;
+    i32 l, t, r, b;
+} w32k_paint_slot_t;
+
 static w32k_class_t g_class[W32K_CLASS_MAX];
-static w32k_msg_t g_queue[W32K_MSG_MAX];
-static u32 g_qcount;
+static w32k_tq_t g_tq[W32K_THREADS];
 static w32k_timer_t g_timer[W32K_TIMER_MAX];
+static w32k_paint_slot_t g_paint[W32K_PAINT_SLOTS];
 static u32 g_tick_ms;
 static u32 g_msg_seq;
 static u32 g_quit_code;
 static u32 g_user_inited;
+static u32 g_cur_tid;
+static u64 g_focus_hwnd;
+static u64 g_active_hwnd;
+static u64 g_fg_hwnd;
 
 static int wu_streq(const char *a, const char *b)
 {
@@ -94,13 +171,27 @@ void w32k_user_init(void)
 {
     if (g_user_inited) return;
     memset(g_class, 0, sizeof(g_class));
-    memset(g_queue, 0, sizeof(g_queue));
+    memset(g_tq, 0, sizeof(g_tq));
     memset(g_timer, 0, sizeof(g_timer));
-    g_qcount = 0;
+    memset(g_paint, 0, sizeof(g_paint));
     g_tick_ms = 0;
     g_msg_seq = 1;
     g_quit_code = 0;
+    g_cur_tid = 0;
+    g_focus_hwnd = 0;
+    g_active_hwnd = 0;
+    g_fg_hwnd = 0;
     g_user_inited = 1;
+}
+
+u32 w32k_get_current_tid(void) { w32k_user_init(); return g_cur_tid; }
+u32 w32k_set_current_tid(u32 tid)
+{
+    u32 old;
+    w32k_user_init();
+    old = g_cur_tid;
+    if (tid < W32K_THREADS) g_cur_tid = tid;
+    return old;
 }
 
 /* ---------- window class registry (ntuser/class.c semantics) ---------- */
@@ -182,6 +273,11 @@ i64 w32k_def_window_proc(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
         }
         return 0;
     case WM_CLOSE:
+        /* DefWindowProc destroys the window on WM_CLOSE (ntuser/defwnd.c). */
+        {
+            extern int w32k_user_destroy_window(u64 hwnd);
+            w32k_user_destroy_window(hwnd);
+        }
         return 0;
     case WM_NCDESTROY:
     case WM_DESTROY:
@@ -190,7 +286,7 @@ i64 w32k_def_window_proc(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
     }
 }
 
-/* ---------- posted message queue (ntuser/message.c semantics) ---------- */
+/* ---------- per-thread posted message queues (ntuser/message.c) ---------- */
 u32 w32k_get_tick_count(void) { return g_tick_ms; }
 void w32k_advance_tick(u32 ms) { g_tick_ms += ms; }
 
@@ -199,13 +295,28 @@ static int w32k_valid_hwnd(u64 hwnd)
     return hwnd && w32k_window_info(hwnd, NULL, NULL, NULL, NULL);
 }
 
-int w32k_post_message(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
+static u32 w32k_target_tid(u64 hwnd)
 {
+    u32 tid, wt;
+    w32k_user_init();
+    tid = g_cur_tid;
+    if (hwnd && w32k_valid_hwnd(hwnd)) {
+        wt = w32k_window_thread(hwnd);
+        if (wt < W32K_THREADS) tid = wt;
+    }
+    return tid;
+}
+
+int w32k_post_thread_message(u32 tid, u64 hwnd, u32 msg, u64 wparam, i64 lparam)
+{
+    w32k_tq_t *tq;
     w32k_msg_t *m;
     w32k_user_init();
+    if (tid >= W32K_THREADS) return 0;
     if (hwnd && !w32k_valid_hwnd(hwnd)) return 0;
-    if (g_qcount >= W32K_MSG_MAX) return 0;
-    m = &g_queue[g_qcount++];
+    tq = &g_tq[tid];
+    if (tq->count >= W32K_MSG_MAX) return 0;
+    m = &tq->m[tq->count++];
     m->hwnd = hwnd;
     m->msg = msg;
     m->wparam = wparam;
@@ -214,8 +325,50 @@ int w32k_post_message(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
     m->x = (i32)(lparam & 0xffff);
     m->y = (i32)((lparam >> 16) & 0xffff);
     m->posted = 1;
-    m->time = g_msg_seq++;
+    m->seq = g_msg_seq++;
+    tq->wake_bits = 1;
     return 1;
+}
+
+int w32k_post_message(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
+{
+    w32k_user_init();
+    return w32k_post_thread_message(w32k_target_tid(hwnd), hwnd, msg, wparam, lparam);
+}
+
+int w32k_post_thread_quit(u32 tid, i32 exit_code)
+{
+    w32k_tq_t *tq;
+    w32k_user_init();
+    if (tid >= W32K_THREADS) return 0;
+    tq = &g_tq[tid];
+    tq->quit_code = (u32)exit_code;
+    tq->has_quit = 1;
+    if (tq->count < W32K_MSG_MAX) {
+        w32k_msg_t *m = &tq->m[tq->count++];
+        memset(m, 0, sizeof(*m));
+        m->hwnd = 0;
+        m->msg = WM_QUIT;
+        m->wparam = (u64)(u32)exit_code;
+        m->seq = g_msg_seq++;
+        m->posted = 1;
+        tq->wake_bits = 1;
+    }
+    return 1;
+}
+
+void w32k_post_quit_message(i32 exit_code)
+{
+    w32k_user_init();
+    g_quit_code = (u32)exit_code;
+    w32k_post_thread_quit(g_cur_tid, exit_code);
+}
+
+u32 w32k_quit_code(void) { return g_quit_code; }
+u32 w32k_thread_quit_code(u32 tid)
+{
+    w32k_user_init();
+    return tid < W32K_THREADS ? g_tq[tid].quit_code : 0;
 }
 
 static int w32k_msg_match(const w32k_msg_t *m, u64 hwnd, u32 min, u32 max)
@@ -227,17 +380,20 @@ static int w32k_msg_match(const w32k_msg_t *m, u64 hwnd, u32 min, u32 max)
     return 1;
 }
 
-int w32k_peek_message(u64 hwnd, u32 min, u32 max, w32k_msg_t *out, u32 flags)
+static int w32k_tq_peek(u32 tid, u64 hwnd, u32 min, u32 max, w32k_msg_t *out, u32 flags)
 {
+    w32k_tq_t *tq;
     u32 i;
     w32k_user_init();
-    for (i = 0; i < g_qcount; i++) {
-        if (w32k_msg_match(&g_queue[i], hwnd, min, max)) {
-            if (out) *out = g_queue[i];
+    if (tid >= W32K_THREADS) return 0;
+    tq = &g_tq[tid];
+    for (i = 0; i < tq->count; i++) {
+        if (w32k_msg_match(&tq->m[i], hwnd, min, max)) {
+            if (out) *out = tq->m[i];
             if (flags & W32K_PM_REMOVE) {
-                if (i + 1 < g_qcount)
-                    memmove(&g_queue[i], &g_queue[i + 1], (g_qcount - i - 1) * sizeof(w32k_msg_t));
-                g_qcount--;
+                if (i + 1 < tq->count)
+                    memmove(&tq->m[i], &tq->m[i + 1], (tq->count - i - 1) * sizeof(w32k_msg_t));
+                tq->count--;
             }
             return 1;
         }
@@ -245,28 +401,36 @@ int w32k_peek_message(u64 hwnd, u32 min, u32 max, w32k_msg_t *out, u32 flags)
     return 0;
 }
 
+int w32k_peek_message(u64 hwnd, u32 min, u32 max, w32k_msg_t *out, u32 flags)
+{
+    return w32k_tq_peek(w32k_target_tid(hwnd), hwnd, min, max, out, flags);
+}
+
 int w32k_get_message(u64 hwnd, u32 min, u32 max, w32k_msg_t *out)
 {
-    return w32k_peek_message(hwnd, min, max, out, W32K_PM_REMOVE | W32K_PM_NOYIELD);
+    return w32k_tq_peek(w32k_target_tid(hwnd), hwnd, min, max, out, W32K_PM_REMOVE | W32K_PM_NOYIELD);
 }
 
-void w32k_post_quit_message(i32 exit_code)
+int w32k_tq_count(u32 tid)
 {
     w32k_user_init();
-    g_quit_code = (u32)exit_code;
-    /* WM_QUIT has hwnd = 0 and wParam = exit code, as in USER. */
-    if (g_qcount < W32K_MSG_MAX) {
-        w32k_msg_t *m = &g_queue[g_qcount++];
-        memset(m, 0, sizeof(*m));
-        m->hwnd = 0;
-        m->msg = WM_QUIT;
-        m->wparam = (u64)(u32)exit_code;
-        m->time = g_msg_seq++;
-        m->posted = 1;
-    }
+    return tid < W32K_THREADS ? (int)g_tq[tid].count : 0;
 }
 
-u32 w32k_quit_code(void) { return g_quit_code; }
+u32 w32k_thread_queue_status(u32 tid)
+{
+    u32 qs = 0, i;
+    w32k_user_init();
+    if (tid >= W32K_THREADS) return 0;
+    if (g_tq[tid].count) {
+        qs |= W32K_QS_POSTMESSAGE;
+        for (i = 0; i < g_tq[tid].count; i++) {
+            if (g_tq[tid].m[i].msg == WM_PAINT) qs |= W32K_QS_PAINT;
+            if (g_tq[tid].m[i].msg == WM_TIMER) qs |= W32K_QS_TIMER;
+        }
+    }
+    return qs;
+}
 
 i64 w32k_dispatch_message(const w32k_msg_t *msg)
 {
@@ -281,17 +445,24 @@ i64 w32k_dispatch_message(const w32k_msg_t *msg)
     return proc(msg->hwnd, msg->msg, msg->wparam, msg->lparam);
 }
 
-int w32k_send_message(u64 hwnd, u32 msg, u64 wparam, i64 lparam, i64 *result)
+i64 w32k_user_send_message_sync(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
 {
     const char *cls = NULL;
     w32k_wndproc_t proc;
-    i64 r;
     w32k_user_init();
     if (!w32k_valid_hwnd(hwnd)) return 0;
     w32k_window_info(hwnd, &cls, NULL, NULL, NULL);
     proc = w32k_find_proc(cls);
-    r = proc ? proc(hwnd, msg, wparam, lparam)
-             : w32k_def_window_proc(hwnd, msg, wparam, lparam);
+    return proc ? proc(hwnd, msg, wparam, lparam)
+                : w32k_def_window_proc(hwnd, msg, wparam, lparam);
+}
+
+int w32k_send_message(u64 hwnd, u32 msg, u64 wparam, i64 lparam, i64 *result)
+{
+    i64 r;
+    w32k_user_init();
+    if (!w32k_valid_hwnd(hwnd)) return 0;
+    r = w32k_user_send_message_sync(hwnd, msg, wparam, lparam);
     if (result) *result = r;
     return 1;
 }
@@ -339,7 +510,8 @@ u32 w32k_pump_timers(void)
     w32k_user_init();
     for (i = 0; i < W32K_TIMER_MAX; i++) {
         if (g_timer[i].in_use && (i32)(g_tick_ms - g_timer[i].next_tick) >= 0) {
-            if (w32k_post_message(g_timer[i].hwnd, WM_TIMER, g_timer[i].id, 0))
+            u32 tid = w32k_target_tid(g_timer[i].hwnd);
+            if (w32k_post_thread_message(tid, g_timer[i].hwnd, WM_TIMER, g_timer[i].id, 0))
                 posted++;
             g_timer[i].next_tick = g_tick_ms + g_timer[i].interval;
         }
@@ -347,8 +519,328 @@ u32 w32k_pump_timers(void)
     return posted;
 }
 
+/* ---------- activation / focus / foreground ---------- */
+u64 w32k_get_focus(void) { w32k_user_init(); return g_focus_hwnd; }
+u64 w32k_get_active_window(void) { w32k_user_init(); return g_active_hwnd; }
+u64 w32k_get_foreground_window(void) { w32k_user_init(); return g_fg_hwnd; }
+
+int w32k_set_focus(u64 hwnd)
+{
+    w32k_user_init();
+    if (hwnd && !w32k_valid_hwnd(hwnd)) return 0;
+    if (g_focus_hwnd == hwnd) return 1;
+    {
+        u64 old = g_focus_hwnd;
+        g_focus_hwnd = hwnd;
+        if (old) w32k_user_send_message_sync(old, WM_KILLFOCUS, hwnd, 0);
+        if (hwnd) w32k_user_send_message_sync(hwnd, WM_SETFOCUS, old, 0);
+    }
+    return 1;
+}
+
+int w32k_set_active_window(u64 hwnd)
+{
+    w32k_user_init();
+    if (hwnd && !w32k_valid_hwnd(hwnd)) return 0;
+    if (g_active_hwnd == hwnd) return 1;
+    {
+        u64 old = g_active_hwnd;
+        g_active_hwnd = hwnd;
+        if (old) {
+            w32k_user_send_message_sync(old, WM_NCACTIVATE, 0, 0);
+            w32k_user_send_message_sync(old, WM_ACTIVATE, WA_INACTIVE, (i64)hwnd);
+        }
+        if (hwnd) {
+            w32k_user_send_message_sync(hwnd, WM_NCACTIVATE, 1, 0);
+            w32k_user_send_message_sync(hwnd, WM_ACTIVATE, WA_ACTIVE, (i64)old);
+            w32k_user_send_message_sync(hwnd, WM_SETFOCUS, old, 0);
+        }
+    }
+    return 1;
+}
+
+int w32k_set_foreground_window(u64 hwnd)
+{
+    u64 old;
+    u32 vis = 0, mini = 0, maxi = 0;
+    w32k_user_init();
+    if (hwnd && !w32k_valid_hwnd(hwnd)) return 0;
+    old = g_fg_hwnd;
+    if (hwnd) {
+        if (w32k_window_get_visible(hwnd, &vis, &mini, &maxi)) {
+            if (mini) w32k_window_show(hwnd, 9 /* SW_RESTORE */);
+            else if (!vis) w32k_window_show(hwnd, 5 /* SW_SHOW */);
+        }
+        w32k_window_set_z_top(hwnd);
+    }
+    g_fg_hwnd = hwnd;
+    if (g_active_hwnd != hwnd) w32k_set_active_window(hwnd);
+    if (g_focus_hwnd != hwnd) w32k_set_focus(hwnd);
+    return (int)old;
+}
+
+/* ---------- window lifecycle helpers ---------- */
+static void w32k_clear_hwnd_messages(u64 hwnd)
+{
+    u32 t, i, w;
+    for (t = 0; t < W32K_THREADS; t++) {
+        w32k_tq_t *tq = &g_tq[t];
+        w = 0;
+        for (i = 0; i < tq->count; i++) {
+            if (tq->m[i].hwnd == hwnd) continue;
+            if (w != i) tq->m[w] = tq->m[i];
+            w++;
+        }
+        tq->count = w;
+    }
+}
+
+static int w32k_paint_slot_find(u64 hwnd)
+{
+    u32 i;
+    for (i = 0; i < W32K_PAINT_SLOTS; i++)
+        if (g_paint[i].active && g_paint[i].hwnd == hwnd) return (int)i;
+    return -1;
+}
+
+u64 w32k_user_create_window(u64 desktop, u64 parent, const char *cls, const char *title,
+                            u32 style, u32 exstyle, i32 x, i32 y, i32 w, i32 h,
+                            u32 tid, u32 pid)
+{
+    u64 hwnd;
+    i32 cl, ct, cr, cb;
+    w32k_user_init();
+    if (tid >= W32K_THREADS) tid = g_cur_tid;
+    hwnd = w32k_create_window_ex(desktop, parent, cls, title, style, exstyle, x, y, w, h, tid, pid);
+    if (!hwnd) return 0;
+    w32k_user_send_message_sync(hwnd, WM_CREATE, 0, 0);
+    if (style & 0x10000000u /* WS_VISIBLE */) {
+        w32k_window_show(hwnd, 5 /* SW_SHOW */);
+        w32k_user_send_message_sync(hwnd, WM_SHOWWINDOW, 1, 0);
+        if (w32k_window_client_rect(hwnd, &cl, &ct, &cr, &cb))
+            w32k_user_send_message_sync(hwnd, WM_SIZE, SIZE_RESTORED,
+                                        (i64)(((u64)(u32)(cr - cl) & 0xffff) | (((u64)(u32)(cb - ct) & 0xffff) << 16)));
+        w32k_window_invalidate(hwnd, 0, 0, 0, 0, 1);
+    }
+    return hwnd;
+}
+
+int w32k_user_show_window(u64 hwnd, int cmd)
+{
+    u32 was_vis = 0, mini = 0, maxi = 0, now_vis = 0;
+    i32 cl, ct, cr, cb;
+    if (!w32k_window_get_visible(hwnd, &was_vis, &mini, &maxi)) return 0;
+    w32k_window_show(hwnd, cmd);
+    w32k_window_get_visible(hwnd, &now_vis, &mini, &maxi);
+    if (now_vis != was_vis)
+        w32k_user_send_message_sync(hwnd, WM_SHOWWINDOW, now_vis ? 1 : 0, 0);
+    if (now_vis && w32k_window_client_rect(hwnd, &cl, &ct, &cr, &cb))
+        w32k_user_send_message_sync(hwnd, WM_SIZE, SIZE_RESTORED,
+                                    (i64)(((u64)(u32)(cr - cl) & 0xffff) | (((u64)(u32)(cb - ct) & 0xffff) << 16)));
+    w32k_window_invalidate(hwnd, 0, 0, 0, 0, 1);
+    return (int)was_vis;
+}
+
+int w32k_user_destroy_window(u64 hwnd)
+{
+    u64 kids[128];
+    u32 n, i;
+    if (!w32k_window_info(hwnd, NULL, NULL, NULL, NULL)) return 0;
+    n = w32k_enum_children(hwnd, kids, 128);
+    for (i = 0; i < n; i++) w32k_user_destroy_window(kids[i]);
+    /* clear any in-progress paint slot for this window */
+    for (i = 0; i < W32K_PAINT_SLOTS; i++)
+        if (g_paint[i].active && g_paint[i].hwnd == hwnd) g_paint[i].active = 0;
+    w32k_user_send_message_sync(hwnd, WM_DESTROY, 0, 0);
+    w32k_user_send_message_sync(hwnd, WM_NCDESTROY, 0, 0);
+    if (g_focus_hwnd == hwnd) g_focus_hwnd = 0;
+    if (g_active_hwnd == hwnd) g_active_hwnd = 0;
+    if (g_fg_hwnd == hwnd) g_fg_hwnd = 0;
+    w32k_clear_hwnd_messages(hwnd);
+    win32k_display_detach_window(hwnd);
+    return w32k_destroy_window(hwnd);
+}
+
+int w32k_user_set_window_pos(u64 hwnd, i32 x, i32 y, i32 cx, i32 cy, u32 flags, u64 insert_after)
+{
+    u32 vis = 0, mini = 0, maxi = 0;
+    if (!w32k_window_get_visible(hwnd, &vis, &mini, &maxi)) return 0;
+    (void)flags; (void)insert_after;
+    if (!maxi) {
+        if (cx <= 0) cx = (i32)(0);
+        w32k_window_set_rect(hwnd, x, y, x + cx, y + cy);
+    }
+    w32k_window_invalidate(hwnd, 0, 0, 0, 0, 1);
+    return 1;
+}
+
+int w32k_user_move_window(u64 hwnd, i32 x, i32 y, i32 cx, i32 cy)
+{
+    if (!w32k_window_set_rect(hwnd, x, y, x + cx, y + cy)) return 0;
+    w32k_window_invalidate(hwnd, 0, 0, 0, 0, 1);
+    return 1;
+}
+
+int w32k_user_set_window_text(u64 hwnd, const char *text)
+{
+    if (!w32k_valid_hwnd(hwnd)) return 0;
+    w32k_user_send_message_sync(hwnd, WM_SETTEXT, 0, (i64)(u64)text);
+    w32k_window_invalidate(hwnd, 0, 0, 0, 0, 0);
+    return 1;
+}
+
+int w32k_user_get_window_text(u64 hwnd, char *buf, u32 cap)
+{
+    const char *title = NULL;
+    u32 i = 0;
+    if (!buf || !cap) return 0;
+    buf[0] = 0;
+    if (!w32k_window_info(hwnd, NULL, &title, NULL, NULL) || !title) return 0;
+    while (title[i] && i + 1 < cap) { buf[i] = title[i]; i++; }
+    buf[i] = 0;
+    return (int)i;
+}
+
+/* ---------- painting / invalidation ---------- */
+int w32k_user_invalidate_rect(u64 hwnd, i32 l, i32 t, i32 r, i32 b, int erase)
+{
+    i32 cl, ct, cr, cb, wl, wt;
+    if (!w32k_window_client_rect(hwnd, &cl, &ct, &cr, &cb)) return 0;
+    if (!w32k_window_get_rect(hwnd, &wl, &wt, NULL, NULL)) return 0;
+    if (l == 0 && t == 0 && r == 0 && b == 0) {
+        w32k_window_invalidate(hwnd, 0, 0, 0, 0, erase);
+        return 1;
+    }
+    /* client rect -> window surface coordinates */
+    return w32k_window_invalidate(hwnd, l + (cl - wl), t + (ct - wt),
+                                  r + (cl - wl), b + (ct - wt), erase);
+}
+
+int w32k_user_begin_paint(u64 hwnd, u64 *hdc_out, i32 *l_out, i32 *t_out, i32 *r_out, i32 *b_out, u32 *erase_out)
+{
+    u32 i, erase = 0;
+    i32 dl = 0, dt = 0, dr = 0, db = 0;
+    i32 cl, ct, cr, cb, wl, wt, cw, ch, dx, dy;
+    u64 dc;
+    w32k_user_init();
+    if (!w32k_window_dirty_rect(hwnd, &dl, &dt, &dr, &db, &erase)) {
+        /* nothing dirty: still return a valid DC with an empty paint rect */
+        dc = win32k_display_window_dc(hwnd);
+        if (!dc) return 0;
+    } else {
+        dc = win32k_display_window_dc(hwnd);
+        if (!dc) return 0;
+    }
+    /* dirty rect is stored in window-surface coordinates; convert to client */
+    if (w32k_window_client_rect(hwnd, &cl, &ct, &cr, &cb) &&
+        w32k_window_get_rect(hwnd, &wl, &wt, NULL, NULL)) {
+        dx = cl - wl; dy = ct - wt;
+        cw = cr - cl; ch = cb - ct;
+        if (cw < 0) cw = 0;
+        if (ch < 0) ch = 0;
+        dl -= dx; dt -= dy; dr -= dx; db -= dy;
+        if (dl < 0) dl = 0;
+        if (dt < 0) dt = 0;
+        if (dr > cw) dr = cw;
+        if (db > ch) db = ch;
+        if (dr < dl) dr = dl;
+        if (db < dt) db = dt;
+    }
+    for (i = 0; i < W32K_PAINT_SLOTS; i++) {
+        if (!g_paint[i].active) {
+            g_paint[i].active = 1;
+            g_paint[i].hwnd = hwnd;
+            g_paint[i].hdc = dc;
+            g_paint[i].erase = erase;
+            g_paint[i].l = dl; g_paint[i].t = dt; g_paint[i].r = dr; g_paint[i].b = db;
+            break;
+        }
+    }
+    if (hdc_out) *hdc_out = dc;
+    if (l_out) *l_out = dl;
+    if (t_out) *t_out = dt;
+    if (r_out) *r_out = dr;
+    if (b_out) *b_out = db;
+    if (erase_out) *erase_out = erase;
+    return 1;
+}
+
+int w32k_user_end_paint(u64 hwnd)
+{
+    int s = w32k_paint_slot_find(hwnd);
+    if (s >= 0) g_paint[s].active = 0;
+    w32k_window_validate(hwnd);
+    return 1;
+}
+
+u64 w32k_user_get_dc(u64 hwnd)
+{
+    return win32k_display_window_dc(hwnd);
+}
+
+int w32k_user_paint_dirty_windows(void)
+{
+    u64 wins[128];
+    u32 n, i, painted = 0;
+    u64 fg = w32k_get_foreground_window();
+    u64 act = w32k_get_active_window();
+    w32k_user_init();
+    n = w32k_enum_desktop_windows(w32k_current_desktop(), wins, 128);
+    for (i = 0; i < n; i++) {
+        u32 vis = 0, mini = 0, maxi = 0;
+        int is_active;
+        if (!w32k_window_get_visible(wins[i], &vis, &mini, &maxi)) continue;
+        if (!vis || mini) continue;
+        if (!w32k_window_dirty_rect(wins[i], NULL, NULL, NULL, NULL, NULL)) continue;
+        is_active = (wins[i] == fg || wins[i] == act);
+        if (!win32k_display_paint_window(wins[i], is_active)) continue;
+        w32k_window_validate(wins[i]);
+        painted++;
+    }
+    return (int)painted;
+}
+
+/* ---------- syscall bridge helpers (win32k_syscall.c) ---------- */
+int w32k_user_fetch_message(u64 hwnd, u32 min, u32 max, void *out48, u32 remove)
+{
+    w32k_msg_t m;
+    u32 *w32;
+    memset(&m, 0, sizeof(m));
+    if (!w32k_tq_peek(w32k_target_tid(hwnd), hwnd, min, max, &m, remove ? W32K_PM_REMOVE : 0))
+        return 0;
+    if (out48) {
+        w32 = (u32 *)out48;
+        memset(out48, 0, 48);
+        *(u64 *)(out48) = m.hwnd;
+        *(u64 *)((u8 *)out48 + 8) = (u64)m.msg;
+        *(u64 *)((u8 *)out48 + 16) = m.wparam;
+        *(u64 *)((u8 *)out48 + 24) = (u64)m.lparam;
+        w32[8] = m.time;      /* offset 32: time */
+        *(i32 *)((u8 *)out48 + 36) = m.x;
+        *(i32 *)((u8 *)out48 + 40) = m.y;
+        w32[11] = 0;          /* lPrivate */
+    }
+    return 1;
+}
+
+i64 w32k_user_dispatch_msg48(const void *in48)
+{
+    w32k_msg_t m;
+    if (!in48) return 0;
+    memset(&m, 0, sizeof(m));
+    m.hwnd = *(const u64 *)(in48);
+    m.msg = (u32)(*(const u64 *)((const u8 *)in48 + 8));
+    m.wparam = *(const u64 *)((const u8 *)in48 + 16);
+    m.lparam = (i64)(*(const u64 *)((const u8 *)in48 + 24));
+    m.time = *(const u32 *)((const u8 *)in48 + 32);
+    m.x = *(const i32 *)((const u8 *)in48 + 36);
+    m.y = *(const i32 *)((const u8 *)in48 + 40);
+    return w32k_dispatch_message(&m);
+}
+
 /* ---------------- kernel selftest ---------------- */
 static u32 ut_create_cnt, ut_paint_cnt, ut_click_cnt, ut_destroy_cnt;
+static u32 ut_show_cnt, ut_size_cnt, ut_focus_cnt, ut_kill_cnt, ut_act_cnt, ut_ncact_cnt;
 static u64 ut_last_wparam, ut_last_lparam;
 static i64 ut_wndproc(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
 {
@@ -370,6 +862,24 @@ static i64 ut_wndproc(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
     case WM_TIMER:
         ut_last_wparam = wparam;
         return 3;
+    case WM_SHOWWINDOW:
+        ut_show_cnt++; ut_last_wparam = wparam;
+        return 0;
+    case WM_SIZE:
+        ut_size_cnt++; ut_last_lparam = lparam;
+        return 0;
+    case WM_SETFOCUS:
+        ut_focus_cnt++; ut_last_wparam = wparam;
+        return 0;
+    case WM_KILLFOCUS:
+        ut_kill_cnt++; ut_last_wparam = wparam;
+        return 0;
+    case WM_ACTIVATE:
+        ut_act_cnt++; ut_last_wparam = wparam;
+        return 0;
+    case WM_NCACTIVATE:
+        ut_ncact_cnt++; ut_last_wparam = wparam;
+        return 0;
     default:
         return w32k_def_window_proc(hwnd, msg, wparam, lparam);
     }
@@ -385,6 +895,9 @@ int win32k_user_selftest(void)
     u32 old = 0;
     const char *title = NULL;
     u32 n;
+
+    ut_create_cnt = ut_paint_cnt = ut_click_cnt = ut_destroy_cnt = 0;
+    ut_show_cnt = ut_size_cnt = ut_focus_cnt = ut_kill_cnt = ut_act_cnt = ut_ncact_cnt = 0;
 
     w32k_user_init();
     ws = w32k_create_winsta("WinSta0");
@@ -445,10 +958,51 @@ int win32k_user_selftest(void)
     if (!w32k_get_message(0, 0, 0, &m) || m.msg != WM_QUIT || m.hwnd != 0 || m.wparam != 7) ok = 0;
     if (w32k_dispatch_message(&m) != 7 || w32k_quit_code() != 7) ok = 0;
 
-    if (!w32k_send_message(top, WM_DESTROY, 0, 0, &r) || ut_destroy_cnt != 1) ok = 0;
+    /* ---- round 23 additions: per-thread queues, activation, lifecycle ---- */
+    /* thread 1 has an independent queue */
+    if (!w32k_post_thread_message(1, 0, WM_USER + 9, 0xaa, 0xbb)) ok = 0;
+    if (w32k_post_thread_message(99, 0, WM_USER + 9, 0, 0)) ok = 0; /* invalid tid */
+    if (w32k_tq_count(1) != 1 || w32k_tq_count(0) != 0) ok = 0;
+    w32k_set_current_tid(1);
+    if (w32k_tq_count(1) != 1) ok = 0;
+    if (!w32k_get_message(0, WM_USER + 9, WM_USER + 9, &m) || m.wparam != 0xaa) ok = 0;
+    if ((w32k_thread_queue_status(1) & W32K_QS_POSTMESSAGE) != 0) ok = 0;
+    w32k_set_current_tid(0);
+
+    /* window lifecycle through USER helper (register a fresh class) */
+    if (!w32k_register_class("NT10TestLife", ut_wndproc)) ok = 0;
+    {
+        u64 lw = w32k_user_create_window(w32k_current_desktop(), 0, "NT10TestLife", "Life",
+                                         0x10CF0000u, 0, 100, 100, 200, 150, 0, 1);
+        if (!lw) ok = 0;
+        if (ut_create_cnt != 2 || ut_show_cnt != 1 || ut_size_cnt != 1) ok = 0;
+        /* foreground activation sends NCACTIVATE/ACTIVATE/FOCUS */
+        w32k_set_foreground_window(lw);
+        if (w32k_get_foreground_window() != lw || w32k_get_active_window() != lw ||
+            w32k_get_focus() != lw) ok = 0;
+        if (ut_act_cnt != 1 || ut_ncact_cnt != 1 || ut_focus_cnt < 1) ok = 0;
+        if (!w32k_user_show_window(lw, 0 /* SW_HIDE */)) ok = 0;
+        if (ut_show_cnt != 2) ok = 0;
+        w32k_user_show_window(lw, 5 /* SW_SHOW */);
+        if (ut_show_cnt != 3) ok = 0;
+        /* BeginPaint/EndPaint */
+        w32k_user_invalidate_rect(lw, 0, 0, 0, 0, 1);
+        {
+            u64 hdc = 0; i32 pl = 0, pt = 0, pr = 0, pb = 0; u32 er = 0;
+            if (!w32k_user_begin_paint(lw, &hdc, &pl, &pt, &pr, &pb, &er) || !hdc || !er) ok = 0;
+            if (pl != 0 || pt != 0 || pr != 192 || pb != 118) ok = 0;
+            if (!w32k_user_end_paint(lw)) ok = 0;
+            if (w32k_window_dirty_rect(lw, NULL, NULL, NULL, NULL, NULL)) ok = 0;
+        }
+        w32k_user_destroy_window(lw);
+        if (ut_destroy_cnt != 1) ok = 0;
+    }
+
+    if (!w32k_send_message(top, WM_DESTROY, 0, 0, &r) || ut_destroy_cnt != 2) ok = 0;
     if (!w32k_send_message(top, WM_NCDESTROY, 0, 0, &r)) ok = 0;
     if (w32k_unregister_class("Chrome_WidgetWin_1") != 1) ok = 0;
     if (w32k_unregister_class("Chrome_RenderWidgetHostHWND") != 1) ok = 0;
+    if (w32k_unregister_class("NT10TestLife") != 1) ok = 0;
     if (w32k_destroy_window(child) != 1 || w32k_destroy_window(top) != 1) ok = 0;
 
     /* queue capacity/error handling */
@@ -456,7 +1010,7 @@ int win32k_user_selftest(void)
     while (w32k_post_message(top, WM_NULL, 0, 0)) n++;  /* top destroyed -> must reject */
     if (n != 0) ok = 0;
 
-    kprintf("[win32k-user] class/WndProc + post/get/peek/dispatch + SendMessage + timer + WM_QUIT : %s (fail=%d)\n",
+    kprintf("[win32k-user] class/WndProc + post/get/peek/dispatch + SendMessage + timer + WM_QUIT + per-thread queue/focus/activation/paint : %s (fail=%d)\n",
             ok ? "PASS" : "FAIL", ok ? 0 : 1);
     return ok ? 0 : 1;
 }

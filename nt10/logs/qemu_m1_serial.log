@@ -3,7 +3,7 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 1116816
+loader: nt10krnl.exe bytes = 1213584
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
@@ -12,7 +12,7 @@ loader: AddressOfEntryPoint= 0x00000000000024fa
 loader: ImageBase          = 0x0000000140000000
 loader: SectionAlignment   = 0x0000000000001000
 loader: FileAlignment      = 0x0000000000000200
-loader: SizeOfImage        = 0x00000000006b9000
+loader: SizeOfImage        = 0x00000000006ea000
 loader: SizeOfHeaders      = 0x0000000000000800
 loader: Subsystem          = 0x0000000000000001
 loader: DllCharacteristics = 0x0000000000004160
@@ -20,31 +20,31 @@ loader: OS version         = 10
 loader: Image version      = 10
 loader: Subsystem version  = 10
 loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
-loader: .reloc RVA/size    = 0x000051fc00208000
-loader: allocated image    = 0x000000001d7ee000
-loader: reloc delta        = 0xfffffffedd7ee000
-loader: relocations applied= 10190
+loader: .reloc RVA/size    = 0x0000522400238000
+loader: allocated image    = 0x000000001d7bd000
+loader: reloc delta        = 0xfffffffedd7bd000
+loader: relocations applied= 10209
 loader: compat python.exe bytes = 103704
 loader: compat python312.dll bytes = 6916376
 loader: compat java.exe bytes = 60120
 loader: compat jvm.dll bytes = 13851864
 loader: compat modules.pak bytes = 21871944
-loader: compat rootfs.pak bytes = 14381888
-loader: compat python312.zip bytes = 23227178
+loader: compat rootfs.pak bytes = 10574128
+loader: compat python312.zip bytes = 3825985
 loader: compat python312._pth bytes = 80
 loader: compat locale.nls bytes = 795254
 loader: ExitBootServices OK, map_size=0x0000000000001770 desc_size=0x0000000000000030 version=0x0000000000000001
-loader: jumping to entry 0x000000001d7f04fa
+loader: jumping to entry 0x000000001d7bf4fa
 
 ============================================================
  NT10 KERNEL M1 selftest : KiSystemStartup reached
 ============================================================
-[boot] base=0x1d7ee000 pe_base=0x140000000 delta=0xfffffffedd7ee000 image=0x6b9000
+[boot] base=0x1d7bd000 pe_base=0x140000000 delta=0xfffffffedd7bd000 image=0x6ea000
 [boot] CPU=AuthenticAMD ABI=10.0 (build 19045)
 [boot] relocation self-test=PASS
 
 [arch] initializing GDT/TSS/IDT/PIC/PIT...
-[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d7f05a3 FMASK=0x700
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d7bf5a3 FMASK=0x700
 
 [sched] initializing kernel threads (main/idle + per-thread stacks)...
 [cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
@@ -58,11 +58,11 @@ loader: jumping to entry 0x000000001d7f04fa
 
 [mm] initializing PMM/VMM/heap...
 [mm] PMM: UEFI map entries=125, conventional ranges=8 (319 MiB)
-[mm] PMM: managed free=81729 pages (319 MiB), kernel [0x1d7ee000..0x1dea7000)
-[test] PMM alloc/free/contiguous-4 : PASS - free=81729 pages, alloc4=0x101000, count-restored=yes
+[mm] PMM: managed free=81680 pages (319 MiB), kernel [0x1d7bd000..0x1dea7000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=81680 pages, alloc4=0x101000, count-restored=yes
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
-[mm] VMM: direct-map alias check @0x1d7ee000: low=0x100785a4d high=0x100785a4d -> PASS
+[mm] VMM: direct-map alias check @0x1d7bd000: low=0x100785a4d high=0x100785a4d -> PASS
 
 [heap] initializing kernel heap...
 [mm] HEAP: arena 0x10a000 size=4096 KiB
@@ -74,7 +74,7 @@ loader: jumping to entry 0x000000001d7f04fa
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6216482/6236174 main=10042112 stacks=1d9166d0/1d91a6d0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5945291/6015382 main=9380608 stacks=1d8fc6d0/1d9006d0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -116,16 +116,16 @@ loader: jumping to entry 0x000000001d7f04fa
 [rtlx] st13 ok=1
 [rtlx] st14 ok=1
 [reactos-port] RTL extras: path/name/image/uniform/memstream/handle/FLS/condvar : PASS
-[win32k-core] session/winsta/desktop/window object table (Chrome_WidgetWin_1 top+child) : PASS
-[win32k-gdi] region algebra (or/and/diff/offset) + DIB32/24 + DC fill/BitBlt : PASS
-[win32k-user] class/WndProc + post/get/peek/dispatch + SendMessage + timer + WM_QUIT : PASS (fail=0)
+[win32k-core] winsta/desktop/window + client metrics + show/Z-order + NC hit-test : PASS
+[win32k-gdi] region algebra + DIB32/24 + DC fill/BitBlt + pen/brush/font + text/clip : PASS
+[win32k-user] class/WndProc + post/get/peek/dispatch + SendMessage + timer + WM_QUIT + per-thread queue/focus/activation/paint : PASS (fail=0)
 [win32k-gdi-draw] Bresenham line + rect + ellipse fill/frame + polygon + polyline : PASS (fail=0 first_step=0)
 [reactos-port] RTL timer queue (one-shot/periodic update/delete on Ke timer wheel) : PASS
 [reactos-port] registry hive image save/delete/restore + corruption reject : PASS
 [reactos-port] RTL LZNT1 compress/decompress/fragment (ws=0x8010) : PASS
 [reactos-port] executive/I-O work queues async worker threads (ex/io dispatch) : PASS
 [reactos-port] KEVENT blocking wait/wake + notification/sync auto-reset + timeout : PASS
-[reactos-port] LDR PE resources + RtlFindMessage (type=11 count=1 size=444) : PASS
+[reactos-port] LDR PE resources + RtlFindMessage (type=11 count=1 size=456) : PASS
 [reactos-port] RTL range list (add/conflict/shared/available/find/iter/copy/invert/merge) : PASS
 [reactos-port] RTL large integer arithmetic (add/sub/mul/div/shift/magic divide) : PASS
 [reactos-port] RTL NtStatus->Win32 error table (1000+ mappings, last-error, error mode) : PASS
@@ -137,9 +137,14 @@ loader: jumping to entry 0x000000001d7f04fa
 [reactos-port] I/O core (IRP/device/symlink/timer) : PASS
 [reactos-port] RAMFS + IoCreateFile/read/write/query/volume/ioctl/share : PASS
 [reactos-port] I/O queues + device stacks + IRP builders : PASS
+[win32k-display] 1280x720 primary + per-window DIB surfaces + caption/frame/title + Z composite : PASS
+[win32k-input] cursor/button routing + caption NC close/minimize + WM_SYSCOMMAND + focus key/char + capture : PASS
+[win32k-explorer] Progman wallpaper + topmost taskbar/Start + StartMenu popup (open/close/launch) + Notepad paint/input/minimize/restore/close + task buttons : PASS
+[win32k-syscall] real win32u numbers dispatch (Peek/Post/GetDC/BeginPaint/SetWindowText/FindWindowEx/Rectangle/SetPixel/GetPixel) + private bridge 0x1Fxx + unhandled=1 : PASS
+[agent-desktop] Win32k USER/GDI display/input/explorer/syscall selftests fail=0, online syscall hook=installed
 
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3975 base=0x1d7ee000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=4157 base=0x1d7bd000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 
@@ -334,49 +339,27 @@ loader: jumping to entry 0x000000001d7f04fa
 [imports] python312.dll SUMMARY: dlls=19 present=19 missing=0 | funcs=361 resolved=361 missing=0
 [imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
 [dll] loader hooks provided by pe.c dynamic trampolines (merged)
-[rootfs] mapped 0x16936000/14381888 entries=27
-[dynload] msedge_elf.dll : mapped @0x240000000 image=0x3cd000 relocs=6330
-[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 226/226 resolved
-[imports]   ntdll.dll [loaded -> ntdll.dll] : 12/12 resolved
-[imports]     missing api-ms-win-core-winrt-error-l1-1-1.dll!RoOriginateLanguageException
-[imports]   api-ms-win-core-winrt-error-l1-1-1.dll [loaded -> KernelBase.dll] : 1/1 resolved
-[imports] msedge_elf.dll SUMMARY: dlls=3 present=3 missing=0 | funcs=239 resolved=239 missing=0
-[imports] msedge_elf.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
-[imports]   delay ADVAPI32.dll -> ADVAPI32.dll : target=found
-[imports]   delay dbghelp.dll -> dbghelp.dll : target=missing
-[imports]   delay ole32.dll -> ole32.dll : target=found
-[imports]   delay VERSION.dll -> VERSION.dll : target=found
-[imports]   delay api-ms-win-core-winrt-l1-1-0.dll -> KernelBase.dll : target=found
-[imports]   delay USER32.dll -> USER32.dll : target=found
-[imports]   delay api-ms-win-core-winrt-string-l1-1-0.dll -> KernelBase.dll : target=found
-[imports]   delay WINMM.dll -> WINMM.dll : target=missing
-[imports]   delay SHELL32.dll -> SHELL32.dll : target=missing
-[imports]   delay SHLWAPI.dll -> SHLWAPI.dll : target=missing
-[imports]   delay OLEAUT32.dll -> OLEAUT32.dll : target=found
-[imports]   delay api-ms-win-core-synch-l1-2-0.dll -> KernelBase.dll : target=found
-[imports]   delay USERENV.dll -> USERENV.dll : target=missing
-[imports] msedge_elf.dll DELAY_IMPORTS: total=109 resolved=70 stub=39
-[edge-dll] real msedge_elf.dll (3800904 B) mapped @0x240000000, PE exports bound : PASS
-[fs] python312.zip=0x14936000/23227178 python312._pth=0x1e9e1000/80 tree=0x0/0 (io/ramfs payload updated)
+[rootfs] mapped 0x16936000/10574128 entries=25
+[edge-dll] msedge_elf.dll not in rootfs -> SKIP
+[fs] python312.zip=0x14936000/3825985 python312._pth=0x1e9e1000/80 tree=0x0/0 (io/ramfs payload updated)
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 [ps] cmdline.txt absent -> built-in python command
 
-[result] kernel selftest failures=0 total_ticks=156
+[result] kernel selftest failures=0 total_ticks=186
 
 [r3] launching native ring3 syscall test (Windows 19045 syscall numbers)...
 [r3] PE64 test mapped @0x60000000 entry=0x60001000 image=0x5000 sections=4 relocs=4 (preferred=0x140000000)
 [r3] user stack 0x40002000..0x40007000 (U=1), RSP=0x40006000
 [ps] ntdll LdrpImageEntry=0x7ffd0100 (python.exe)
-[ps] RtlPcToFileHeader ranges: count=35 first=180000000 size=1a000
-[ps] ntdll LdrpHashTable@0x20016c140 initialized (35 entries inserted)
-[ps] PEB.Ldr=0x7ffd0000 (35 modules, LDR_DATA_TABLE_ENTRY)
+[ps] RtlPcToFileHeader ranges: count=34 first=180000000 size=1a000
+[ps] ntdll LdrpHashTable@0x20016c140 initialized (34 entries inserted)
+[ps] PEB.Ldr=0x7ffd0000 (34 modules, LDR_DATA_TABLE_ENTRY)
 [ps] PEB.ApiSetMap=0x7ffb0000 (entries=276, hashFactor=65599, v6)
 [ps] KernelBase seStaticServerData -> 0x7ff70000 (zeroed)
 [ps] TLS[0] python312.dll idxva=0x1905ed08c raw=24 zero=0 block=0x7e000000
 [ps] TLS[1] KernelBase.dll idxva=0x2005b7ba8 raw=8 zero=0 block=0x7e001000
 [ps] TLS[2] msvcrt.dll idxva=0x200e94d30 raw=8 zero=0 block=0x7e002000
-[ps] TLS[3] msedge_elf.dll idxva=0x24036dbe8 raw=704 zero=0 block=0x7e003000
-[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (4 static TLS modules)
+[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (3 static TLS modules)
 [ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
 [ps] heap manager globals: lock=0x20016ace0 processHeaps=0x20016ad40
 [ps] environment block @0x7ff92400 (1014 bytes)
@@ -402,7 +385,7 @@ loader: jumping to entry 0x000000001d7f04fa
 [sign] compare 1 vs 2
 [r3] NT10-R3: NtAllocate/Query/Protect/FreeVirtualMemory PASS
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x600020bc len=114
-[syscall] NtTerminateProcess (#0x2C): handle=0x0 exit_status=0, r3 DisplayString calls=2, PIT ticks while CPL3=589
+[syscall] NtTerminateProcess (#0x2C): handle=0x0 exit_status=0, r3 DisplayString calls=2, PIT ticks while CPL3=387
 [syscall] ring3 memory syscalls: alloc=1 protect=1 query=1 free=1
 NT10_R3_SYSCALL_PASS
 NT10_SELFTEST_PASS
