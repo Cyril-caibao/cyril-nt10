@@ -404,7 +404,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *ST) {
     EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *fs = 0;
     EFI_FILE_PROTOCOL *root = 0, *file = 0;
     u8 *fbuf = 0;
-    u64 fbuf_pages = 1024; /* 4 MiB 上限 */
+    u64 fbuf_pages = 4096; /* 16 MiB 上限 (round25: 内核合并后超 4 MiB) */
     u64 total = 0;
     u8 *pe;
     u32 lfanew, machine, nsec, size_opt;
@@ -459,7 +459,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *ST) {
     if (st != EFI_SUCCESS || !fbuf) { log_kv_hex("loader: alloc file buf fail st=", st); return st; }
     while (1) {
         u64 chunk = 0x10000;
-        if (total + chunk > fbuf_pages * 4096) { log_line("loader: kernel file > 4 MiB"); return EFI_ERROR_BIT | 2; }
+        if (total + chunk > fbuf_pages * 4096) { log_line("loader: kernel file > 16 MiB"); return EFI_ERROR_BIT | 2; }
         st = file->Read(file, &chunk, fbuf + total);
         if (st != EFI_SUCCESS) { log_kv_hex("loader: file read fail st=", st); return st; }
         if (chunk == 0) break;

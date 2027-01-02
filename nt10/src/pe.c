@@ -1057,7 +1057,10 @@ u64 pe_entry_point(u64 base) {
     if (rd32((const u8 *)nt) != 0x00004550u) return 0;
     opt = nt + 24;
     if (rd16((const u8 *)opt) != 0x20Bu) return 0;
-    return base + rd32((const u8 *)(opt + 16));
+    {
+        u32 rva = rd32((const u8 *)(opt + 16));
+        return rva ? base + rva : 0; /* Round 26: entry_rva==0 表示无入口，不能返回 base */
+    }
 }
 
 u32 pe_module_count(void) {

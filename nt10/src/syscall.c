@@ -103,6 +103,18 @@ typedef struct {
     u32 __pad2;
 } mbi_t;
 
+
+/* Round 26: 仅当模块 image 足够大（真正的 Win10 user32.dll 才有 RVA 0xb1020 的
+ * gSharedHeap）才写入，避免撞到桌面线自研的小体积 nt10_user32.dll 造成内核缺页。 */
+static int nt10_mod_has_rva(u64 base, u32 rva) {
+    if (!base) return 0;
+    u32 lfanew = *(volatile u32 *)(base + 0x3c);
+    if (lfanew < 0x40 || lfanew > 0x2000) return 0;
+    if (*(volatile u32 *)(base + lfanew) != 0x00004550u) return 0;
+    u32 size_img = *(volatile u32 *)(base + lfanew + 0x50);
+    return size_img > rva + 8;
+}
+
 static int user_ptr_ok(u64 addr, u64 len) {
     u64 va, last;
     /* Round 25: Edge's PartitionAlloc heap lives in 32 GiB cages placed at
@@ -2701,10 +2713,12 @@ static u64 sys_dyn_load_library_wide(u64 path_ptr) {
          * RtlAllocateHeap(gSharedHeap,...) and would fault on a NULL handle. */
         {
             u64 ub = pe_find_module("user32.dll");
-            if (ub) {
+            if (nt10_mod_has_rva(ub, 0xb1020)) {
                 *(volatile u64 *)(ub + 0xb1020) = 0x501d0000ULL;
                 kprintf("[heapdbg] seeded user32 gSharedHeap -> 0x501d0000 (slot=%llx)\n",
                         *(volatile u64 *)(ub + 0xb1020));
+            } else if (ub) {
+                kprintf("[heapdbg] skip gSharedHeap seed: user32 @0x%llx is compact (non-Win10 layout)\n", ub);
             }
         }
     }
@@ -3255,13 +3269,15 @@ void python_attempt(void) {
     /* Seed USER32's gSharedHeap global before its UserClientDllInitialize runs. */
     {
         u64 ub = pe_find_module("user32.dll");
-        if (ub) {
+        if (nt10_mod_has_rva(ub, 0xb1020)) {
             u64 cr0;
             __asm__ __volatile__("mov %%cr0,%0" : "=r"(cr0));
             __asm__ __volatile__("mov %0,%%cr0" :: "r"(cr0 & ~(1ULL << 16)) : "memory");
             *(volatile u64 *)(ub + 0xb1020) = 0x501d0000ULL;
 
             __asm__ __volatile__("mov %0,%%cr0" :: "r"(cr0) : "memory");
+        } else if (ub) {
+            kprintf("[heapdbg] skip gSharedHeap seed (compact user32 @0x%llx)\n", ub);
         }
     }
     /* Create the process heap with ntdll's real RtlCreateHeap and store it at PEB+0x30. */
@@ -3490,14 +3506,18 @@ void python_attempt(void) {
     /* Edge probe: msedge.exe is mapped at the loader's fixed \compat\python.exe
      * slot, but Edge verifies its module base name is msedge.exe (exit 13 at
      * msedge.exe!0x1400617a0 otherwise). Present the true launch image name. */
-    if (!pe_find_module("python312.dll"))
-        ps_set_image_path_override("C:\\compat\\msedge.exe");
+    if (!pe_find_module("python312.dll")) {
+        if (pe_find_module("msedge.dll"))
+            ps_set_image_path_override("C:\\compat\\msedge.exe");
+        else
+            ps_set_image_path_override("C:\\compat\\python.exe"); /* Round 26: PowerShell apphost 按自身路径找 hostfxr，必须指向 rootfs 里真实存在的文件 */
+    }
     ps_init_user_environment(base, stack_hi, stack_lo);
     if (!ps_get_teb()) { kprintf("[python] ps env failed\n"); qemu_exit(0x75); }
     /* Populate USER32 handle table after ps_init_user_environment maps 0x7ff70000. */
     {
         u64 ub = pe_find_module("user32.dll");
-        if (ub) {
+        if (nt10_mod_has_rva(ub, 0xb1268)) {
         /* USER32 aliases gSharedInfo (pointer at +0xb1268) and the handle
          * table base/stride globals (+0xb1038/+0xb1040).  Build a minimal
          * SHAREDINFO + one handle-table entry for w32k_create_window's fake

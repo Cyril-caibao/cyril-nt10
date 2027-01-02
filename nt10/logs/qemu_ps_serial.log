@@ -1,0 +1,694 @@
+[2J[01;01H[=3h[2J[01;01HBdsDxe: failed to load Boot0001 "UEFI QEMU DVD-ROM QM00005 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0): Not Found
+BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
+BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
+
+=== NT10 UEFI loader : PE10 kernel image test ===
+loader: nt10krnl.exe bytes = 4135056
+loader: PE Machine          = 0x0000000000008664
+loader: NumberOfSections   = 33
+loader: Characteristics    = 0x0000000000000022
+loader: Magic              = 0x000000000000020b
+loader: AddressOfEntryPoint= 0x000000000000341a
+loader: ImageBase          = 0x0000000140000000
+loader: SectionAlignment   = 0x0000000000001000
+loader: FileAlignment      = 0x0000000000000200
+loader: SizeOfImage        = 0x0000000000c94000
+loader: SizeOfHeaders      = 0x0000000000000800
+loader: Subsystem          = 0x0000000000000001
+loader: DllCharacteristics = 0x0000000000004160
+loader: OS version         = 10
+loader: Image version      = 10
+loader: Subsystem version  = 10
+loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
+loader: .reloc RVA/size    = 0x00006348007dc000
+loader: allocated image    = 0x000000003b2a2000
+loader: reloc delta        = 0xfffffffefb2a2000
+loader: relocations applied= 12341
+loader: compat python.exe bytes = 278048
+loader: compat modules.pak bytes = 17987984
+loader: compat modules.pak addr  = 0x000000003a17a000
+loader: compat rootfs.pak bytes = 19961984
+loader: compat python312._pth bytes = 80
+loader: compat tree.pak bytes = 14038869
+loader: compat locale.nls bytes = 795254
+loader: compat python_mode.flag bytes = 1
+loader: ExitBootServices OK, map_size=0x00000000000017a0 desc_size=0x0000000000000030 version=0x0000000000000001
+loader: jumping to entry 0x000000003b2a541a
+
+============================================================
+ NT10 KERNEL M1 selftest : KiSystemStartup reached
+============================================================
+[boot] base=0x3b2a2000 pe_base=0x140000000 delta=0xfffffffefb2a2000 image=0xc94000
+[boot] CPU=AuthenticAMD ABI=10.0 (build 19045)
+[boot] relocation self-test=PASS
+
+[arch] initializing GDT/TSS/IDT/PIC/PIT...
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x3b2a54c3 FMASK=0x700
+
+[sched] initializing kernel threads (main/idle + per-thread stacks)...
+[cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
+[cpu] CR0=0x80010033 CR4=0x668 EFER=0xd01
+[test] GDT/TSS/IDT loaded : PASS
+[test] exception #DE (div-by-zero) : PASS
+[test] exception #UD (ud2) : PASS
+[test] exception #GP (bad segment) : PASS
+[test] exception #PF (unmapped read) : PASS
+[test] exception #BP (int3) : PASS
+
+[mm] initializing PMM/VMM/heap...
+[mm] PMM: UEFI map entries=126, conventional ranges=9 (902 MiB)
+[mm] PMM: managed free=230857 pages (901 MiB), kernel [0x3b2a2000..0x3bf36000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=230857 pages, alloc4=0x101000, count-restored=yes
+[mm] VMM: own 4-level page tables active, CR3=0x105000
+[mm] VMM: low 1 GiB identity map + 4 GiB direct map @ 0xffff800000000000
+[mm] VMM: direct-map alias check @0x3b2a2000: low=0x100785a4d high=0x100785a4d -> PASS
+[test] VMM 47-bit user cage reserve/commit/release : PASS - reserve 32GiB=yes commit2pages=yes release-unmaps=yes reserve16GiB=yes
+
+[heap] initializing kernel heap...
+[mm] HEAP: arena 0x112000 size=4096 KiB
+[test] HEAP alloc/free/reuse : PASS - 256/1024/4096 blocks, reuse=yes, used=0
+[kd] INITKDBG debugger hooks ready
+[compat10] INITKDBG=0x4b443130 MINIEX-probe=0x4e54317f dispatch=9179
+
+[irq] enabling interrupts and testing PIT...
+[test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=8)
+
+[threads] testing real kernel threads, per-thread stacks and PIT preemption...
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6521383/6671943 main=10987520 stacks=3b6a1c40/3b6a5c40
+[test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
+[test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
+
+[reactos-port] selective ReactOS ports: RTL trees, AMD64 unwind/SEH, dynamic tables, Ke DPC/timer...
+[reactos-port] RTL AVL generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] RTL RB tree (20 insert/remove, parent/color/black-height/min) : PASS
+[reactos-port] RTL AVL node Ex (insert/remove/get-element stage=0) : PASS
+[reactos-port] RTL AVL enumerate like a directory (restart/delete/next) : PASS
+[reactos-port] RTL splay generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] AMD64 unwind (lookup+virt-unwind frames=5 walk=3) : PASS
+[reactos-port] Ke DPC/timer queue (flush/remove/50ms tick delivery) : PASS
+[reactos-port] Ke DPC/timer dynamic wheel (80 timers, periodic, 96 DPCs) : PASS
+[reactos-port] Ex lookaside list (depth/misses/cache/flush) : PASS
+[reactos-port] Ob object manager (type/ref/name/handle/duplicate) : PASS (stage=578)
+[reactos-port] registry core + desktop adapter (keys/values/handles/not-installed) : PASS (stage=654)
+[reactos-port] FsRtl ext (dynamic MCB/tunnel, contexts, byte locks) : PASS (stage=740)
+[reactos-port] dynamic function table (add/lookup/callback/delete) : PASS
+[reactos-port] AMD64 SEH dispatch (RtlRaiseException->EHANDLER->RtlUnwindEx->RtlRestoreContext) ret=0x5678 eh=1 uh=1 tgt=1 : PASS
+[reactos-port] vectored exception handler + RtlRestoreContext ret=0x2468 calls=1 : PASS
+[reactos-port] RTL environment block (create/query/expand/set/grow/delete) : PASS
+[reactos-port] RTL critical section + SRW lock primitives : PASS
+[reactos-port] RTL SID/ACL (allocate SID, prefix compare, deny/audit ACE) : PASS
+[reactos-port] RTL 16-byte SLIST (push/pop/flush/push-list) + version/PEB/perf queries : PASS
+[reactos-port] RTL process parameters (create/copy/env/normalize/destroy) + WoW64 machine query : PASS
+[reactos-port] lwIP 2.2.0 loopback TCP (connect/hello/world/1 iters) : PASS
+[reactos-afd] AFD endpoint TCP stream + UDP datagram (socket/bind/listen/accept/connect/sendto/recv/EOF) over lwIP loopback : PASS (iters=0)
+[rtlx] st1 ok=1
+[rtlx] st2 ok=1
+[rtlx] st3 ok=1
+[rtlx] exists python312=1 nosuch=0
+[rtlx] st4 ok=1
+[rtlx] st5 ok=1
+[rtlx] st6 ok=1
+[rtlx] st7 ok=1
+[rtlx] st8 ok=1
+[rtlx] st9 ok=1
+[rtlx] st10 ok=1
+[rtlx] st11 ok=1
+[rtlx] st12 ok=1
+[rtlx] st13 ok=1
+[rtlx] st14 ok=1
+[reactos-port] RTL extras: path/name/image/uniform/memstream/handle/FLS/condvar : PASS
+[win32k-core] winsta/desktop/window + client metrics + show/Z-order + NC hit-test : PASS
+[win32k-gdi] region algebra + DIB32/24 + DC fill/BitBlt + pen/brush/font + text/clip : PASS
+[win32k-user] class/WndProc + post/get/peek/dispatch + SendMessage + timer + WM_QUIT + per-thread queue/focus/activation/paint : PASS (fail=0)
+[win32k-gdi-draw] Bresenham line + rect + ellipse fill/frame + polygon + polyline : PASS (fail=0 first_step=0)
+[win32k-display] 1280x720 Win10 wallpaper + Win10 caption(31px/46px btn)/frame/title/icon + Z composite : PASS
+[reactos-port] RTL timer queue (one-shot/periodic update/delete on Ke timer wheel) : PASS
+[reactos-port] registry hive image save/delete/restore + corruption reject : PASS
+[reactos-port] RTL LZNT1 compress/decompress/fragment (ws=0x8010) : PASS
+[reactos-port] executive/I-O work queues async worker threads (ex/io dispatch) : PASS
+[reactos-port] KEVENT blocking wait/wake + notification/sync auto-reset + timeout : PASS
+[reactos-port] LDR PE resources + RtlFindMessage (type=11 count=1 size=444) : PASS
+[reactos-port] RTL range list (add/conflict/shared/available/find/iter/copy/invert/merge) : PASS
+[reactos-port] RTL large integer arithmetic (add/sub/mul/div/shift/magic divide) : PASS
+[reactos-port] RTL NtStatus->Win32 error table (1000+ mappings, last-error, error mode) : PASS
+[reactos-port] RTL safe string/byte-swap/ULONG overflow helpers : PASS
+[reactos-port] RTL IPv4/IPv6 address conversion (ReactOS network.c exact port) : PASS (fail=0)
+
+[io] NT10 I/O manager selftest (ReactOS selective port)...
+[ramfs] ready device=\Device\RamFs symlink=\??\C: nodes_seeded
+[reactos-port] I/O core (IRP/device/symlink/timer) : PASS
+[reactos-port] RAMFS + IoCreateFile/read/write/query/volume/ioctl/share : PASS
+[reactos-port] I/O queues + device stacks + IRP builders : PASS
+[agent-desktop] ReactOS FreeType glyph: ok=1 A 8x9 adv=8 asc=13
+[agent-desktop] ReactOS win32ss bridge: status=0xf (gdiInit+engMath+freetype) eng(100*3/7)=43
+[win32k-input] cursor/button routing + caption NC close/minimize + WM_SYSCOMMAND + focus key/char + capture : PASS
+[win32k-explorer] Win10 wallpaper/RecycleBin + taskbar/search/tray + StartMenu tiles + Win10 Notepad/caption + task buttons : PASS
+[win32k-syscall] real win32u numbers dispatch (Peek/Post/GetDC/BeginPaint/SetWindowText/FindWindowEx/Rectangle/SetPixel/GetPixel) + private bridge 0x1Fxx + unhandled=1 : PASS
+[agent-desktop] Win32k USER/GDI display/input/explorer/syscall selftests fail=0, online syscall hook=installed
+
+[pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=7839 base=0x3b2a2000
+[NtQueryDebugFilterState] comp=0x0 level=0 -> 0
+[test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
+
+[compat] === original Windows Python/Java PE probe (parse stage) ===
+[compat] python.exe : size=278048 machine=0x8664 magic=0x20b sections=6 subsystem=3 entry=0x11240 image=0x46000
+[compat]   import[0]: KERNEL32.dll (54 entries)
+[compat]   import[1]: USER32.dll (1 entries)
+[compat]   import[2]: SHELL32.dll (1 entries)
+[compat]   import[3]: ADVAPI32.dll (6 entries)
+[compat]   import[4]: api-ms-win-crt-runtime-l1-1-0.dll (21 entries)
+[compat]   import[5]: api-ms-win-crt-stdio-l1-1-0.dll (11 entries)
+[compat]   import[6]: api-ms-win-crt-heap-l1-1-0.dll (5 entries)
+[compat]   import[7]: api-ms-win-crt-string-l1-1-0.dll (5 entries)
+[compat]   import[8]: api-ms-win-crt-convert-l1-1-0.dll (2 entries)
+[compat]   import[9]: api-ms-win-crt-time-l1-1-0.dll (3 entries)
+[compat]   import[10]: api-ms-win-crt-locale-l1-1-0.dll (8 entries)
+[compat]   import[11]: api-ms-win-crt-math-l1-1-0.dll (1 entries)
+[compat]   ... more import descriptors omitted
+[compat] python.exe : IMPORT_SUMMARY dlls=12 functions=118; STAGE=PE_PARSE_OK, RUN=NOT_ATTEMPTED(no ntdll/Win32 yet)
+[compat] python312.dll : NOT LOADED (payload=0)
+[compat] java.exe : NOT LOADED (payload=0)
+[compat] jvm.dll : NOT LOADED (payload=0)
+[compat] --- kernel PE64 mapper (sections + DIR64 relocations -> user VA) ---
+[compat] python.exe : PE_MAP_OK base=0x180000000 entry=0x180011240 image=0x46000 sections=6 relocs=380 (preferred=0x140000000)
+[compat] python.exe : registered in module table at 0x180000000
+[compat] python.exe : STAGE=PE_MAPPED_IN_USER_VA, NEXT=ntdll/Win32 imports+run NOT_ATTEMPTED
+[compat] python312.dll : MAP SKIPPED (payload not loaded)
+[compat] --- kernel PE module pack (system/Python DLLs) ---
+[pack] mapped ntdll.dll @0x200000000 image=0x1f8000 relocs=644
+[pack] mapped KERNEL32.dll @0x200200000 image=0xbf000 relocs=366
+[pack] mapped KernelBase.dll @0x200300000 image=0x2f6000 relocs=82391
+[pack] mapped ucrtbase.dll @0x200600000 image=0x100000 relocs=1377
+[pack] mapped ADVAPI32.dll @0x200700000 image=0xaf000 relocs=3118
+[pack] mapped bcrypt.dll @0x200800000 image=0x27000 relocs=120
+[pack] mapped rpcrt4.dll @0x200900000 image=0x126000 relocs=2973
+[pack] mapped sechost.dll @0x200b00000 image=0x9c000 relocs=2551
+[pack] mapped msvcrt.dll @0x200c00000 image=0x9e000 relocs=573
+[pack] mapped USER32.dll @0x200d00000 image=0x16000 relocs=0
+[pack] mapped win32u.dll @0x200e00000 image=0x11000 relocs=0
+[pack] mapped GDI32.dll @0x200f00000 image=0x4000 relocs=0
+[pack] mapped ole32.dll @0x201000000 image=0x14000 relocs=0
+[pack] mapped oleaut32.dll @0x201100000 image=0x14000 relocs=0
+[pack] mapped shell32.dll @0x201200000 image=0x7000 relocs=31
+[pack] mapped shlwapi.dll @0x201300000 image=0x3000 relocs=0
+[pack] mapped hostfxr.dll @0x201400000 image=0x57000 relocs=489
+[pack] mapped hostpolicy.dll @0x201500000 image=0x62000 relocs=600
+[pack] mapped coreclr.dll @0x201600000 image=0x4e7000 relocs=11994
+[pack] mapped clrjit.dll @0x201b00000 image=0x1b7000 relocs=3414
+[compat] --- kernel PE export lookup + import binding probe ---
+[imports] delay-fallback stub @0x7ff60000
+[imports] ntdll.dll : no import directory
+[imports] dynamic loader trampolines @0x7ff50000 (9 syscalls 0x1F0-0x1FA)
+[bind] KERNEL32.dll!GetModuleHandleExW IAT=0x200282508 -> dynapi=0x7ff500c0
+[imports] KERNEL32.dll SUMMARY: dlls=96 present=96 missing=0 | funcs=1262 resolved=1262 missing=0
+[imports] KERNEL32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] KERNEL32.dll DELAY_IMPORTS: total=11 resolved=10 stub=1
+[imports] KernelBase.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] KernelBase.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] delay KernelBase.dll!TermsrvGetPreSetValue -> STATUS_NOT_SUPPORTED stub
+[imports] KernelBase.dll DELAY_IMPORTS: total=184 resolved=34 stub=150
+[bind] ucrtbase.dll!GetModuleHandleExW IAT=0x2006b9400 -> dynapi=0x7ff500c0
+[imports] ucrtbase.dll SUMMARY: dlls=25 present=25 missing=0 | funcs=135 resolved=135 missing=0
+[imports] ucrtbase.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[bind] ADVAPI32.dll!GetModuleHandleExW IAT=0x200779e50 -> dynapi=0x7ff500c0
+[imports] ADVAPI32.dll SUMMARY: dlls=34 present=34 missing=0 | funcs=633 resolved=633 missing=0
+[imports] ADVAPI32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] delay ADVAPI32.dll!SetNamedSecurityInfoW self-import blocked -> error stub(50)
+[imports] delay ADVAPI32.dll!GetNamedSecurityInfoW self-import blocked -> error stub(50)
+[imports] delay ADVAPI32.dll!SetSecurityInfo self-import blocked -> error stub(50)
+[imports] delay ADVAPI32.dll!GetSecurityInfo self-import blocked -> error stub(50)
+[imports] ADVAPI32.dll DELAY_IMPORTS: total=129 resolved=62 stub=67
+[bind] bcrypt.dll!GetModuleHandleExW IAT=0x20081b7b0 -> dynapi=0x7ff500c0
+[imports] bcrypt.dll SUMMARY: dlls=15 present=15 missing=0 | funcs=79 resolved=79 missing=0
+[imports] bcrypt.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] bcrypt.dll DELAY_IMPORTS: total=8 resolved=0 stub=8
+[bind] rpcrt4.dll!GetModuleHandleExW IAT=0x2009eec40 -> dynapi=0x7ff500c0
+[imports] rpcrt4.dll SUMMARY: dlls=29 present=29 missing=0 | funcs=331 resolved=331 missing=0
+[imports] rpcrt4.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] rpcrt4.dll DELAY_IMPORTS: total=72 resolved=3 stub=69
+[bind] sechost.dll!GetModuleHandleExW IAT=0x200b721d8 -> dynapi=0x7ff500c0
+[imports] sechost.dll SUMMARY: dlls=30 present=30 missing=0 | funcs=328 resolved=328 missing=0
+[imports] sechost.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] sechost.dll DELAY_IMPORTS: total=26 resolved=5 stub=21
+[bind] msvcrt.dll!GetModuleHandleExW IAT=0x200c771a8 -> dynapi=0x7ff500c0
+[imports] msvcrt.dll SUMMARY: dlls=23 present=23 missing=0 | funcs=154 resolved=154 missing=0
+[imports] msvcrt.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] USER32.dll : no import directory
+[imports] win32u.dll : no import directory
+[imports] GDI32.dll : no import directory
+[imports] ole32.dll : no import directory
+[imports] oleaut32.dll : no import directory
+[imports] shell32.dll SUMMARY: dlls=1 present=1 missing=0 | funcs=1 resolved=1 missing=0
+[imports] shell32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] shlwapi.dll : no import directory
+[bind] hostfxr.dll!GetModuleHandleExW IAT=0x20143b040 -> dynapi=0x7ff500c0
+[imports] hostfxr.dll SUMMARY: dlls=11 present=11 missing=0 | funcs=129 resolved=129 missing=0
+[imports] hostfxr.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[bind] hostpolicy.dll!GetModuleHandleExW IAT=0x201545058 -> dynapi=0x7ff500c0
+[imports] hostpolicy.dll SUMMARY: dlls=11 present=11 missing=0 | funcs=145 resolved=145 missing=0
+[imports] hostpolicy.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[bind] coreclr.dll!GetModuleHandleExW IAT=0x2019be5e8 -> dynapi=0x7ff500c0
+[imports] coreclr.dll SUMMARY: dlls=14 present=14 missing=0 | funcs=369 resolved=369 missing=0
+[imports] coreclr.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] coreclr.dll DELAY_IMPORTS: total=5 resolved=0 stub=5
+[imports] clrjit.dll SUMMARY: dlls=7 present=7 missing=0 | funcs=135 resolved=135 missing=0
+[imports] clrjit.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] BIND_ALL: attempted 20 additional modules (quiet mode)
+[bind] python.exe!GetModuleHandleExW IAT=0x180017078 -> dynapi=0x7ff500c0
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 54/54 resolved
+[imports]   USER32.dll [loaded -> USER32.dll] : 1/1 resolved
+[imports]   SHELL32.dll [loaded -> SHELL32.dll] : 1/1 resolved
+[imports]   ADVAPI32.dll [loaded -> ADVAPI32.dll] : 6/6 resolved
+[imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 21/21 resolved
+[imports]   api-ms-win-crt-stdio-l1-1-0.dll [loaded -> ucrtbase.dll] : 11/11 resolved
+[imports]   api-ms-win-crt-heap-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-string-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-convert-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports]   api-ms-win-crt-time-l1-1-0.dll [loaded -> ucrtbase.dll] : 3/3 resolved
+[imports]   api-ms-win-crt-locale-l1-1-0.dll [loaded -> ucrtbase.dll] : 8/8 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports] python.exe SUMMARY: dlls=12 present=12 missing=0 | funcs=118 resolved=118 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] python312.dll : NOT_REGISTERED
+[dll] loader hooks provided by pe.c dynamic trampolines (merged)
+[rootfs] mapped 0x38e70000/19961984 entries=1
+[edge-dll] msedge_elf.dll not in rootfs -> SKIP
+[ramfs] tree payload seeded entries=5
+[fs] python312.zip=0x0/0 python312._pth=0x3bfbb000/80 tree=0x3810c000/14038869 (io/ramfs payload updated)
+[ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
+[ps] cmdline.txt absent -> built-in python command
+
+[result] kernel selftest failures=0 total_ticks=169
+
+[python] boot flag set: attempting original python.exe entry
+[heapdbg] skip gSharedHeap seed (compact user32 @0x200d00000)
+[python] calling ntdll RtlCreateHeap @ 0x20000a8b0
+[python] RtlCreateHeap stub bytes=127
+[python] seeded KernelBase gAnsiCodePage/gOemCodePage = 65001
+[python] seeded ntdll FLS list head @0x20016d338
+[python] init KernelBase.dll: DllMain @ 0x2003167b0 (base 0x200300000)
+[python] init ucrtbase.dll: DllMain @ 0x200616110 (base 0x200600000)
+[python] init bcrypt.dll: DllMain @ 0x200808690 (base 0x200800000)
+[python] init module missing: VCRUNTIME140.dll
+[python] init module missing: VCRUNTIME140_1.dll
+[python] init module missing: python312.dll
+[python] post-init rpcrt4.dll: DllMain @ 0x20095def0 (base 0x200900000)
+[python] post-init sechost.dll: DllMain @ 0x200b1ce70 (base 0x200b00000)
+[python] post-init ADVAPI32.dll: DllMain @ 0x2007156c0 (base 0x200700000)
+[python] patched BCryptGenRandom IAT -> RNG stub @0x70030e00 (slots=0)
+[ps] image path override: C:\compat\python.exe
+[ps] ntdll LdrpImageEntry=0x7ffd0100 (python.exe)
+[ps] RtlPcToFileHeader ranges: count=21 first=180000000 size=46000
+[ps] ntdll LdrpHashTable@0x20016c140 initialized (21 entries inserted)
+[ps] PEB.Ldr=0x7ffd0000 (21 modules, LDR_DATA_TABLE_ENTRY)
+[ps] PEB.ApiSetMap=0x7ffb0000 (entries=276, hashFactor=65599, v6)
+[ps] KernelBase seStaticServerData -> 0x7ff70000 (zeroed)
+[ps] TLS[0] python.exe idxva=0x180022890 raw=16 zero=0 block=0x7e000000
+[ps] TLS[1] KernelBase.dll idxva=0x2005b7ba8 raw=8 zero=0 block=0x7e001000
+[ps] TLS[2] msvcrt.dll idxva=0x200c94d30 raw=8 zero=0 block=0x7e002000
+[ps] TLS[3] hostfxr.dll idxva=0x201451548 raw=24 zero=0 block=0x7e003000
+[ps] TLS[4] hostpolicy.dll idxva=0x20155b8b0 raw=24 zero=0 block=0x7e004000
+[ps] TLS[5] coreclr.dll idxva=0x201a87900 raw=477 zero=0 block=0x7e005000
+[ps] TLS[6] clrjit.dll idxva=0x201ca2414 raw=48 zero=0 block=0x7e006000
+[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (7 static TLS modules)
+[ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
+[ps] heap manager globals: lock=0x20016ace0 processHeaps=0x20016ad40
+[ps] environment block @0x7ff92400 (1014 bytes)
+[ps] CommandLine len=440 text="C:\Python312\python.exe" -c "import re, collections, functools; print('stdlib-ok', re.sub('NT10','kernel','hello NT10'), collections.Counter('abracadabra').most_common(2), functools.reduce(lambda a,b:a+b, range(1,11)))"
+[ps] KernelBase GetCommandLineW=0x7ff90c00 A=0x7ff91400 sysdir=0x7ff92000 windir=0x7ff92080
+[ps] ProcessParameters=0x7ff90000 (image=C:\compat\python.exe cmd="C:\Python312\python.exe" -c "import re, collections, functools; print('stdlib-ok', re.sub('NT10','kernel','hello NT10'), collections.Counter('abracadabra').most_common(2), functools.reduce(lambda a,b:a+b, range(1,11)))" curdir=C:\compat)
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x180011240
+[sys-trace] nr=0x36 stage=0
+[sys-trace] nr=0x19 stage=0
+[qip] class=0x24 len=0x4 -> 0 (stage=0)
+[sys-trace] nr=0x19 stage=0
+[qip] class=0x24 len=0x4 -> 0 (stage=0)
+[sys-trace] nr=0x18 stage=0
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50000000 size=0x1e0000
+[a18] args=ffffffffffffffff,7001fcf0,0,7001fcf8,2000,4 -> 0x0 rip=0x20009d364
+[sys-trace] nr=0x1e stage=0
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50000000 size=0x1d0000 type=0x8000
+[sys-trace] nr=0x18 stage=0
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d0000 size=0x2000 ret=0x20000acf2
+[a18] args=ffffffffffffffff,7001fcd8,0,7001fcd0,1000,4 -> 0x0 rip=0x20009d364
+[sys-trace] nr=0x36 stage=0
+[sys-trace] nr=0x36 stage=0
+[sys-trace] nr=0x37 stage=0
+[syscall] NtOpenSection (#0x37) handle_ptr=0x7001fa20 access=0x4 -> fake handle 0x100
+[sys-trace] nr=0x4a stage=0
+[section] CreateSection out=0x7001fa40 max=0x7001fa30 prot=0x4 alloc=0x8000000 file=0x0 -> NOFILE size=0x0
+[sys-trace] nr=0xa0 stage=0
+[syscall] unhandled nr=0xa0 args=0x20016cc48,0x20016cc20,0x7001fb60,0x7001fa58,0x7001fa88,0x7001fa50 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0xf stage=0
+[sys-trace] nr=0xf stage=0
+[sys-trace] nr=0x31 stage=1
+[qpc] ptr=0x7001feb0 freq=0x0 ticks=171 -> 17100000
+[sys-trace] nr=0x1f0 stage=1
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") ptr=0x2006ca660 rip=0x7ff5000a ret=0x200649e31
+[dynload] wraw=61,70,69,20000002d,6d,73,2d,77
+[dynload] api-ms-win-core-synch-l1-2-0 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") FAILED
+[sys-trace] nr=0x1f0 stage=1
+[dynload] LoadLibraryW("kernel32") ptr=0x2006ca8c8 rip=0x7ff5000a ret=0x200649e31
+[dynload] wraw=6b,65,72,20000006e,65,6c,33,32
+[dynload] LoadLibraryW("kernel32") -> 0x200200000
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200200000, "InitializeCriticalSectionEx") -> 0x200225170 OK
+[sys-trace] nr=0x1f0 stage=1
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") ptr=0x2006ca4a0 rip=0x7ff5000a ret=0x200649e31
+[dynload] wraw=61,70,69,20000002d,6d,73,2d,77
+[dynload] api-ms-win-core-fibers-l1-1-1 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") FAILED
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200200000, "FlsAlloc") -> 0x200220950 OK
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200200000, "FlsSetValue") -> 0x20021ca50 OK
+[sys-trace] nr=0x1f0 stage=1
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") ptr=0x2006ca4a0 rip=0x7ff5000a ret=0x20061c050
+[dynload] wraw=61,70,69,20000002d,6d,73,2d,77
+[dynload] api-ms-win-core-fibers-l1-1-1 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") FAILED
+[sys-trace] nr=0x1f0 stage=1
+[dynload] LoadLibraryW("kernel32") ptr=0x2006ca8c8 rip=0x7ff5000a ret=0x20061c050
+[dynload] wraw=6b,65,72,20000006e,65,6c,33,32
+[dynload] LoadLibraryW("kernel32") -> 0x200200000
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200200000, "FlsAlloc") -> 0x200220950 OK
+[sys-trace] nr=0x1f0 stage=1
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") ptr=0x2006ca660 rip=0x7ff5000a ret=0x20061c050
+[dynload] wraw=61,70,69,20000002d,6d,73,2d,77
+[dynload] api-ms-win-core-synch-l1-2-0 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") FAILED
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200200000, "InitializeCriticalSectionEx") -> 0x200225170 OK
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200200000, "FlsGetValue") -> 0x200218c70 OK
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200200000, "FlsSetValue") -> 0x20021ca50 OK
+[sys-trace] nr=0x18 stage=1
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d2000 size=0x2000 ret=0x20000e715
+[a18] args=ffffffffffffffff,7001f9a0,0,7001fa48,1000,4 -> 0x0 rip=0x20009d364
+[sys-trace] nr=0x49 stage=1
+[sys-trace] nr=0x49 stage=1
+[sys-trace] nr=0x49 stage=1
+[sys-trace] nr=0x31 stage=1
+[qpc] ptr=0x7001fe20 freq=0x0 ticks=172 -> 17200000
+[sys-trace] nr=0x48 stage=2
+[sys-trace] nr=0xca stage=2
+[syscall] unhandled nr=0xca args=0x501d3f20,0x1,0x0,0x0,0x7001fc30,0x38000038 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0xf stage=2
+[sys-trace] nr=0x48 stage=2
+[sys-trace] nr=0xca stage=2
+[syscall] unhandled nr=0xca args=0x501d3f20,0x1,0x0,0x0,0x110,0x200 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0xf stage=2
+[sys-trace] nr=0x19 stage=2
+[syscall] NtQueryInformationProcess class=0x56 -> STATUS_INVALID_INFO_CLASS
+[qip] class=0x56 len=0xb0 -> c0000003 (stage=2)
+[sys-trace] nr=0x19 stage=2
+[qip] class=0x0 len=0x40 -> 0 (stage=2)
+[sys-trace] nr=0x48 stage=2
+[sys-trace] nr=0xca stage=2
+[syscall] unhandled nr=0xca args=0x501d3f20,0x1,0x0,0x0,0x2000451b0,0x1c0000 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0xf stage=2
+[sys-trace] nr=0xc0 stage=2
+[sys-trace] nr=0xc0 stage=2
+[sys-trace] nr=0x48 stage=2
+[sys-trace] nr=0x33 stage=2
+[NtOpenFile] path="\Device\KsecDD" access=100003 share=7 opts=20 matchKsecDD=1
+[NtOpenFile] \Device\KsecDD -> fake handle 0x218
+[sys-trace] nr=0x7 stage=2
+[NtDeviceIoControlFile] handle=0x218 code=0x390400 in=0x7001fdc0/104 out=0x7001fcf0/8 iosb=0x7001fce0
+  in bytes: 4d 3c 2b 1a 00 05 01 00 00 00 00 00 00 00 00 00 ff ff ff ff ff ff ff ff 00 00 00 00 00 00 00 00 ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff 00 00 00 00 00 00 00 00
+[sys-trace] nr=0x1f8 stage=2
+[dynload] GetModuleHandleExW(flags=0x5, addr=0x200808690) -> 0x200800000 OK
+[sys-trace] nr=0x31 stage=29
+[qpc] ptr=0x7001fe80 freq=0x0 ticks=173 -> 17300000
+[sys-trace] nr=0x19 stage=30
+[qip] class=0x24 len=0x4 -> 0 (stage=30)
+[sys-trace] nr=0x48 stage=30
+[sys-trace] nr=0x18 stage=30
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d4000 size=0x1000 ret=0x20000e715
+[a18] args=ffffffffffffffff,7001f710,0,7001f7b8,1000,4 -> 0x0 rip=0x20009d364
+[sys-trace] nr=0xca stage=30
+[syscall] unhandled nr=0xca args=0x501d4110,0x1,0x0,0x0,0x501d0000,0x10000010 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0xf stage=30
+[sys-trace] nr=0x18 stage=30
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d5000 size=0x2000 ret=0x20000e715
+[a18] args=ffffffffffffffff,7001f500,0,7001f5a8,1000,4 -> 0x0 rip=0x20009d364
+[sys-trace] nr=0x12 stage=30
+[sys-trace] nr=0x17 stage=30
+[sys-trace] nr=0xf stage=30
+[reg] Close key handle=0x7a000000
+[sys-trace] nr=0x18 stage=30
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50000000 size=0x7000
+[a18] args=ffffffffffffffff,7001f928,0,7001f930,2000,4 -> 0x0 rip=0x20009d364
+[sys-trace] nr=0x18 stage=30
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50000000 size=0x1000 ret=0x200044941
+[a18] args=ffffffffffffffff,7001f928,0,7001f938,1000,4 -> 0x0 rip=0x20009d364
+[sys-trace] nr=0x18 stage=30
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d7000 size=0x1000 ret=0x20000e715
+[a18] args=ffffffffffffffff,7001f630,0,7001f6d8,1000,4 -> 0x0 rip=0x20009d364
+[sys-trace] nr=0x18 stage=30
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d8000 size=0x2000 ret=0x20000e715
+[a18] args=ffffffffffffffff,7001f630,0,7001f6d8,1000,4 -> 0x0 rip=0x20009d364
+[sys-trace] nr=0x48 stage=30
+[sys-trace] nr=0xca stage=30
+[syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x8,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0xf stage=30
+[sys-trace] nr=0x31 stage=31
+[qpc] ptr=0x7001fe80 freq=0x0 ticks=174 -> 17400000
+[sys-trace] nr=0x48 stage=31
+[sys-trace] nr=0xca stage=31
+[syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x70,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0xf stage=31
+[sys-trace] nr=0x48 stage=31
+[sys-trace] nr=0xca stage=31
+[syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x501d92a0,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0xf stage=31
+[sys-trace] nr=0x48 stage=31
+[sys-trace] nr=0xca stage=31
+[syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x501d92a0,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0xf stage=31
+[sys-trace] nr=0x100 stage=31
+[syscall] NtInitializeNlsFiles (#0x100) -> base=0x6f000000 locale=0x409 size=0xc2276
+[sys-trace] nr=0x31 stage=31
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=175 -> 17500000
+[sys-trace] nr=0x1f0 stage=31
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") ptr=0x180019948 rip=0x7ff5000a ret=0x180014bc7
+[dynload] wraw=61,70,69,10000002d,6d,73,2d,77
+[dynload] api-ms-win-core-synch-l1-2-0 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") FAILED
+[sys-trace] nr=0x1f0 stage=31
+[dynload] LoadLibraryW("kernel32") ptr=0x180019988 rip=0x7ff5000a ret=0x180014bc7
+[dynload] wraw=6b,65,72,10000006e,65,6c,33,32
+[dynload] LoadLibraryW("kernel32") -> 0x200200000
+[sys-trace] nr=0x1f1 stage=31
+[dynload] GetProcAddress(0x200200000, "InitializeCriticalSectionEx") -> 0x200225170 OK
+[sys-trace] nr=0x1f0 stage=31
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") ptr=0x180019908 rip=0x7ff5000a ret=0x180014bc7
+[dynload] wraw=61,70,69,10000002d,6d,73,2d,77
+[dynload] api-ms-win-core-fibers-l1-1-1 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") FAILED
+[sys-trace] nr=0x1f1 stage=31
+[dynload] GetProcAddress(0x200200000, "FlsAlloc") -> 0x200220950 OK
+[sys-trace] nr=0x1f1 stage=31
+[dynload] GetProcAddress(0x200200000, "FlsSetValue") -> 0x20021ca50 OK
+[sys-trace] nr=0x1f6 stage=31
+[dynload] GetModuleFileNameW(0x180000000) -> "C:\compat\python.exe" (20 chars)
+[sys-trace] nr=0x18 stage=31
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501da000 size=0x5000 ret=0x20000e715
+[a18] args=ffffffffffffffff,7001f9e0,0,7001fa88,1000,4 -> 0x0 rip=0x20009d364
+[sys-trace] nr=0x1f5 stage=31
+[dynload] GetModuleHandleW("kernel32.dll") -> 0x200200000
+[sys-trace] nr=0x1f1 stage=31
+[dynload] GetProcAddress(0x200200000, "GetCurrentPackageId") -> 0x20037cfa0 OK
+[sys-trace] nr=0x1f1 stage=31
+[dynload] GetProcAddress(0x200200000, "GetSystemTimePreciseAsFileTime") -> 0x2002257c0 OK
+[sys-trace] nr=0x1f1 stage=31
+[dynload] GetProcAddress(0x200200000, "GetTempPath2W") -> 0x0 MISS
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x1800119d0 cls=0x0 buf=0x7001fb80 len=0x30
+[syscall] NtQueryVirtualMemory (#0x23): base=0x180011000 state=0x1000 protect=0x40 region=0x35000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x1800119d0 cls=0x3 buf=0x7001fbb0 len=0x30
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x5a17c0de cls=0x0 buf=0x7001fb80 len=0x30
+[sys-trace] nr=0x1f6 stage=31
+[dynload] GetModuleFileNameW(0x180000000) -> "C:\compat\python.exe" (20 chars)
+[sys-trace] nr=0x147 stage=31
+[fs] QueryFullAttributes "\??\C:\compat\python.exe" -> attrs=0x80 size=0
+[sys-trace] nr=0x147 stage=31
+[fs/io] QueryFullAttributes "\??\C:\compat\pwsh.dll" -> io ok
+[sys-trace] nr=0x147 stage=31
+[sys-trace] nr=0x121 stage=31
+[sys-trace] nr=0x16 stage=31
+[sys-trace] nr=0x16 stage=31
+[sys-trace] nr=0x1fa stage=31
+[apiset] QueryPresence("ext-ms-win-kernel32-registry-l1-1-0") -> present=0
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200051161 cls=0x6 buf=0x7001f180 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x200051161 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x20032cf19 cls=0x6 buf=0x7001ea70 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x20032cf19 -> image=0x200300000 size=0x2f6000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x20033a0a7 cls=0x6 buf=0x7001ea70 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x20033a0a7 -> image=0x200300000 size=0x2f6000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200030786 cls=0x6 buf=0x7001e2b0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x200030786 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x20008c8b9 cls=0x6 buf=0x7001e2b0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x20008c8b9 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2000a23df cls=0x6 buf=0x7001e2b0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2000a23df -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2000514a4 cls=0x6 buf=0x7001e2b0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2000514a4 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2000511f5 cls=0x6 buf=0x7001e2b0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2000511f5 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200051161 cls=0x6 buf=0x7001eea0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x200051161 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x20032cf19 cls=0x6 buf=0x7001e790 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x20032cf19 -> image=0x200300000 size=0x2f6000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x20032cfea cls=0x6 buf=0x7001e790 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x20032cfea -> image=0x200300000 size=0x2f6000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200030786 cls=0x6 buf=0x7001dfa0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x200030786 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x20008c8b9 cls=0x6 buf=0x7001dfa0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x20008c8b9 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2003b5f42 cls=0x6 buf=0x7001dfa0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2003b5f42 -> image=0x200300000 size=0x2f6000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2000a23df cls=0x6 buf=0x7001dfa0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2000a23df -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2000514a4 cls=0x6 buf=0x7001dfa0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2000514a4 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2000511f5 cls=0x6 buf=0x7001dfa0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2000511f5 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x129 stage=31
+[token] NtOpenProcessToken proc=0xffffffffffffffff access=0x8 -> handle=0x230
+[sys-trace] nr=0x21 stage=31
+[token] NtQueryInformationToken class=0xc len=0x4 need=0x4 -> filled SUCCESS
+[sys-trace] nr=0x21 stage=31
+[token] NtQueryInformationToken class=0x1d len=0x4 need=0x4 -> filled SUCCESS
+[sys-trace] nr=0x21 stage=31
+[token] NtQueryInformationToken class=0x2a len=0x4 need=0x4 -> filled SUCCESS
+[sys-trace] nr=0x58 stage=31
+[obj] NtOpenDirectoryObject "" access=0xf -> handle=0x234
+[sys-trace] nr=0x21 stage=31
+[token] NtQueryInformationToken class=0x2c len=0x120 need=0x4 -> filled SUCCESS
+[sys-trace] nr=0xf stage=31
+[sys-trace] nr=0xb4 stage=31
+[sync] NtCreateMutant access=0x2120001 init=0x100 -> handle=0x238
+[sys-trace] nr=0x4 stage=31
+[sys-trace] nr=0x37 stage=31
+[syscall] NtOpenSection (#0x37) handle_ptr=0x7001f738 access=0x2 -> fake handle 0x100
+[sys-trace] nr=0x28 stage=31
+[sys-trace] nr=0x20 stage=31
+[sys-trace] nr=0x142 stage=31
+[NtQueryDebugFilterState] comp=0x65 level=3 -> 0
+[sys-trace] nr=0xf stage=31
+[sys-trace] nr=0x8 stage=31
+[console] write handle=0x108 len=55
+Error: the default install location cannot be obtained.[sys-trace] nr=0x8 stage=31
+[console] write handle=0x108 len=2
+
+[sys-trace] nr=0x1f6 stage=31
+[dynload] GetModuleFileNameW(0x180000000) -> "C:\compat\python.exe" (20 chars)
+[sys-trace] nr=0x1f0 stage=31
+[dynload] LoadLibraryW("rpcrt4.dll") ptr=0x2009f1868 rip=0x7ff5000a ret=0x20090bcd6
+[dynload] wraw=72,70,63,200000072,74,746e657300000034,2e,64
+[dynload] LoadLibraryW("rpcrt4.dll") -> 0x200900000
+[sys-trace] nr=0x36 stage=31
+[sys-trace] nr=0x16 stage=31
+[sys-trace] nr=0x121 stage=31
+[sys-trace] nr=0x12 stage=31
+[sys-trace] nr=0x48 stage=31
+[sys-trace] nr=0x12 stage=31
+[sys-trace] nr=0x12 stage=31
+[sys-trace] nr=0x12 stage=31
+[sys-trace] nr=0x12 stage=31
+[sys-trace] nr=0x12 stage=31
+[sys-trace] nr=0x12 stage=31
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200051161 cls=0x6 buf=0x7001eb70 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x200051161 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x20032cf19 cls=0x6 buf=0x7001e460 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x20032cf19 -> image=0x200300000 size=0x2f6000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2009302c0 cls=0x6 buf=0x7001e460 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2009302c0 -> image=0x200900000 size=0x126000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200930284 cls=0x6 buf=0x7001e460 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x200930284 -> image=0x200900000 size=0x126000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x20092d631 cls=0x6 buf=0x7001e460 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x20092d631 -> image=0x200900000 size=0x126000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x20092d515 cls=0x6 buf=0x7001e460 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x20092d515 -> image=0x200900000 size=0x126000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2009dd505 cls=0x6 buf=0x7001e460 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2009dd505 -> image=0x200900000 size=0x126000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2009e05b0 cls=0x6 buf=0x7001e460 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2009e05b0 -> image=0x200900000 size=0x126000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200717eec cls=0x6 buf=0x7001e460 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x200717eec -> image=0x200700000 size=0xaf000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200030786 cls=0x6 buf=0x7001dca0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x200030786 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200c28052 cls=0x6 buf=0x7001dca0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x200c28052 -> image=0x200c00000 size=0x9e000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2000a23df cls=0x6 buf=0x7001dca0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2000a23df -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2000514a4 cls=0x6 buf=0x7001dca0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2000514a4 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x23 stage=31
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x2000511f5 cls=0x6 buf=0x7001dca0 len=0x18
+[syscall] NtQueryVirtualMemory class=6 base=0x2000511f5 -> image=0x200000000 size=0x1f8000
+[sys-trace] nr=0x1f5 stage=31
+[sys-trace] nr=0x1f5 stage=31
+[sys-trace] nr=0x1f5 stage=31
+[sys-trace] nr=0x1f0 stage=31
+[dynload] LoadLibraryW("api-ms-win-appmodel-runtime-l1-1-2") ptr=0x2006ca8f0 rip=0x7ff5000a ret=0x20061c050
+[dynload] wraw=61,70,69,20000002d,6d,73,2d,77
+[dynload] api-ms-win-appmodel-runtime-l1-1-2 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-appmodel-runtime-l1-1-2") FAILED
+[sys-trace] nr=0x1f8 stage=31
+[dynload] GetModuleHandleExW(flags=0x0, "mscoree.dll") -> 0x0 MISS
+[sys-trace] nr=0x2c stage=31
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=2147516547, ticks_while_CPL3=9 rip=0x20009d5e4 ret=0x20005da24
+  dllmain ret: kb=c0000000 ucrt=1 bcrypt=1 vcrt=0 vcrt1=0 py=0
+  user stack trace (from rsp=0x7001fe08):
+  raw rsp[0..31]: 20005da24 800080ff 180011200 180011200 ffffffffffffffff 80008083 2006205bc 80008083 0 7001fe98 2006f0e40 80008083 20062045f 80008083 100000000 180017450 7001fe90 200000002 7001fec8 7001fed0 7001fed8 c328c48348038949 18001122f 80008083 c328c48300000000 0 c328c48348038901 0 a8 a8 7003022c d7
+    [rsp+0x0] ntdll.dll+0x5da24 (0x20005da24)
+    [rsp+0x10] python.exe+0x11200 (0x180011200)
+    [rsp+0x18] python.exe+0x11200 (0x180011200)
+    [rsp+0x30] ucrtbase.dll+0x205bc (0x2006205bc)
+    [rsp+0x50] ucrtbase.dll+0xf0e40 (0x2006f0e40)
+    [rsp+0x60] ucrtbase.dll+0x2045f (0x20062045f)
+    [rsp+0x78] python.exe+0x17450 (0x180017450)
+    [rsp+0x88] ntdll.dll+0x2 (0x200000002)
+    [rsp+0xb0] python.exe+0x1122f (0x18001122f)
+    [rsp+0x100] python.exe+0x11240 (0x180011240)
+PYTHON_ATTEMPT_EXIT status=2147516547
