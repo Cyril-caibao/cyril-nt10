@@ -18,6 +18,7 @@ extern int reactos_cdfslib_full_selftest(void);
 extern int reactos_vfatxlib_full_selftest(void);
 extern int reactos_ext2lib_full_selftest(void);
 extern int reactos_vfatlib_full_selftest(void);
+extern int reactos_ntfslib_full_selftest(void);
 
 int nt10_agent_selftest_kernel(void)
 {
@@ -37,5 +38,6 @@ int nt10_agent_selftest_kernel(void)
     fail += reactos_vfatxlib_full_selftest();
     fail += reactos_ext2lib_full_selftest();
     fail += reactos_vfatlib_full_selftest();
+    fail += reactos_ntfslib_full_selftest();
     return fail;
 }

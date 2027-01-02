@@ -8,10 +8,10 @@
 
 /* INCLUDES ******************************************************************/
 
-#include <ntfslib.h>
+#include "ntfslib.h"
 
 #define NDEBUG
-#include <debug.h>
+#include "../reactos_fslib_port.h"
 
 
 /* FUNCTIONS *****************************************************************/

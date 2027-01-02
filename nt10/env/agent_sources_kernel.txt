@@ -82,3 +82,7 @@ reactos_fslib_full/vfatlib/check/fat
 reactos_fslib_full/vfatlib/check/file
 reactos_fslib_full/vfatlib/check/io
 reactos_fslib_full/vfatlib/check/lfn
+# Batch 6d: ntfslib (full ReactOS sdk/lib/fslib/ntfslib)
+reactos_fslib_full/ntfslib/ntfslib
+reactos_fslib_full/ntfslib/bootsect
+reactos_fslib_full/ntfslib/files

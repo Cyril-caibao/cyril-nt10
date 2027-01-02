@@ -22,7 +22,7 @@
 #include "refdata.h"   /* DefaultSds, RootSdValue, TxfDataValue, TopsData, ... */
 
 #define NDEBUG
-#include <debug.h>
+#include "../reactos_fslib_port.h"
 
 
 /* CONSTANTS *****************************************************************/

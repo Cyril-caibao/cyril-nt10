@@ -11,7 +11,7 @@
 #include "ntfslib.h"
 
 #define NDEBUG
-#include <debug.h>
+#include "../reactos_fslib_port.h"
 
 
 /* GLOBALS *******************************************************************/
@@ -27,12 +27,8 @@ NtfsGetSystemTimeAsFileTime(OUT PFILETIME lpFileTime)
 {
     LARGE_INTEGER SystemTime;
 
-    do
-    {
-        SystemTime.HighPart = SharedUserData->SystemTime.High1Time;
-        SystemTime.LowPart = SharedUserData->SystemTime.LowPart;
-    }
-    while (SystemTime.HighPart != SharedUserData->SystemTime.High2Time);
+    /* NT10 adaptation: no KUSER_SHARED_DATA mapping; use kernel clock directly. */
+    nt10_fslib_NtQuerySystemTime(&SystemTime);
 
     lpFileTime->dwLowDateTime = SystemTime.LowPart;
     lpFileTime->dwHighDateTime = SystemTime.HighPart;
@@ -199,7 +195,10 @@ ComputeLayout(IN ULONG ClusterSize)
     LAYOUT.RootIdxClusters = (ULONG)CEIL_DIV((ULONGLONG)INDEX_RECORD_SIZE, (ULONGLONG)C);
 
     // $Secure:$SDS: the 8 default descriptors plus their mirror 256 KiB later.
-    LAYOUT.SdsClusters = (ULONG)CEIL_DIV((ULONGLONG)NTFS_SDS_MIRROR + C, (ULONGLONG)C);
+    // NT10 fix: the default descriptor set occupies ~924 bytes, so reserving
+    // only one cluster after the 256 KiB mirror overflows the write buffer
+    // when the cluster size is 512 bytes. Reserve a full KiB of slack.
+    LAYOUT.SdsClusters = (ULONG)CEIL_DIV((ULONGLONG)NTFS_SDS_MIRROR + 1024ULL, (ULONGLONG)C);
 
     // $Secure:$SDH: one INDX block (large view index).
     LAYOUT.SdhIdxClusters = (ULONG)CEIL_DIV((ULONGLONG)INDEX_RECORD_SIZE, (ULONGLONG)C);

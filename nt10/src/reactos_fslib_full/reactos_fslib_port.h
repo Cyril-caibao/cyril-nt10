@@ -32,6 +32,9 @@ typedef unsigned short wchar_t;
 #ifndef __RELFILE__
 #define __RELFILE__ "reactos_fslib"
 #endif
+#ifndef ALIGN_UP_BY
+#define ALIGN_UP_BY(x, a) (((x) + ((a) - 1)) & ~((a) - 1))
+#endif
 #ifndef FIELD_OFFSET
 #define FIELD_OFFSET(type, field) ((ULONG)__builtin_offsetof(type, field))
 #endif
@@ -148,6 +151,18 @@ typedef const WCHAR *PCWSTR, *LPCWSTR;
 #ifndef STATUS_DISK_CORRUPT_ERROR
 #define STATUS_DISK_CORRUPT_ERROR ((NTSTATUS)0xC0000032)
 #endif
+#ifndef STATUS_DISK_FULL
+#define STATUS_DISK_FULL ((NTSTATUS)0xC000007F)
+#endif
+#ifndef STATUS_END_OF_FILE
+#define STATUS_END_OF_FILE ((NTSTATUS)0xC0000011)
+#endif
+#ifndef FILE_OPENED
+#define FILE_OPENED 1
+#define FILE_CREATED 2
+#define FILE_OVERWRITTEN 3
+#define FILE_SUPERSEDED 4
+#endif
 
 /* FILE access/share/open constants. */
 #define FILE_READ_DATA        0x0001u
@@ -196,6 +211,8 @@ typedef const WCHAR *PCWSTR, *LPCWSTR;
     CTL_CODE(FILE_DEVICE_DISK, 0x0001, METHOD_BUFFERED, FILE_READ_ACCESS)
 #define IOCTL_DISK_GET_PARTITION_INFO_EX \
     CTL_CODE(FILE_DEVICE_DISK, 0x0012, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define IOCTL_DISK_GET_LENGTH_INFO \
+    CTL_CODE(FILE_DEVICE_DISK, 0x0017, METHOD_BUFFERED, FILE_READ_ACCESS)
 
 #define PARTITION_ENTRY_UNUSED 0x00
 #define PARTITION_FAT_12 0x01
@@ -209,9 +226,21 @@ typedef const WCHAR *PCWSTR, *LPCWSTR;
 
 /* ---- NDK/rtl type surface: all names are prefixed/registered here ---- */
 typedef union _LARGE_INTEGER {
+    struct { ULONG LowPart; LONG HighPart; };
     struct { ULONG LowPart; LONG HighPart; } u;
     LONGLONG QuadPart;
 } LARGE_INTEGER, *PLARGE_INTEGER;
+typedef union _ULARGE_INTEGER {
+    struct { ULONG LowPart; ULONG HighPart; };
+    struct { ULONG LowPart; ULONG HighPart; } u;
+    ULONGLONG QuadPart;
+} ULARGE_INTEGER, *PULARGE_INTEGER;
+typedef struct _FILETIME { ULONG dwLowDateTime; ULONG dwHighDateTime; } FILETIME, *PFILETIME, *LPFILETIME;
+typedef unsigned int DWORD32;
+typedef ULONGLONG *PULONGLONG;
+#ifndef ULLONG_MAX
+#define ULLONG_MAX (~0ULL)
+#endif
 typedef LARGE_INTEGER *PLARGE_INTEGER_t;
 
 typedef struct _GUID {
@@ -277,6 +306,10 @@ typedef enum _MEDIA_TYPE {
     F3_128Mb_512, F3_230Mb_512, F8_256_128,
     F3_200Mb_512, F3_240M_512, F3_32M_512
 } MEDIA_TYPE, *PMEDIA_TYPE;
+
+typedef struct _GET_LENGTH_INFORMATION {
+    LARGE_INTEGER Length;
+} GET_LENGTH_INFORMATION, *PGET_LENGTH_INFORMATION;
 
 typedef struct _DISK_GEOMETRY {
     LARGE_INTEGER Cylinders;
@@ -379,6 +412,7 @@ extern void *RtlAllocateHeap(void *heap, u32 flags, u64 size);
 extern u8 RtlFreeHeap(void *heap, u32 flags, void *ptr);
 extern void RtlTimeToTimeFields(const void *time, TIME_FIELDS *tf);
 extern u64 KeQuerySystemTime(u64 *out);
+extern u64 KeQueryPerformanceCounter(u64 *freq);
 #define RtlGetProcessHeap() ((void *)(ULONG_PTR)1)
 #ifndef HEAP_ZERO_MEMORY
 #define HEAP_ZERO_MEMORY 0x00000008u
@@ -461,6 +495,8 @@ NTSTATUS nt10_fslib_NtFsControlFile(HANDLE FileHandle, HANDLE Event,
                                     ULONG OutputBufferLength);
 NTSTATUS nt10_fslib_NtClose(HANDLE Handle);
 NTSTATUS nt10_fslib_NtQuerySystemTime(PLARGE_INTEGER SystemTime);
+ULONG nt10_fslib_NtGetTickCount(void);
+#define NtGetTickCount nt10_fslib_NtGetTickCount
 NTSTATUS nt10_fslib_NtTerminateProcess(HANDLE ProcessHandle, ULONG ExitStatus);
 #define NtCurrentProcess() ((HANDLE)(ULONG_PTR)-1)
 #define NtTerminateProcess nt10_fslib_NtTerminateProcess

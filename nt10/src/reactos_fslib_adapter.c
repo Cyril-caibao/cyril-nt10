@@ -43,9 +43,222 @@ BOOLEAN NTAPI VfatChkdsk(IN PUNICODE_STRING DriveRoot, IN PFMIFSCALLBACK Callbac
                          IN PVOID pUnknown3, IN PVOID pUnknown4,
                          IN PULONG ExitStatus);
 
+/* ReactOS fslib/ntfslib exports (no public header declaration). */
+BOOLEAN NTAPI NtfsFormat(IN PUNICODE_STRING DriveRoot, IN PFMIFSCALLBACK Callback,
+                         IN BOOLEAN QuickFormat, IN BOOLEAN BackwardCompatible,
+                         IN MEDIA_TYPE MediaType, IN PUNICODE_STRING Label,
+                         IN ULONG ClusterSize);
+BOOLEAN NTAPI NtfsChkdsk(IN PUNICODE_STRING DriveRoot, IN PFMIFSCALLBACK Callback,
+                         IN BOOLEAN FixErrors, IN BOOLEAN Verbose,
+                         IN BOOLEAN CheckOnlyIfDirty, IN BOOLEAN ScanDrive,
+                         IN PVOID pUnknown1, IN PVOID pUnknown2,
+                         IN PVOID pUnknown3, IN PVOID pUnknown4,
+                         IN PULONG ExitStatus);
+
 /* Raw disk geometry exposed to VfatxFormat() for the test volume. */
 #define VFATX_DISK_SECTORS 2048u /* 1 MiB, 512-byte sectors */
 #define VFATX_DISK_BYTES   ((u64)VFATX_DISK_SECTORS * 512u)
+
+/* ---- Sparse virtual block device for large-filesystem selftests --------
+ * NT10's kernel heap is only 4 MiB and RAMFS keeps whole files in memory.
+ * NTFS/Btrfs formatting allocates multi-MB zero/metadata regions, so their
+ * selftests use a sparse 1 KiB-block virtual disk instead: zero blocks are
+ * dropped and only non-zero blocks are retained. Reads of holes return zero.
+ * This is a test block device only; it does not change any fs library code. */
+#define SPARSE_BLK_SIZE      1024u
+#define SPARSE_MAX_BLOCKS    1024u
+#define SPARSE_MAX_DISKS     2u
+#define SPARSE_MAX_HANDLES   4u
+#define SPARSE_HANDLE_MAGIC  0x535041524B000000ULL
+#define SPARSE_NTFS_DISK_ID  0u
+#define SPARSE_BTRFS_DISK_ID 1u
+#define SPARSE_NTFS_BYTES    (16ULL * 1024 * 1024)   /* 16 MiB */
+#define SPARSE_BTRFS_BYTES   (64ULL * 1024 * 1024)   /* 64 MiB: 2 superblocks */
+
+typedef struct {
+    u64 block;
+    u8 *data;
+} SparseBlock;
+
+typedef struct {
+    int present;
+    u64 size;
+    u8 partition_type;
+    u32 nblocks;
+    SparseBlock blocks[SPARSE_MAX_BLOCKS];
+} SparseDisk;
+
+typedef struct {
+    int used;
+    u32 disk_id;
+} SparseHandle;
+
+static SparseDisk g_sparse_disks[SPARSE_MAX_DISKS];
+static SparseHandle g_sparse_handles[SPARSE_MAX_HANDLES];
+
+static int sparse_contains(const char *hay, const char *needle)
+{
+    u32 i, j;
+    if (!hay || !needle) return 0;
+    for (i = 0; hay[i]; i++) {
+        for (j = 0; needle[j] && hay[i + j] == needle[j]; j++) {}
+        if (!needle[j]) return 1;
+    }
+    return 0;
+}
+
+static int sparse_path_id(const char *low)
+{
+    if (sparse_contains(low, "ntfs_sparse.img")) return (int)SPARSE_NTFS_DISK_ID;
+    if (sparse_contains(low, "btrfs_sparse.img")) return (int)SPARSE_BTRFS_DISK_ID;
+    return -1;
+}
+
+static void sparse_reset_disk(u32 id)
+{
+    SparseDisk *d;
+    u32 i;
+    if (id >= SPARSE_MAX_DISKS) return;
+    d = &g_sparse_disks[id];
+    if (d->present) {
+        for (i = 0; i < d->nblocks; i++)
+            if (d->blocks[i].data)
+                RtlFreeHeap(RtlGetProcessHeap(), 0, d->blocks[i].data);
+    }
+    memset(d, 0, sizeof(*d));
+    d->present = 1;
+    if (id == SPARSE_NTFS_DISK_ID) {
+        d->size = SPARSE_NTFS_BYTES;
+        d->partition_type = PARTITION_IFS;
+    } else {
+        d->size = SPARSE_BTRFS_BYTES;
+        d->partition_type = 0x83; /* Linux native */
+    }
+}
+
+static SparseBlock *sparse_find_block(SparseDisk *d, u64 block)
+{
+    u32 i;
+    for (i = 0; i < d->nblocks; i++)
+        if (d->blocks[i].block == block) return &d->blocks[i];
+    return NULL;
+}
+
+static int sparse_block_all_zero(const u8 *p, u32 n)
+{
+    u32 i;
+    for (i = 0; i < n; i++)
+        if (p[i] != 0) return 0;
+    return 1;
+}
+
+static void sparse_remove_block(SparseDisk *d, u32 idx)
+{
+    if (idx >= d->nblocks) return;
+    if (d->blocks[idx].data)
+        RtlFreeHeap(RtlGetProcessHeap(), 0, d->blocks[idx].data);
+    d->blocks[idx] = d->blocks[d->nblocks - 1];
+    d->nblocks--;
+}
+
+static int sparse_read_disk(u32 id, u64 off, void *buf, u32 len)
+{
+    SparseDisk *d;
+    u8 *out = (u8 *)buf;
+    if (id >= SPARSE_MAX_DISKS || !buf) return -1;
+    d = &g_sparse_disks[id];
+    if (!d->present) return -1;
+    if (off > d->size || (u64)len > d->size - off) return -1;
+    memset(out, 0, len);
+    while (len) {
+        u64 bi = off / SPARSE_BLK_SIZE;
+        u32 bo = (u32)(off % SPARSE_BLK_SIZE);
+        u32 n = SPARSE_BLK_SIZE - bo;
+        SparseBlock *b;
+        if (n > len) n = len;
+        b = sparse_find_block(d, bi);
+        if (b) memcpy(out, b->data + bo, n);
+        off += n; out += n; len -= n;
+    }
+    return 0;
+}
+
+static int sparse_write_disk(u32 id, u64 off, const void *buf, u32 len)
+{
+    SparseDisk *d;
+    const u8 *in = (const u8 *)buf;
+    if (id >= SPARSE_MAX_DISKS) return -1;
+    d = &g_sparse_disks[id];
+    if (!d->present) return -1;
+    if (!buf && len) return -1;
+    if (off > d->size || (u64)len > d->size - off) return -1;
+    while (len) {
+        u64 bi = off / SPARSE_BLK_SIZE;
+        u32 bo = (u32)(off % SPARSE_BLK_SIZE);
+        u32 n = SPARSE_BLK_SIZE - bo;
+        SparseBlock *b;
+        if (n > len) n = len;
+        b = sparse_find_block(d, bi);
+        if (sparse_block_all_zero(in, n)) {
+            if (b) {
+                if (bo == 0 && n == SPARSE_BLK_SIZE) {
+                    sparse_remove_block(d, (u32)(b - d->blocks));
+                } else {
+                    memset(b->data + bo, 0, n);
+                    if (sparse_block_all_zero(b->data, SPARSE_BLK_SIZE)) {
+                        sparse_remove_block(d, (u32)(b - d->blocks));
+                    }
+                }
+            }
+        } else {
+            u32 idx;
+            if (!b) {
+                if (d->nblocks >= SPARSE_MAX_BLOCKS) return -1;
+                b = &d->blocks[d->nblocks];
+                b->data = (u8 *)RtlAllocateHeap(RtlGetProcessHeap(), 0, SPARSE_BLK_SIZE);
+                if (!b->data) return -1;
+                memset(b->data, 0, SPARSE_BLK_SIZE);
+                b->block = bi;
+                idx = d->nblocks;
+                d->nblocks++;
+                b = &d->blocks[idx];
+            }
+            memcpy(b->data + bo, in, n);
+            if (sparse_block_all_zero(b->data, SPARSE_BLK_SIZE)) {
+                sparse_remove_block(d, (u32)(b - d->blocks));
+            }
+        }
+        off += n; in += n; len -= n;
+    }
+    return 0;
+}
+
+static HANDLE sparse_alloc_handle(int disk_id)
+{
+    SparseHandle *sh;
+    u32 i;
+    if (disk_id < 0 || (u32)disk_id >= SPARSE_MAX_DISKS) return NULL;
+    if (!g_sparse_disks[disk_id].present) sparse_reset_disk((u32)disk_id);
+    for (i = 0; i < SPARSE_MAX_HANDLES; i++) {
+        sh = &g_sparse_handles[i];
+        if (!sh->used) {
+            sh->used = 1;
+            sh->disk_id = (u32)disk_id;
+            return (HANDLE)(ULONG_PTR)(SPARSE_HANDLE_MAGIC | i);
+        }
+    }
+    return NULL;
+}
+
+static SparseHandle *sparse_get_handle(HANDLE h)
+{
+    u64 v = (u64)(ULONG_PTR)h;
+    u32 idx;
+    if ((v & ~0xFULL) != SPARSE_HANDLE_MAGIC) return NULL;
+    idx = (u32)(v & 0xFULL);
+    if (idx >= SPARSE_MAX_HANDLES || !g_sparse_handles[idx].used) return NULL;
+    return &g_sparse_handles[idx];
+}
 
 NTSTATUS nt10_fslib_InitializeObjectAttributes(POBJECT_ATTRIBUTES oa,
                                                UNICODE_STRING *name,
@@ -93,6 +306,19 @@ NTSTATUS nt10_fslib_NtOpenFile(PHANDLE FileHandle, ULONG DesiredAccess,
         return STATUS_INVALID_PARAMETER;
     vfatx_oa_to_lower_ascii(ObjectAttributes->ObjectName, low, sizeof(low));
     if (!low[0]) return STATUS_INVALID_PARAMETER;
+    {
+        int sid = sparse_path_id(low);
+        if (sid >= 0) {
+            HANDLE sh = sparse_alloc_handle(sid);
+            st = sh ? STATUS_SUCCESS : STATUS_INSUFFICIENT_RESOURCES;
+            if (IoStatusBlock) {
+                IoStatusBlock->Status = st;
+                IoStatusBlock->Information = NT_SUCCESS(st) ? FILE_OPENED : 0;
+            }
+            if (NT_SUCCESS(st)) *FileHandle = sh;
+            return st;
+        }
+    }
     disp = (DesiredAccess & (FILE_WRITE_DATA | FILE_APPEND_DATA | GENERIC_WRITE)) ? FILE_OVERWRITE_IF : FILE_OPEN;
     st = (NTSTATUS)nt10_io_sys_create(low, (u64)DesiredAccess, (u64)ShareAccess, disp,
                                       (u64)OpenOptions, 0x80u, &h, &info);
@@ -113,10 +339,65 @@ NTSTATUS nt10_fslib_NtDeviceIoControlFile(HANDLE FileHandle, HANDLE Event,
                                           ULONG OutputBufferLength)
 {
     NTSTATUS st = STATUS_INVALID_DEVICE_REQUEST;
+    SparseHandle *sh = sparse_get_handle(FileHandle);
     (void)Event; (void)ApcRoutine; (void)ApcContext;
     (void)InputBuffer; (void)InputBufferLength;
-    if (!nt10_io_file_from_handle((u64)(ULONG_PTR)FileHandle))
+    if (!sh && !nt10_io_file_from_handle((u64)(ULONG_PTR)FileHandle))
         return STATUS_INVALID_HANDLE;
+    if (sh) {
+        SparseDisk *d = &g_sparse_disks[sh->disk_id];
+        if (IoControlCode == IOCTL_DISK_GET_DRIVE_GEOMETRY) {
+            DISK_GEOMETRY *g;
+            if (!OutputBuffer || OutputBufferLength < sizeof(DISK_GEOMETRY))
+                return STATUS_BUFFER_TOO_SMALL;
+            g = (DISK_GEOMETRY *)OutputBuffer;
+            memset(g, 0, sizeof(*g));
+            g->Cylinders.u.LowPart = (ULONG)((d->size / 512u) / (1u * 63u));
+            g->Cylinders.u.HighPart = 0;
+            g->MediaType = FixedMedia;
+            g->TracksPerCylinder = 1;
+            g->SectorsPerTrack = 63;
+            g->BytesPerSector = 512;
+            st = STATUS_SUCCESS;
+        } else if (IoControlCode == IOCTL_DISK_GET_LENGTH_INFO) {
+            GET_LENGTH_INFORMATION *li;
+            if (!OutputBuffer || OutputBufferLength < sizeof(GET_LENGTH_INFORMATION))
+                return STATUS_BUFFER_TOO_SMALL;
+            li = (GET_LENGTH_INFORMATION *)OutputBuffer;
+            li->Length.QuadPart = (LONGLONG)d->size;
+            st = STATUS_SUCCESS;
+        } else if (IoControlCode == IOCTL_DISK_GET_PARTITION_INFO) {
+            PARTITION_INFORMATION *pi;
+            if (!OutputBuffer || OutputBufferLength < sizeof(PARTITION_INFORMATION))
+                return STATUS_BUFFER_TOO_SMALL;
+            pi = (PARTITION_INFORMATION *)OutputBuffer;
+            memset(pi, 0, sizeof(*pi));
+            pi->StartingOffset.QuadPart = 0;
+            pi->PartitionLength.QuadPart = (LONGLONG)d->size;
+            pi->PartitionNumber = 1;
+            pi->PartitionType = d->partition_type;
+            pi->RecognizedPartition = TRUE;
+            st = STATUS_SUCCESS;
+        } else if (IoControlCode == IOCTL_DISK_GET_PARTITION_INFO_EX) {
+            PARTITION_INFORMATION_EX *pi;
+            if (!OutputBuffer || OutputBufferLength < sizeof(PARTITION_INFORMATION_EX))
+                return STATUS_BUFFER_TOO_SMALL;
+            pi = (PARTITION_INFORMATION_EX *)OutputBuffer;
+            memset(pi, 0, sizeof(*pi));
+            pi->PartitionStyle = PARTITION_STYLE_MBR;
+            pi->StartingOffset.QuadPart = 0;
+            pi->PartitionLength.QuadPart = (LONGLONG)d->size;
+            pi->PartitionNumber = 1;
+            pi->Mbr.PartitionType = d->partition_type;
+            pi->Mbr.RecognizedPartition = TRUE;
+            st = STATUS_SUCCESS;
+        }
+        if (IoStatusBlock) {
+            IoStatusBlock->Status = st;
+            IoStatusBlock->Information = NT_SUCCESS(st) ? OutputBufferLength : 0;
+        }
+        return st;
+    }
     if (IoControlCode == IOCTL_DISK_GET_DRIVE_GEOMETRY) {
         DISK_GEOMETRY *g;
         if (!OutputBuffer || OutputBufferLength < sizeof(DISK_GEOMETRY))
@@ -129,6 +410,13 @@ NTSTATUS nt10_fslib_NtDeviceIoControlFile(HANDLE FileHandle, HANDLE Event,
         g->TracksPerCylinder = 1;
         g->SectorsPerTrack = 63;
         g->BytesPerSector = 512;
+        st = STATUS_SUCCESS;
+    } else if (IoControlCode == IOCTL_DISK_GET_LENGTH_INFO) {
+        GET_LENGTH_INFORMATION *li;
+        if (!OutputBuffer || OutputBufferLength < sizeof(GET_LENGTH_INFORMATION))
+            return STATUS_BUFFER_TOO_SMALL;
+        li = (GET_LENGTH_INFORMATION *)OutputBuffer;
+        li->Length.QuadPart = (LONGLONG)VFATX_DISK_BYTES;
         st = STATUS_SUCCESS;
     } else if (IoControlCode == IOCTL_DISK_GET_PARTITION_INFO) {
         PARTITION_INFORMATION *p;
@@ -175,11 +463,21 @@ NTSTATUS nt10_fslib_NtWriteFile(HANDLE FileHandle, HANDLE Event,
                                 ULONG Length, PLARGE_INTEGER ByteOffset,
                                 PVOID Key)
 {
-    void *fo = nt10_io_file_from_handle((u64)(ULONG_PTR)FileHandle);
+    SparseHandle *sh = sparse_get_handle(FileHandle);
+    void *fo;
     i64 off = 0;
     u32 done = 0;
     NTSTATUS st;
     (void)Event; (void)ApcRoutine; (void)ApcContext; (void)Key;
+    if (sh) {
+        if (!ByteOffset) return STATUS_INVALID_PARAMETER;
+        off = (i64)ByteOffset->QuadPart;
+        if (off < 0 || sparse_write_disk(sh->disk_id, (u64)off, Buffer, Length) != 0)
+            return STATUS_END_OF_FILE;
+        if (IoStatusBlock) { IoStatusBlock->Status = STATUS_SUCCESS; IoStatusBlock->Information = Length; }
+        return STATUS_SUCCESS;
+    }
+    fo = nt10_io_file_from_handle((u64)(ULONG_PTR)FileHandle);
     if (!fo) return STATUS_INVALID_HANDLE;
     if (ByteOffset) off = (i64)ByteOffset->QuadPart;
     st = (NTSTATUS)nt10_io_write(fo, &off, Buffer, Length, &done);
@@ -209,6 +507,19 @@ NTSTATUS nt10_fslib_NtCreateFile(PHANDLE FileHandle, ULONG DesiredAccess,
         return STATUS_INVALID_PARAMETER;
     vfatx_oa_to_lower_ascii(ObjectAttributes->ObjectName, low, sizeof(low));
     if (!low[0]) return STATUS_INVALID_PARAMETER;
+    {
+        int sid = sparse_path_id(low);
+        if (sid >= 0) {
+            HANDLE sh = sparse_alloc_handle(sid);
+            st = sh ? STATUS_SUCCESS : STATUS_INSUFFICIENT_RESOURCES;
+            if (IoStatusBlock) {
+                IoStatusBlock->Status = st;
+                IoStatusBlock->Information = NT_SUCCESS(st) ? FILE_OPENED : 0;
+            }
+            if (NT_SUCCESS(st)) *FileHandle = sh;
+            return st;
+        }
+    }
     disp = CreateDisposition;
     if (disp < FILE_OPEN || disp > FILE_OVERWRITE_IF)
         disp = FILE_OPEN;
@@ -235,11 +546,29 @@ NTSTATUS nt10_fslib_NtReadFile(HANDLE FileHandle, HANDLE Event,
                                ULONG Length, PLARGE_INTEGER ByteOffset,
                                PVOID Key)
 {
-    void *fo = nt10_io_file_from_handle((u64)(ULONG_PTR)FileHandle);
+    SparseHandle *sh = sparse_get_handle(FileHandle);
+    void *fo;
     i64 off = 0;
     u32 done = 0;
     NTSTATUS st;
     (void)Event; (void)ApcRoutine; (void)ApcContext; (void)Key;
+    if (sh) {
+        if (!ByteOffset || !Buffer) return STATUS_INVALID_PARAMETER;
+        off = (i64)ByteOffset->QuadPart;
+        if (off < 0) return STATUS_INVALID_PARAMETER;
+        if ((u64)off >= g_sparse_disks[sh->disk_id].size) {
+            memset(Buffer, 0, Length);
+        } else if (sparse_read_disk(sh->disk_id, (u64)off, Buffer, Length) != 0) {
+            /* Block-device semantics: trailing partial sector reads as zero. */
+            u64 avail = g_sparse_disks[sh->disk_id].size - (u64)off;
+            u32 n = (avail < Length) ? (u32)avail : Length;
+            sparse_read_disk(sh->disk_id, (u64)off, Buffer, n);
+            if (n < Length) memset((u8 *)Buffer + n, 0, Length - n);
+        }
+        if (IoStatusBlock) { IoStatusBlock->Status = STATUS_SUCCESS; IoStatusBlock->Information = Length; }
+        return STATUS_SUCCESS;
+    }
+    fo = nt10_io_file_from_handle((u64)(ULONG_PTR)FileHandle);
     if (!fo) return STATUS_INVALID_HANDLE;
     if (ByteOffset) off = (i64)ByteOffset->QuadPart;
     st = (NTSTATUS)nt10_io_read(fo, &off, Buffer, Length, &done);
@@ -265,7 +594,7 @@ NTSTATUS nt10_fslib_NtFsControlFile(HANDLE FileHandle, HANDLE Event,
     NTSTATUS st = STATUS_INVALID_DEVICE_REQUEST;
     (void)Event; (void)ApcRoutine; (void)ApcContext;
     (void)InputBuffer; (void)InputBufferLength; (void)OutputBuffer; (void)OutputBufferLength;
-    if (!nt10_io_file_from_handle((u64)(ULONG_PTR)FileHandle))
+    if (!sparse_get_handle(FileHandle) && !nt10_io_file_from_handle((u64)(ULONG_PTR)FileHandle))
         return STATUS_INVALID_HANDLE;
     if (FsControlCode == FSCTL_LOCK_VOLUME ||
         FsControlCode == FSCTL_UNLOCK_VOLUME ||
@@ -292,9 +621,21 @@ u32 UuidCreate(UUID *uuid)
 
 NTSTATUS nt10_fslib_NtClose(HANDLE Handle)
 {
+    SparseHandle *sh = sparse_get_handle(Handle);
+    if (sh) {
+        sh->used = 0;
+        sh->disk_id = 0;
+        return STATUS_SUCCESS;
+    }
     if (!nt10_io_file_from_handle((u64)(ULONG_PTR)Handle))
         return STATUS_INVALID_HANDLE;
     return (NTSTATUS)nt10_io_close_handle((u64)(ULONG_PTR)Handle);
+}
+
+ULONG nt10_fslib_NtGetTickCount(void)
+{
+    u64 t = (u64)KeQueryPerformanceCounter(NULL);
+    return (ULONG)(t / 10000ULL);
 }
 
 NTSTATUS nt10_fslib_NtQuerySystemTime(PLARGE_INTEGER SystemTime)
@@ -662,5 +1003,123 @@ int reactos_vfatlib_full_selftest(void)
         kprintf("[vfatlib-full] PASS full ReactOS sdk/lib/fslib/vfatlib: VfatFormat wrote FAT12 boot/FAT/root dir and VfatChkdsk verified it clean\n");
     else
         kprintf("[vfatlib-full] FAIL full ReactOS sdk/lib/fslib/vfatlib (exit_status=%lu)\n", exit_status);
+    return ok ? 0 : 1;
+}
+
+
+static u32 g_ntfs_done_ok;
+static BOOLEAN NTAPI ntfs_test_callback(CALLBACKCOMMAND Command, ULONG SubAction, PVOID ActionInfo)
+{
+    (void)SubAction;
+    if (Command == PROGRESS) g_vfat_progress_calls++;
+    else if (Command == DONE) {
+        if (ActionInfo && *(BOOL *)ActionInfo) g_ntfs_done_ok = 1;
+        g_vfat_output_calls++;
+    } else if (Command == OUTPUT) {
+        TEXTOUTPUT *out = (TEXTOUTPUT *)ActionInfo;
+        if (out && out->Output) g_vfat_output_calls++;
+    }
+    return TRUE;
+}
+
+static u64 ntfs_le64(const u8 *p)
+{
+    return (u64)p[0] | ((u64)p[1] << 8) | ((u64)p[2] << 16) | ((u64)p[3] << 24) |
+           ((u64)p[4] << 32) | ((u64)p[5] << 40) | ((u64)p[6] << 48) | ((u64)p[7] << 56);
+}
+
+int reactos_ntfslib_full_selftest(void)
+{
+    static const WCHAR img_path[] = {
+        '\\','?','?','\\','c',':','\\','t','e','m','p','\\',
+        'n','t','f','s','_','s','p','a','r','s','e','.','i','m','g', 0
+    };
+    static const WCHAR label_str[] = { 'N','T','1','0','N','T','F','S', 0 };
+    UNICODE_STRING drive, label;
+    BOOLEAN okfmt, okchk;
+    ULONG exit_status = 0xDEADBEEFu;
+    u8 *sec, *mft0, *mft1;
+    u8 up[2];
+    int ok = 1;
+
+    drive.Buffer = (WCHAR *)img_path;
+    drive.Length = (USHORT)((sizeof(img_path) / sizeof(WCHAR) - 1) * sizeof(WCHAR));
+    drive.MaximumLength = (USHORT)sizeof(img_path);
+    label.Buffer = (WCHAR *)label_str;
+    label.Length = (USHORT)((sizeof(label_str) / sizeof(WCHAR) - 1) * sizeof(WCHAR));
+    label.MaximumLength = (USHORT)sizeof(label_str);
+
+    
+    sparse_reset_disk(SPARSE_NTFS_DISK_ID);
+    
+
+    g_vfat_progress_calls = 0;
+    g_vfat_output_calls = 0;
+    g_ntfs_done_ok = 0;
+    
+    okfmt = NtfsFormat(&drive, ntfs_test_callback, TRUE, FALSE, FixedMedia, &label, 0);
+    
+    if (!okfmt || g_vfat_progress_calls == 0 || !g_ntfs_done_ok) ok = 0;
+
+    
+    sec = (u8 *)RtlAllocateHeap(RtlGetProcessHeap(), 0, 512);
+    mft0 = (u8 *)RtlAllocateHeap(RtlGetProcessHeap(), 0, 1024);
+    mft1 = (u8 *)RtlAllocateHeap(RtlGetProcessHeap(), 0, 1024);
+    if (!sec || !mft0 || !mft1) ok = 0;
+
+    if (ok) {
+        /* Primary boot sector. */
+        if (sparse_read_disk(SPARSE_NTFS_DISK_ID, 0, sec, 512) != 0) ok = 0;
+        else {
+            
+            if (sec[3] != 'N' || sec[4] != 'T' || sec[5] != 'F' || sec[6] != 'S') ok = 0;
+            if ((u16)(sec[0x0B] | ((u16)sec[0x0C] << 8)) != 512) ok = 0;
+            if (sec[0x0D] != 1) ok = 0;
+            if (ntfs_le64(sec + 0x28) != 32767ULL) ok = 0;
+            if (ntfs_le64(sec + 0x30) != 16ULL) ok = 0;
+            if (ntfs_le64(sec + 0x38) != 8208ULL) ok = 0;
+            if (sec[0x1FE] != 0x55 || sec[0x1FF] != 0xAA) ok = 0;
+        }
+    }
+    if (ok) {
+        /* Backup boot sector at the last sector must match the primary. */
+        u8 sec2[512];
+        if (sparse_read_disk(SPARSE_NTFS_DISK_ID, SPARSE_NTFS_BYTES - 512, sec2, 512) != 0) ok = 0;
+        else if (memcmp(sec, sec2, 512) != 0) {  ok = 0; }
+    }
+    if (ok) {
+        /* $MFT at cluster 16: records 0..3 have FILE magic; $MFTMirr copies record 0. */
+        if (sparse_read_disk(SPARSE_NTFS_DISK_ID, 16ULL * 512ULL, mft0, 1024) != 0) ok = 0;
+        else if (mft0[0] != 'F' || mft0[1] != 'I' || mft0[2] != 'L' || mft0[3] != 'E') {  ok = 0; }
+        if (ok && sparse_read_disk(SPARSE_NTFS_DISK_ID, 16ULL * 512ULL + 1024ULL, mft1, 1024) != 0) ok = 0;
+        else if (ok && (mft1[0] != 'F' || mft1[1] != 'I' || mft1[2] != 'L' || mft1[3] != 'E')) {  ok = 0; }
+        if (ok && sparse_read_disk(SPARSE_NTFS_DISK_ID, 8208ULL * 512ULL, mft1, 1024) != 0) ok = 0;
+        else if (ok && memcmp(mft0, mft1, 1024) != 0) {  ok = 0; }
+    }
+    if (ok) {
+        /* $LogFile at cluster 8216 is filled with 0xFF. */
+        if (sparse_read_disk(SPARSE_NTFS_DISK_ID, 8216ULL * 512ULL, up, 2) != 0) ok = 0;
+        else if (up[0] != 0xFF || up[1] != 0xFF) {  ok = 0; }
+    }
+    if (ok) {
+        /* $UpCase at cluster 8736: entry 'a' (0x61) maps to 'A' (0x41). */
+        if (sparse_read_disk(SPARSE_NTFS_DISK_ID, 8736ULL * 512ULL + 0x61ULL * 2ULL, up, 2) != 0) ok = 0;
+        else if ((u16)(up[0] | ((u16)up[1] << 8)) != 0x41) {  ok = 0; }
+    }
+    if (sec) RtlFreeHeap(RtlGetProcessHeap(), 0, sec);
+    if (mft0) RtlFreeHeap(RtlGetProcessHeap(), 0, mft0);
+    if (mft1) RtlFreeHeap(RtlGetProcessHeap(), 0, mft1);
+
+    if (ok) {
+        g_vfat_output_calls = 0;
+        okchk = NtfsChkdsk(&drive, ntfs_test_callback, FALSE, FALSE, FALSE, FALSE,
+                           NULL, NULL, NULL, NULL, &exit_status);
+        if (!okchk || exit_status != 0 || g_vfat_output_calls == 0) ok = 0;
+    }
+
+    if (ok)
+        kprintf("[ntfslib-full] PASS full ReactOS sdk/lib/fslib/ntfslib: NtfsFormat wrote NTFS boot/MFT/MFTMirr/UpCase metadata on sparse disk and NtfsChkdsk returned clean\n");
+    else
+        kprintf("[ntfslib-full] FAIL full ReactOS sdk/lib/fslib/ntfslib (exit_status=%lu)\n", exit_status);
     return ok ? 0 : 1;
 }

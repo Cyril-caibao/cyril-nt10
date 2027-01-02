@@ -12,14 +12,7 @@
 
 /* INCLUDES ******************************************************************/
 
-#include <stdlib.h>
-
-#include <ndk/iofuncs.h>
-#include <ndk/obfuncs.h>
-#include <ndk/rtlfuncs.h>
-#include <ndk/umtypes.h>
-
-#include <fmifs/fmifs.h>
+#include "../reactos_fslib_port.h"
 
 
 /* OTHER MACROSES ************************************************************/
@@ -266,7 +259,7 @@ extern NTFS_FORMAT_DATA NtfsFormatData;
 
 /* BOOT SECTOR STRUCTURES ****************************************************/
 
-#include <pshpack1.h>
+#pragma pack(push, 1)
 
 typedef struct _BIOS_PARAMETERS_BLOCK
 {
@@ -305,7 +298,7 @@ typedef struct _BOOT_SECTOR
     USHORT                          EndSector;       // 0x1FE
 } BOOT_SECTOR, * PBOOT_SECTOR;
 
-#include <poppack.h>
+#pragma pack(pop)
 
 
 /* FILES DATA ****************************************************************/
