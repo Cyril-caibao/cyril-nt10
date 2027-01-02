@@ -1774,6 +1774,12 @@ i64 win32k_syscall_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 
     g_ws_calls++;
     g_ws_last_nr = nr;
     if (nr >= 0x1000 && nr < 0x1006) r = ws_user_dispatch(nr, a1, a2, a3, a4, a5, a6);
+    else if (nr == 0x12e2) {
+        /* NtGdiInit: route the real Win10 win32u number to the ReactOS GDI
+         * subsystem init linked into this kernel (bit1 = NtGdiInit TRUE). */
+        extern u32 nt10_ros_win32ss_bridge_init(void);
+        r = (nt10_ros_win32ss_bridge_init() & 2u) ? 1u : 0u;
+    }
     else if (nr >= 0x1006 && nr < 0x2000) {
         /* GDI numbers in win32u map are 0x1008..0x131e, interleaved with USER */
         switch (nr) {

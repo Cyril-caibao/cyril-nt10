@@ -174,11 +174,65 @@ build_dll win32u nt10_win32u.dll
 build_dll user32 nt10_user32.dll
 build_dll gdi32 nt10_gdi32.dll
 
+# Round 31: real user-mode implementations for the remaining desktop support
+# DLLs that Edge/PowerShell import.  They are freestanding (no CRT/imports) and
+# replace build/compat/stubs/*.dll in the Edge module pack.
+build_c_dll() {
+  local base="$1" dll="$2" src="$3"; shift 3
+  cat > "$OUT/${base}.def" <<EOF
+LIBRARY $dll
+EXPORTS
+EOF
+  for sym in "$@"; do echo "  $sym" >> "$OUT/${base}.def"; done
+  $CLANG $CFLAGS_UM -c "$src" -o "$OUT/${base}_user.obj"
+  link_extra=""
+  if [ "$base" = "shell32" ]; then
+    cat > "$OUT/shell32_ntdll.def" <<'EOF'
+LIBRARY ntdll.dll
+EXPORTS
+  RtlAllocateHeap
+EOF
+    llvm-dlltool -m i386:x86-64 -d "$OUT/shell32_ntdll.def" -l "$OUT/shell32_ntdll.lib"
+    link_extra="$OUT/shell32_ntdll.lib"
+  fi
+  lld-link /dll /noentry /nodefaultlib /machine:x64 \
+    "/def:$OUT/${base}.def" "/out:$DIST/$dll" "$OUT/${base}_user.obj" $link_extra >/dev/null
+  echo "built $DIST/$dll"
+}
+build_c_dll shell32 nt10_shell32.dll src/usermode_desktop/shell32_user.c \
+  ShellExecuteW ShellExecuteA ShellExecuteExW CommandLineToArgvW \
+  SHGetFolderPathW SHGetFolderPathA SHGetKnownFolderPath \
+  SHGetSpecialFolderPathW SHGetSpecialFolderPathA
+build_c_dll shlwapi nt10_shlwapi.dll src/usermode_desktop/shlwapi_user.c \
+  PathMatchSpecW PathMatchSpecA PathIsRelativeW PathFindFileNameW \
+  PathRemoveFileSpecW PathCombineW PathAppendW PathFileExistsW \
+  PathIsDirectoryW PathIsFileSpecW StrCmpIW StrCmpNIW StrStrIW StrStrW
+build_c_dll oleaut32 nt10_oleaut32.dll src/usermode_desktop/oleaut32_user.c \
+  SysAllocStringLen SysAllocString SysAllocStringByteLen SysFreeString \
+  SysStringLen SysStringByteLen SysReAllocString SysReAllocStringLen \
+  GetErrorInfo SetErrorInfo \
+  SafeArrayCreateVector SafeArrayAllocDescriptorEx SafeArrayAllocData \
+  SafeArrayDestroy SafeArrayGetDim SafeArrayGetElemsize SafeArrayGetVartype \
+  SafeArrayGetLBound SafeArrayGetUBound SafeArrayPutElement \
+  SafeArraySetRecordInfo GetRecordInfoFromTypeInfo \
+  VariantInit VariantClear VariantChangeType VariantChangeTypeEx \
+  VarCyFromDec CreateErrorInfo LoadTypeLibEx QueryPathOfRegTypeLib LoadRegTypeLib
+build_c_dll ole32 nt10_ole32.dll src/usermode_desktop/ole32_user.c \
+  CoInitialize CoInitializeEx CoUninitialize CoTaskMemAlloc CoTaskMemRealloc \
+  CoTaskMemFree StringFromGUID2 CLSIDFromString IIDFromString ProgIDFromCLSID \
+  CLSIDFromProgID CoCreateGuid CoCreateFreeThreadedMarshaler \
+  CoRevokeInitializeSpy CoRegisterInitializeSpy CoGetContextToken \
+  CoGetObjectContext CoGetClassObject CoUnmarshalInterface CoMarshalInterface \
+  CoGetMarshalSizeMax CoReleaseMarshalData CoWaitForMultipleHandles \
+  CreateStreamOnHGlobal
+
 # structural verification with pefile
 python3 - "$DIST" <<'PY'
 import sys, os, pefile
 dist = sys.argv[1]
-expect = {'nt10_win32u.dll': 1316, 'nt10_user32.dll': None, 'nt10_gdi32.dll': None}
+expect = {'nt10_win32u.dll': 1316, 'nt10_user32.dll': None, 'nt10_gdi32.dll': None,
+          'nt10_shell32.dll': 9, 'nt10_shlwapi.dll': 14,
+          'nt10_oleaut32.dll': 31, 'nt10_ole32.dll': 24}
 ok = True
 for name, count in expect.items():
     p = os.path.join(dist, name)

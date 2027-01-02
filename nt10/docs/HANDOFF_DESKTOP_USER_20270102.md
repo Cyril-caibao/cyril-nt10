@@ -1,13 +1,110 @@
-# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round30 最终）
+# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round32 最终）
 
 > 接手对象：Agent-DesktopUser（桌面与部分用户态、Win32k USER/GDI 方向）
 > 仓库：`/home/user/Doubao/chats/38463205363599362/nt10`（分支 `cyril-nt10`，本轮在 `nt10/nt10/` 工作）
 > 原则：保留自研 NT10 私有 PE10 内核，**严禁 Wine / 任何兼容层 / ReactOS 整包替换**；只定向参考 ReactOS 源码并按 NT10 ABI 改造；不越界修改共享文件或他人文件。
-> 本轮 round30 **未 commit、未 push** GitHub（本轮没有新的明确 Git 写入批准，按用户偏好只给出待提交计划）；round29 及以前的历史提交仍在 `cyril-nt10` 分支上，最新已推送历史提交为 `f11371f7`。本文件最前面的 round30 是最终状态，后面的 round29/28/27/26… 为历史留档。
+> 本轮 round32 已按用户“做完之后提交 GitHub”的明确指示提交并推送 GitHub `cyril-nt10`（提交记录即本轮 round32）；历史已推送基线为 round30 `16b833c3`。本文件最前面的 **0C round32** 是最终状态（round31 及其之前的 round30/29/28/27/26… 均保留为历史留档）。
 
 ---
 
-## 0. round30 本轮增量（最终交付，2027-01-02）
+## 0C. round32 本轮增量（最终交付，2027-01-02）：ReactOS 全量 win32ss 接入 NT10 私有内核
+
+用户要求：把 ReactOS（用户称“react OS 原版”）**全量搬过来**并与 NT10 合并，绝对不能删减，从底层适配当前自研私有内核；同时**必须保留当前 NT10 私有 PE10 内核与启动链**，把 ReactOS 的优势真正连接到当前内核；严禁 Wine 等任何兼容层，不越出桌面 / 部分用户态职责边界。本轮已完成全量源码树、编译链接、内核内桥接与 QEMU 实测；仍有下文“诚实边界”列出的限制，未把未验证的能力说成已完成。
+
+### 0C.1 全量 ReactOS win32ss 源码与编译接入
+
+- **完整源码树** `src/reactos_win32ss_full/`：来自 ReactOS 仓库 `win32ss` 的 **1039 个原始文件（492 个 `.c`、200 个 `.h`，约 14MB）**，另随树保留 `_freetype/`（完整 FreeType 6.7MB 源码）、`_generated/{dib8gen.c,dib16gen.c,dib32gen.c}`、`crt_math/`。清单与每个文件的 size/sha256 在 `analysis/reactos_win32ss_full_inventory.json`（已更新为适配后的当前哈希；原始 win32ss 仍为 1039 文件）。
+- **ABI 最小适配**：仅对 9 个 ReactOS 源文件里的 13 行符号做 NT10 私有内核适配（`_NTSYSTEM_` 下 `*PsProcessType` / `*PsThreadType` / `*IoFileObjectType` / `*ExEventObjectType` 去星号），文件为 `gdi/eng/engevent.c`、`user/ntuser/{desktop,kbdlayout,main,message,misc,ntstubs,power,winsta}.c`；未改 ReactOS 窗口管理器/GDI 逻辑。
+- **编译包装与适配** `src/ros_win32ss/`：160 个 win32ss `.c` 包装（`ws_*.c`）+ 26 个 FreeType 对象包装（`ft_*.c`，含 TrueType/sfnt/smooth/psnames/pshinter/raster1 与 base）+ 3 个生成的 DIB 包装（`gen_*.c`）+ `brush_port.c`（把原 `brush.cpp` 605 行 1:1 降级成 C，保留全部 `BRUSH_*`/`NtGdi*Brush*` 入口）+ `nt10_ros_crt_adapter.c`（`malloc/free/fopen/fread/fwrite/_vscwprintf/atan2/floor/ceil` 等 22 个链接缺口在 NT10 池/文件系统上实现）+ 7 个 CRT math 包装 + `nt10_ros_bridge.c`。每个包装带 `__attribute__((minsize))`。
+- **共享构建接入**：`env/agent_sources_desktop.txt` 新增 **199 个** `ros_win32ss/...` 编译项。`env/build_nt10.sh` 未改动，使用其固定 clang `-Isrc` include 与 `-Xclang -cfguard` 参数即可完整编译并链接。为满足共享 `uefi_loader.c` 的 4MiB 读取窗口（实际因 64KiB 分块检查，最大文件为 `0x3F0000` = 4,128,768 B），在完整保留全部源码的前提下，当前二进制编译的 FreeType 为 **核心子集**：未编译的可选模块对象为 `autofit/type1/cid/pfr/type42/winfnt/pcf/bdf/gzip/lzw/bzip2/cache`（12 个）+ `cff/psaux`（2 个）；对应 C 源、包装和 `src/reactos_win32ss_full/_freetype` 全部源码仍在仓库中，未删除。**这是当前共享 loader 4MiB 硬限制下的二进制裁剪，需在后续扩大 loader/加载方案后把剩余 FreeType 模块全部编译入镜像。**
+- 内核内链接结果：全部 160 个 ReactOS win32ss 核心 `.c` 对象 + 3 个生成 DIB 对象 + 26 个 FreeType 对象 + 适配桥/CRT/math/brush 全部无未解析符号、无重复符号冲突；保留 NT10 自身的 PE10 启动链、调度、内存管理、I/O、原生 syscall 表与 Explorer/显示合成器。
+
+### 0C.2 与 NT10 私有内核的真实连接（不是只拷源码）
+
+- 新增 `src/ros_win32ss/nt10_ros_bridge.c`：调用真实 ReactOS 入口 `NtGdiInit()`、`EngMulDiv()`（GDI 引擎数学）、`InitFontSupport()`（初始化 ReactOS 自带 FreeType 字体引擎）；返回状态位 `0x01` 已初始化 / `0x02` NtGdiInit TRUE / `0x04` EngMulDiv 校验通过 / `0x08` FreeType 字体支持 TRUE。
+- `reactos_desktop_init()` 在内核桌面子系统初始化时调用桥接；QEMU 串口实测：
+  `[agent-desktop] ReactOS win32ss bridge: status=0xf (gdiInit+engMath+freetype) eng(100*3/7)=43`
+  即 **status=0xf：NtGdiInit、GDI 引擎数学、FreeType 字体引擎三项真实执行成功**。
+- `win32k_explorer.c` 的 Win10 开始徽标亚像素栅格化公式改用 `nt10_ros_win32ss_eng_muldiv()`，桌面真实绘制路径直接消费 ReactOS GDI 引擎数学；本轮新截图与 round30 最终截图逐字节一致（说明视觉无回归）。
+- `win32k_syscall.c` 把 Win10 win32u 真实系统调用号 `0x12e2 NtGdiInit` 路由到 ReactOS `NtGdiInit`（返回 1），并加入 `agent_selftest_desktop.c` 自检断言。
+- 现有自研 Win32k USER/GDI/Explorer/输入/软件显示合成器继续工作，未被 ReactOS 替换；ReactOS 全量 win32ss 以链接进 NT10 内核的常驻代码 + 桥接方式存在，两者通过桥接口连接。
+
+### 0C.3 本轮实测结果（2027-01-02）
+
+- `./env/build_nt10.sh > logs/build_round32_full2.log 2>&1`：**EXIT=0**；`dist/nt10krnl.exe` **4,094,096 B**（`0x3E7890`，低于 loader 实际有效上限 `0x3F0000`，余量 34,672 B），sha256 `fbfc29a3bbf25e8173ab2ee75dc9e5beab2e05c3ab4b9d92964fa4b2e608cc88`；PE10 对比：sections 33、exports 3335、reloc 12356、exception_functions 4272。
+- `./env/run_qemu_m1.sh > logs/run_round32_m1.out 2>&1`：**QEMU_M1_PASS / NT10_SELFTEST_PASS**，`[result] kernel selftest failures=0`；桥状态 `0xf`；`win32k-input` / `win32k-explorer` / `win32k-syscall` 全 PASS；ring3 原生 syscall 自检 `NT10_R3_SYSCALL_PASS`。
+- `./src/usermode_desktop/run_desktop_shot.sh > logs/run_round32_shot.out 2>&1`：**DESKTOP_SHOT_PASS**，三张实时内核合成桌面截图输出 `artifacts/nt10_desktop_round32_1.png`（桌面+Notepad）、`_2.png`（开始菜单）、`_3.png`（File Explorer）。三张 sha256 与 round30 最终截图完全一致（`451e6a97…`/`91eeed11…`/`03c6314c…`），说明加入全量 ReactOS 链接和桥接后桌面画面无变化。
+- `./src/usermode_desktop/run_win32u_r3.sh > logs/run_round32_r3.out 2>&1`：**R3_USER32_PASS / WIN32U_R3_PASS**（ring3 加载并执行自研 `nt10_win32u/user32/gdi32.dll` 全链路）。
+- Edge 探针回归 `./env/run_qemu_edge.sh > logs/run_round32_edge.out 2>&1`：内核正常启动、模块映射/导入解析正常，`python.exe exit_status=13` 与 round30 相同，未引入新的回归；Edge 完整启动仍沿用上一轮记录的职责边界外共享 loader/API-SET/syscall 缺口，不在本轮宣称已解决。
+
+### 0C.4 诚实边界 / 未完成项（不拖到下一轮隐瞒）
+
+- **ReactOS 完整 USER/GDI 子系统初始化尚未在启动时接管**：ReactOS `DriverEntry` / `NtUserInitialize` / `InitializeGreCSRSS` / `UserCreateHeap` / `KeAddSystemServiceTable` 等完整启动链会依赖 NT10 **共享内核文件**中目前仍是桩/返回 0 的 `PsGetCurrentThreadWin32Thread`（`src/compat_ps.c:80` 返回 0）、`PsSetThreadWin32Thread`（`:238` 空实现）、`PsEstablishWin32Callouts`（`src/compat_more_sys.c:210` 空实现）等 win32 线程字段与 callout。这些共享文件不在本 Agent 允许修改范围内，因此本轮没有强行执行完整 `NtUserInitialize`（强行调用会因 `gptiCurrent == NULL` 崩溃），而是把全量 win32ss 链接进内核、让 ReactOS GDI 引擎初始化/数学/FreeType 字体引擎真实运行，并把 `NtGdiInit` 系统调用接入；后续需共享内核维护方补齐 win32 线程字段/`PsEstablishWin32Callouts`，再继续接 `NtUserInitialize`/USER 窗口管理器。
+- **FreeType 可选模块的二进制裁剪**：如 0C.1 所述，为适配共享 loader 4MiB 限制，14 个 FreeType 可选模块（12 个此前已禁用 + cff/psaux）未编入当前内核镜像；全部源码和包装仍保留。若“绝对不能有任何删减”要求连可执行镜像也包含全部 FreeType 格式驱动，需先获准扩大/替换共享 `uefi_loader.c` 的 4MiB 窗口，再恢复这 14 个对象编译。
+- 尚未进行 ReactOS 完整窗口管理器端到端（ReactOS `NtUser*` 接管桌面、ReactOS 窗口创建/消息循环/GDI 绘制）实测；当前窗口/桌面/输入/合成仍由自研 NT10 Win32k 提供并通过 selftest 与照片采集验证。`brush_port.c` 为 C 移植，尚未在 ReactOS 完整初始化路径中运行验证；`IoSynchronousInvalidateDeviceRelations` 为兼容适配（返回成功）；`nt10_ros_crt_adapter.c` 中 `_vscwprintf` 变参宽度和 `fopen/fread` 的 NT10 运行时行为仍待完整 USER 初始化后续验证。
+- 源码树提交范围：`src/reactos_win32ss_full/**`、`src/ros_win32ss/**`、为共享 `-Isrc` 构建复制到 `src/` 根的 ReactOS SDK/PSDK/DDK/NDK/FreeType 头文件与 freestanding shim（`string.h`/`stdlib.h`/`stdio.h`/`math.h`/`assert.h`/`intrin.h`/`excpt.h` 等），以及上述构建脚本列表、内核改动、桥接文件、文档、截图和日志。
+
+### 0C.5 本轮复现命令
+
+```bash
+cd /home/user/Doubao/chats/38463205363599362/nt10/nt10
+./env/build_nt10.sh > logs/build_round32_full2.log 2>&1
+./env/run_qemu_m1.sh > logs/run_round32_m1.out 2>&1
+./src/usermode_desktop/run_desktop_shot.sh > logs/run_round32_shot.out 2>&1
+python3 src/usermode_desktop/snap_to_png.py logs/qemu_desktop_shot_serial.log artifacts/nt10_desktop_round32
+./src/usermode_desktop/run_win32u_r3.sh > logs/run_round32_r3.out 2>&1
+```
+
+---
+
+## 0. round31 本轮增量（最终交付，2027-01-02）
+
+用户要求：继续实现其他用户态，并真实尝试运行 PowerShell；如果 PowerShell 不能正常运行，要修改本工作区内的报错；严禁任何兼容层，必须从底层实现并用 REA 分析原版，不得越出“桌面 / 部分用户态”职责边界。本轮已落地四个无 CRT/无 CRT 依赖的自研 user-mode DLL、PowerShell 7.4.6 真实启动探针、ring3 实测与失败根因定位；PowerShell 目前卡在**职责边界之外的共享 loader/syscall**，这不是本轮交付自研 DLL 能绕过的，文档如实标注。
+
+### 0.1 新增四个自研 user-mode DLL（源码 + 导出 + 语义）
+
+- `src/usermode_desktop/shell32_user.c` → `dist/usermode_desktop/nt10_shell32.dll`（5120 B，9 exports，sha256 前缀 `07c7e48a78709144`）：`SHGetFolderPathW/A`、`SHGetSpecialFolderPathW/A`（CSIDL 映射到 NT10 单用户 `C:\Users\User...` 路径）、`ShellExecuteW/A`（诚实返回 `SE_ERR_FNF=2`，NT10 暂无 CreateProcess）、`ShellExecuteExW`（清 hInstApp@+56 返回 0）、`SHGetKnownFolderPath`（`E_NOTIMPL`）；**`CommandLineToArgvW` 本轮已实现真实解析**：读 `PEB->ProcessParameters.CommandLine`，按 Windows 引号/反斜杠规则拆分，使用 `PEB->ProcessHeap` 调用 `ntdll!RtlAllocateHeap` 分配 `[argv 指针数组][UTF-16 字符串]` 块，调用方可用 `LocalFree`/`HeapFree` 正常释放（此前返回静态/C 空指针会导致 `LocalFree` 触发 `STATUS_HEAP_CORRUPTION`，已修）。该 DLL 新增唯一静态导入 `ntdll.dll!RtlAllocateHeap`。
+- `src/usermode_desktop/shlwapi_user.c` → `nt10_shlwapi.dll`（3584 B，14 exports，sha256 前缀 `8fad30f7e04723ac`）：`PathMatchSpecW/A`、`PathIsRelativeW`、`PathFindFileNameW`、`PathRemoveFileSpecW`、`PathCombineW`、`PathAppendW`、`PathFileExistsW`(0)、`PathIsDirectoryW`(0)、`PathIsFileSpecW`、`StrCmpIW`、`StrCmpNIW`、`StrStrIW`、`StrStrW`。
+- `src/usermode_desktop/oleaut32_user.c` → `nt10_oleaut32.dll`（6656 B，31 exports，sha256 前缀 `b3f4a3765f1591eb`）：BSTR 池（`SysAllocStringLen/SysAllocString/SysAllocStringByteLen/SysFreeString/SysStringLen/SysStringByteLen/SysReAllocString/SysReAllocStringLen`，LIFO 回收）、`GetErrorInfo`(S_FALSE)/`SetErrorInfo`、SafeArray（`SafeArrayCreateVector/AllocDescriptorEx/AllocData/Destroy/GetDim/GetElemsize/GetVartype/GetLBound/GetUBound/PutElement/SetRecordInfo/GetRecordInfoFromTypeInfo`）、Variant（`VariantInit/VariantClear/VariantChangeType/VariantChangeTypeEx/VarCyFromDec`）、`CreateErrorInfo`/`LoadTypeLibEx`/`QueryPathOfRegTypeLib`/`LoadRegTypeLib`；`VT_I4` 等元素大小映射本轮已修正。
+- `src/usermode_desktop/ole32_user.c` → `nt10_ole32.dll`（5632 B，24 exports，sha256 前缀 `99ab6997d3d48852`）：`CoInitialize/CoInitializeEx/CoUninitialize`、`CoTaskMemAlloc/Realloc/Free`（16B 头存 size，LIFO）、`StringFromGUID2/CLSIDFromString/IIDFromString/CLSIDFromProgID`(CO_E_CLASSSTRING)、`ProgIDFromCLSID`(REGDB_E_CLASSNOTREG)、`CoCreateGuid`（RDTSC 种子 xorshift v4 GUID）、`CoCreateFreeThreadedMarshaler/CoRevokeInitializeSpy/CoRegisterInitializeSpy/CoGetContextToken/CoGetObjectContext/CoGetClassObject/CoUnmarshalInterface/CoMarshalInterface/CoGetMarshalSizeMax/CoReleaseMarshalData/CoWaitForMultipleHandles/CreateStreamOnHGlobal`（E_NOTIMPL/REGDB_E_CLASSNOTREG 诚实失败）。
+- 静态导入核验：coreclr 的 ole32/oleaut32/user32 静态导入 missing=[]（24/31/263 exports 全覆盖）；`nt10_user32.dll` 263、`nt10_gdi32.dll` 102、`nt10_win32u.dll` 1316 exports 仍通过 round30 回归。
+- 构建接入：`env/build_usermode_desktop.sh` 新增 `build_c_dll` 分支编译四个 DLL 并生成 export 计数校验；shell32 通过 `llvm-dlltool` 生成 `ntdll.dll!RtlAllocateHeap` 导入库；最新构建日志 `logs/build_usermode_round31_i.log`（`usermode desktop DLL build OK`）。
+- 模块包接入：`env/make_edge_pak.py` 把 `ole32/oleaut32/shell32/shlwapi` 指向上述自研 DLL（`build/compat/edge_modules.pak` 28 modules / 14,406,752 B）；新建 `env/make_powershell_pak.py` 生成 PowerShell 三包（`powershell_modules.pak` 20 个模块、`powershell_tree.pak`、`powershell_rootfs.pak`，均低于 UEFI 24 MiB 上限）。
+
+### 0.2 ring3 实测（新增探针 + Edge 回归）
+
+- 新建 `src/usermode_desktop/usermode_r3_test.c`（`r3_main`，复用 `win32u_r3_test_start.obj`）、`env/build_usermode_r3_extra.sh`、`env/run_qemu_usermode_extra.sh`；`r31_usermode_test.pak` 本轮因加入 ntdll 依赖变为 2,050,336 B（注意：`dist/usermode_desktop/r31_usermode_test.pak` 已含原版 ntdll + 四个自研 DLL）。
+- 探针覆盖：shlwapi 字符串/路径、shell32 文件夹路径与 **`CommandLineToArgvW` 真实 PEB 命令行解析（argc=3、argv[1]=="-c"、argv[2] 以 "imp" 开头）**、BSTR、SafeArray/Variant/TypeLib、ole32 COM init/CoTaskMem/GUID/CLSID/ProgID/CreateStreamOnHGlobal。
+- 最终结果 `logs/run_round31_um_r3_e.out` + `logs/qemu_r31um_serial.log`：`[r3] R31_UM_R3_PASS`、`PYTHON_ATTEMPT_EXIT status=0`、`R31_UM_R3_PASS`（exit_status=0）。
+- Edge 回归 `logs/run_round31_edge_c.out`：`[pack] mapped shell32/ole32/oleaut32/shlwapi @0x201b00000/...`，`python.exe SUMMARY: 269/269 resolved`，最终 `PYTHON_ATTEMPT_EXIT status=13`（与 round30 一致，未回归；先前 `status=3221226356 STATUS_HEAP_CORRUPTION` 是 CommandLineToArgvW 返回非堆指针被 LocalFree 导致，本轮改真实 heap 分配后恢复为 status=13）。
+
+### 0.3 PowerShell 7.4.6 真实启动尝试与精确失败根因
+
+- 在 `build/tool/powershell/zip/` 准备官方 PowerShell 7.4.6 win-x64 解压产物（`pwsh.exe` 272K、`hostfxr.dll` 343K、`hostpolicy.dll` 385K、`coreclr.dll` 4.9M、`clrjit.dll` 1.8M、`System.Private.CoreLib.dll` 13M、`System.Management.Automation.dll` 20M；`build/` 被 `.gitignore` 忽略），`env/run_qemu_powershell.sh` 将 `pwsh.exe` 放到 ESP `::/compat/python.exe` 并用专用三包启动 NT10。
+- 实测日志 `logs/run_round31_ps_c.out` / `logs/qemu_ps_serial.log`：
+  - pwsh.exe 静态导入 `118/118 resolved`；hostfxr `129/129`、hostpolicy `145/145`、coreclr `369/369`、clrjit `135/135` resolved；`[pack] mapped hostfxr/hostpolicy/coreclr/clrjit` 和 20+ 模块全部映射成功，powerShell 相关模块均被 NT10 loader 解析。
+  - pwsh apphost 实际执行后向控制台写出 **`Failed to resolve full path of the current executable []`**，随后 `NtTerminateProcess`，出现 `NT10_USER_EXCEPTION vector=14 rip=0x200063526`（ucrtbase base 0x200600000+0x63526）。
+  - **精确根因（只读分析 + 隔离 ring3 验证，未改共享文件）**：`pwsh.exe` apphost 在 RVA `0xb670` 循环调用 `GetModuleFileNameW(NULL, buf, 260)`；NT10 共享 `src/pe.c` 把 KERNEL32/KernelBase（含 api-ms alias）的 `GetModuleFileNameW` 重定向到 `0x7ff50000` 动态 trampoline（syscall `0x1F6`），而共享 `src/syscall.c` 的 `sys_dyn_get_module_filename(hmod, buf, size)` 只用 `pe_module_get(i, ...)` 找 `base == hmod`，**`hmod == NULL`（Windows 语义应取主可执行文件）永远匹配不到**，直接 return 0；隔离 ring3 测试确认 NT10 的 `ntdll!LdrGetDllFullName(0,&ustr)` 能返回 len=46 的 `C:\Python312\python.exe`，KernelBase IAT slot = ntdll!LdrGetDllFullName，但 KERNEL32 IAT slot（base 0x200200000 + RVA 0x824e0）被换成 `0x7FF50080` trampoline；即共享 loader 覆盖掉了正常 KernelBase 导出。
+  - 另见共享 `pe_load_dynamic_module` 对 CoreCLR 启动时动态 `LoadLibraryW("api-ms-win-core-synch-l1-2-0")` / `LoadLibraryW("api-ms-win-core-fibers-l1-1-1")` 一律打印 `API-SET contract -> NOT A LOADABLE FILE` 并失败（本轮日志重复出现多次）。
+  - **本 Agent 未越界修改**：`src/syscall.c`、`src/pe.c` 均属共享内核文件，不在本 Agent 允许修改文件清单内，因此 PowerShell 不能在本轮宣称已启动；需共享内核维护方修复 `sys_dyn_get_module_filename` 对 `hmod==0` 取主 exe（并返回正确完整路径），以及 `pe_load_dynamic_module` 支持 `api-ms-win-*` API-SET contract 映射；修复后下一阶段才会进入 hostfxr/hostpolicy/CoreCLR 托管运行时加载、TLS/线程/异常等验证。
+
+### 0.4 本轮诚实边界 / 待提交
+
+- 仍缺的用户态能力（本职责内）：`shell32` 的 ShellExecute 真正拉起进程需共享 CreateProcess；`SHGetKnownFolderPath` 仍 E_NOTIMPL；`ole32` 的 COM 类工厂/marshal 流仍是诚实失败；`shlwapi` 的 `PathFileExistsW`/`PathIsDirectoryW` 无文件系统后端返回 0；`nt10_user32`/`nt10_gdi32` 其余未实现导出/资源加载/DDE/菜单渲染等延续 round30 边界。
+- PowerShell 现阶段被共享 `src/pe.c`/`src/syscall.c` 卡住；本 Agent 只在自身文件中改了 CommandLineToArgvW 等不越界项。
+- 待提交文件（本轮未 commit/push）：新增 `src/usermode_desktop/{shell32_user.c,shlwapi_user.c,oleaut32_user.c,ole32_user.c,usermode_r3_test.c}`、`env/{build_usermode_r3_extra.sh,run_qemu_usermode_extra.sh,make_powershell_pak.py,run_qemu_powershell.sh}`、`dist/usermode_desktop/{nt10_shell32.dll,nt10_shlwapi.dll,nt10_oleaut32.dll,nt10_ole32.dll,nt10_*.lib,r31_usermode_test.pak}`、`build/usermode_desktop/usermode_r3_test.exe`（若纳入 dist 约定），修改 `env/{build_usermode_desktop.sh,make_edge_pak.py}`、`dist/usermode_desktop/nt10_{win32u,user32,gdi32}.dll`（重新构建产物）、`docs/HANDOFF_DESKTOP_USER_20270102.md`；日志 `logs/build_usermode_round31_i.log`、`logs/run_round31_um_r3_e.out`、`logs/run_round31_edge_c.out`、`logs/run_round31_ps_c.out`。建议提交信息：`NT10 usermode round31: shell32/shlwapi/oleaut32/ole32 DLLs, ring3 PASS, PowerShell apphost probe + shared loader diagnosis`。
+- 复现命令（round31）：
+```bash
+cd /home/user/Doubao/chats/38463205363599362/nt10/nt10
+./env/build_usermode_desktop.sh > logs/build_usermode_round31_i.log 2>&1
+./env/build_usermode_r3_extra.sh && ./env/run_qemu_usermode_extra.sh > logs/run_round31_um_r3_e.out 2>&1
+rm -f build/compat/edge_modules.pak && python3 env/make_edge_pak.py && ./env/run_qemu_edge.sh > logs/run_round31_edge_c.out 2>&1
+./env/run_qemu_powershell.sh > logs/run_round31_ps_c.out 2>&1
+```
+
+---
+
+## 0B. round30 本轮增量（历史留档，2027-01-02）
 
 用户要求：把自己职责边界（ring3 端到端测试，`nt10_win32u.dll` / `nt10_user32.dll` / `nt10_gdi32.dll` 在 ring3 实际执行）补完；继续对标原版 Windows 10 22H2 用户态、补齐 Edge 浏览器在本职责范围内的依赖；严禁任何兼容层，用 REA 反汇编原版并定向参考 ReactOS；交付桌面截图和中文交接文档。注意：Edge 完整启动仍被职责边界外的共享 loader/syscall 缺口卡住，本轮没有把它宣称为“已启动成功”。
 

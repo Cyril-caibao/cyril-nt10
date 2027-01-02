@@ -8,6 +8,8 @@
  * Everything is still drawn by the real kernel window manager, message queue,
  * GDI primitives and software compositor — no compatibility layer. */
 #include "nt10.h"
+
+extern int nt10_ros_win32ss_eng_muldiv(int a, int b, int c);
 #include "compat_abi.h"
 #ifndef NULL
 #define NULL ((void *)0)
@@ -422,8 +424,9 @@ static void ex_draw_win10_start_logo(u64 dc, u32 bg)
                     if (u >= 400 && u <= 464) continue;
                     /* horizontal pane gap: ~44%..54% of local outer height
                      * (~1.3px at 100%), top/bottom panes near-square */
-                    ys1 = ytop + (ybot - ytop) * 451 / 1024;
-                    ys2 = ytop + (ybot - ytop) * 553 / 1024;
+                    /* ReactOS GDI engine EngMulDiv (round 32 bridge) */
+                    ys1 = ytop + nt10_ros_win32ss_eng_muldiv(ybot - ytop, 451, 1024);
+                    ys2 = ytop + nt10_ros_win32ss_eng_muldiv(ybot - ytop, 553, 1024);
                     if (v >= ys1 && v <= ys2) continue;
                     cov++;
                 }

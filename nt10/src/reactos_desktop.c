@@ -30,6 +30,12 @@ static void ds_ascii_copy(char *dst, const char *src, u32 cap)
     while (src[i] && i + 1 < cap) { dst[i] = src[i]; i++; }
     dst[i] = 0;
 }
+
+extern u32 nt10_ros_win32ss_bridge_init(void);
+extern u32 nt10_ros_win32ss_bridge_status(void);
+extern u32 nt10_ros_win32ss_bridge_calls(void);
+extern int nt10_ros_win32ss_eng_muldiv(int a, int b, int c);
+
 void reactos_desktop_init(void)
 {
     UNICODE_STRING sn, dn;
@@ -54,6 +60,10 @@ void reactos_desktop_init(void)
                              NT10_DESKTOP_MISSING_USER |
                              NT10_DESKTOP_MISSING_EXPLORER;
     ds_ascii_copy(g_adapter.state, "adapted-not-installed", sizeof(g_adapter.state));
+    /* Round 32: the complete ReactOS win32ss tree is linked into NT10 and
+     * connected through a narrow bridge (NtGdiInit, EngMulDiv, FreeType).
+     * Existing adapter semantics stay unchanged for the legacy selftest. */
+    nt10_ros_win32ss_bridge_init();
 }
 EXPORT u32 reactos_desktop_state(void)
 {
@@ -95,6 +105,20 @@ EXPORT void reactos_desktop_stats(u32 *total, u32 *last_nr)
 {
     if (total) *total = g_desktop_syscalls;
     if (last_nr) *last_nr = g_desktop_last_nr;
+}
+
+EXPORT u32 reactos_desktop_reactos_bridge(void)
+{
+    if (!g_desktop_inited) reactos_desktop_init();
+    return nt10_ros_win32ss_bridge_status();
+}
+EXPORT u32 reactos_desktop_reactos_bridge_calls(void)
+{
+    return nt10_ros_win32ss_bridge_calls();
+}
+EXPORT int reactos_desktop_reactos_eng_muldiv(int a, int b, int c)
+{
+    return nt10_ros_win32ss_eng_muldiv(a, b, c);
 }
 EXPORT void *MmSessionGetWin32Callouts(void) { return NULL; }
 EXPORT u32 MmGetSessionId(void *proc) { (void)proc; return 0; }

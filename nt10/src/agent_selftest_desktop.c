@@ -21,6 +21,18 @@ int nt10_agent_selftest_desktop(void)
 {
     int fail = 0;
 
+    /* Round 32: verify ReactOS full win32ss bridge is live on NT10 kernel. */
+    {
+        extern u32 reactos_desktop_reactos_bridge(void);
+        extern int reactos_desktop_reactos_eng_muldiv(int, int, int);
+        u32 rb = reactos_desktop_reactos_bridge();
+        if ((rb & 0x07u) != 0x07u) fail++;
+        if (reactos_desktop_reactos_eng_muldiv(100, 3, 7) != 43) fail++;
+        /* NtGdiInit real win32u number 0x12e2 routes to ReactOS NtGdiInit. */
+        if ((u32)win32k_syscall_dispatch(0x12e2, 0, 0, 0, 0, 0, 0) != 1u) fail++;
+        kprintf("[agent-desktop] ReactOS win32ss bridge: status=0x%x (gdiInit+engMath%s) eng(100*3/7)=%d\n",
+                rb, (rb & 8u) ? "+freetype" : "", reactos_desktop_reactos_eng_muldiv(100, 3, 7));
+    }
     /* win32k_display_selftest is invoked by shared reactos_port_selftest(). */
     fail += win32k_input_selftest();
     fail += win32k_explorer_selftest();
