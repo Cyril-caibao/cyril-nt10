@@ -1,9 +1,58 @@
-# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round32 最终）
+# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round33 最终）
 
 > 接手对象：Agent-DesktopUser（桌面与部分用户态、Win32k USER/GDI 方向）
 > 仓库：`/home/user/Doubao/chats/38463205363599362/nt10`（分支 `cyril-nt10`，本轮在 `nt10/nt10/` 工作）
 > 原则：保留自研 NT10 私有 PE10 内核，**严禁 Wine / 任何兼容层 / ReactOS 整包替换**；只定向参考 ReactOS 源码并按 NT10 ABI 改造；不越界修改共享文件或他人文件。
-> 本轮 round32 已按用户“做完之后提交 GitHub”的明确指示提交并推送 GitHub `cyril-nt10`（提交记录即本轮 round32）；历史已推送基线为 round30 `16b833c3`。本文件最前面的 **0C round32** 是最终状态（round31 及其之前的 round30/29/28/27/26… 均保留为历史留档）。
+> 本轮 round33 在 round32 已推送 GitHub `cyril-nt10`（提交 `da1bfe9c`）之后继续推进：把 ReactOS FreeType 字体引擎从“只初始化”推进到**真实接管 NT10 GDI 文本绘制**，中文交接见下方 **0D round33**。历史已推送基线：round32 `da1bfe9c`、round30 `16b833c3`；round32 及之前记录保留为历史留档。
+
+---
+
+## 0D. round33 本轮增量（最终交付，2027-01-02）：ReactOS FreeType 真正接管 NT10 GDI 文本绘制
+
+用户要求：在 round32 已提交并推送 GitHub 后继续完善，把 ReactOS 在工作范围内的优势继续迁移到 NT10；保留自研私有 PE10 内核与启动链，严禁 Wine/任何兼容层，不越出桌面 / 部分用户态职责边界。round32 的 ReactOS FreeType 仅完成 `InitFontSupport()` 初始化，没有参与真实文字输出；本轮把“ReactOS FreeType 字体引擎”接入 NT10 自研 GDI 的文本绘制与度量链路，并把全桌面/窗口/控件文字切到真实 FreeType 抗锯齿字形（旧 1bpp 点阵字体保留为失败回退）。
+
+### 0D.1 本轮改了什么
+
+1. **内置 ASCII 子集 TrueType 字体**：用系统 Noto Sans Regular（SIL OFL 1.1）经 fontTools `pyftsubset` 生成 ASCII 32..126 子集（去除 hinting/布局等表，**7,956 B**），以 C 数组形式编入 `src/ros_win32ss/nt10_ros_font_ascii.c`；不额外占用启动磁盘。字体数据由 ReactOS 链接进来的 FreeType 直接解析，不经过任何兼容层或 GDI 兼容 DLL。
+2. **桥接口扩展** `src/ros_win32ss/nt10_ros_bridge.{c,h}`：新增
+   - `nt10_ros_win32ss_ft_glyph(codepoint, pixel_size, out)`：调用 FreeType `FT_New_Memory_Face` / `FT_Set_Pixel_Sizes` / `FT_Get_Char_Index` / `FT_Load_Glyph(..., FT_LOAD_RENDER)`，输出真实 8-bit 灰度覆盖率位图、`advance`、`ascender`、`left/top` 等度量；按 12px 与 24px（GDI 字体 2x 缩放）分别设置像素尺寸。
+   - `nt10_ros_font_ascii_ttf[]` 作为 ReactOS FreeType 的唯一内置字体源；失败/非 ASCII 时返回 0，由调用方回退旧点阵表。
+3. **NT10 自研 GDI 文本路径切换**（`src/win32k_gdi.c`）：
+   - `gdi_draw_text_clip()` 现在优先取 ReactOS FreeType 字形，按 `pen + ascender - top` 基线定位，逐像素用覆盖率做真实 alpha 混合（`gdi_blend_px`）写入 DC 的 DIB；`BK_OPAQUE` 背景清除、剪裁矩形、透明背景语义保持；FreeType 不可用或非 ASCII 自动回退原有 `nt10_font12_rows` 1bpp 点阵绘制。
+   - `gdi_dc_text_extent()` 与居中/右对齐预度量统一改用 FreeType `advance`（`gdi_char_adv`），避免文字度量与绘制错位；仍保留 `h_out=16*scale`、`cy_out=12*scale` 的既有行高语义。
+4. **构建与自检接入**：`env/agent_sources_desktop.txt` 登记 `ros_win32ss/nt10_ros_font_ascii`（`ros_win32ss` 条目 199 -> 200）；`src/agent_selftest_desktop.c` 新增 FreeType 'A' 12px 渲染断言并输出 `[agent-desktop] ReactOS FreeType glyph: ok=1 A 8x9 adv=8 asc=13`。
+5. **测试适配抗锯齿**：文字从 1bpp 纯色变成 FreeType 灰度覆盖后，`src/win32k_display.c` 非活动标题文字检查改为接受 `0x6d..0xff` 灰阶混合像素；`src/usermode_desktop/win32u_r3_test.c` 红/蓝文字计数改为检查红/蓝主导的抗锯齿像素（不再要求纯 `0xff0000`/`0x0000ff` 单色），其余断言原样保留，并重新编译 `r3_user32_test.pak`。
+
+### 0D.2 本轮实测结果（2027-01-02）
+
+- `./env/build_nt10.sh > logs/build_round33_full2.log 2>&1`：**EXIT=0**；`dist/nt10krnl.exe` **4,103,824 B**（`0x3E9E90`；仍低于共享 loader 有效上限 `0x3F0000`=4,128,768 B，余量 24,944 B），sha256 `9ec2edddcd14ea45d3ba61a0e2e846c841b1f313b6e6b1f5feb089f16116728b`；PDB sha256 `046afbac…`；`BOOTX64.EFI` sha256 `efc17587…`；`nt10krnl-esp.img` sha256 `437dc53f…`；PE10 对比：sections 33、exports 3335、reloc 12356、exception_functions 4273。
+- `./env/run_qemu_m1.sh > logs/run_round33_m1.out 2>&1`：**QEMU_M1_PASS / NT10_SELFTEST_PASS**，`[result] kernel selftest failures=0`；串口出现 `ReactOS FreeType glyph: ok=1 A 8x9 adv=8 asc=13` 与 `bridge: status=0xf (gdiInit+engMath+freetype) eng(100*3/7)=43`，`win32k-display` 及其他 win32k 自检全部 PASS。
+- `./src/usermode_desktop/run_desktop_shot.sh > logs/run_round33_shot.out 2>&1`：**DESKTOP_SHOT_PASS**，实时内核合成三张新图：
+  - `artifacts/nt10_desktop_round33_1.png`（桌面 + Notepad；sha256 `e0df48d6…`）
+  - `artifacts/nt10_desktop_round33_2.png`（开始菜单；sha256 `8775860d…`）
+  - `artifacts/nt10_desktop_round33_3.png`（File Explorer；sha256 `d6a5fc74…`）
+  画面中标题栏、菜单、Notepad 正文、开始菜单磁贴、任务栏和资源管理器文字均已变为 Noto Sans 抗锯齿 FreeType 字形；窗口几何、壁纸、任务栏、开始菜单布局不变。
+- `./env/build_usermode_desktop_r3.sh` + `./src/usermode_desktop/run_win32u_r3.sh > logs/run_round33_r3.out 2>&1`：**R3_USER32_PASS / WIN32U_R3_PASS**，`PYTHON_ATTEMPT_EXIT status=0`（ring3 完成文字绘制、GetPixel、GetTextExtentPoint32W、DrawTextW 等全部检查）。
+- Edge 探针回归 `./env/run_qemu_edge.sh > logs/run_round33_edge.out 2>&1`：`python.exe exit_status=13`，与 round32/round30 相同，没有新增回归；Edge 完整启动仍受职责边界外共享 loader/API-SET/syscall 缺口限制，本轮未宣称解决。
+
+### 0D.3 诚实边界（未完成，不拖到下一轮隐瞒）
+
+- **ReactOS 完整 USER/GDI 子系统初始化仍未在启动时接管**：与 round32 相同，`PsGetCurrentThreadWin32Thread`/`PsSetThreadWin32Thread`/`PsEstablishWin32Callouts`/`MmCreateSection`/`MmMapViewInSessionSpace` 等共享内核桩不在本 Agent 可改范围；因此本轮只把 ReactOS FreeType 引擎真实用于 NT10 自研 GDI 文本，未宣称 ReactOS `NtUser*` 窗口管理器已接管桌面。
+- **内置字体范围**：当前 FreeType 实际渲染的是内置 Noto Sans ASCII 32..126 子集（7,956 B），非 ASCII 字符仍走旧点阵/空白回退；若要完整多语言字体还需更大字体数据，受共享 loader 4MB 上限约束。FreeType 14 个可选格式模块仍未编入二进制（源码全保留，原因同 0C.4）。
+- **桌面视觉**：FreeType 字形与原 1bpp 点阵字形相比像素宽度/字重略有变化（实测全部布局与窗口尺寸未变，截图确认），但未与商业 Windows 10 22H2 的 Segoe UI 逐像素对齐；仍不做兼容层或整包替换。
+
+### 0D.4 本轮复现命令
+
+```bash
+cd /home/user/Doubao/chats/38463205363599362/nt10/nt10
+./env/build_nt10.sh > logs/build_round33_full2.log 2>&1
+./env/run_qemu_m1.sh > logs/run_round33_m1.out 2>&1
+./src/usermode_desktop/run_desktop_shot.sh > logs/run_round33_shot.out 2>&1
+python3 src/usermode_desktop/snap_to_png.py logs/qemu_desktop_shot_serial.log artifacts/nt10_desktop_round33
+./env/build_usermode_desktop_r3.sh
+./src/usermode_desktop/run_win32u_r3.sh > logs/run_round33_r3.out 2>&1
+./env/run_qemu_edge.sh > logs/run_round33_edge.out 2>&1
+```
 
 ---
 

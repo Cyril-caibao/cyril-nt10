@@ -733,12 +733,18 @@ int win32k_display_selftest(void)
     /* inactive caption stays white, inactive frame border turns gray */
     if (win32k_display_pixel(500 + 170, 300 + 4) != DISP_CAPTION_INACTIVE) ok = 0;
     if (win32k_display_pixel(500 + 0, 300 + 100) != DISP_FRAME_INACTIVE) ok = 0;
-    /* inactive title text is gray in the caption near the left icon */
+    /* inactive title text is gray in the caption near the left icon.
+     * Round 33 renders title text through ReactOS FreeType with 8-bit
+     * antialias coverage, so accept any blended gray between the 0x6d text
+     * color and the white caption background instead of only the pure color. */
     {
         int found = 0, xx, yy;
         for (yy = 300 + 7; yy < 300 + 25 && !found; yy++)
-            for (xx = 500 + 32; xx < 500 + 200; xx++)
-                if (win32k_display_pixel(xx, yy) == 0x006d6d6du) { found = 1; break; }
+            for (xx = 500 + 32; xx < 500 + 200; xx++) {
+                u32 c = win32k_display_pixel(xx, yy);
+                u32 r = (c >> 16) & 0xffu, g = (c >> 8) & 0xffu, b = c & 0xffu;
+                if (r == g && g == b && r >= 0x50u && r < 0xe0u) { found = 1; break; }
+            }
         if (!found) ok = 0;
     }
     win32k_display_detach_window(hwnd);

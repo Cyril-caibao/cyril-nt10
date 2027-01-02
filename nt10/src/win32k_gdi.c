@@ -8,6 +8,7 @@
  */
 #include "nt10.h"
 #include "compat_abi.h"
+#include "ros_win32ss/nt10_ros_bridge.h"
 #ifndef NULL
 #define NULL ((void *)0)
 #endif
@@ -1126,6 +1127,29 @@ static u32 gdi_font_scale(u32 hdc)
     return h >= 24 ? 2 : 1;
 }
 
+/* Round 33: ReactOS FreeType glyph advance with old bitmap table fallback. */
+static u32 gdi_char_adv(u32 scale, u8 ch)
+{
+    nt10_ros_ft_glyph_t fg;
+    if (ch < 32 || ch >= 127) ch = ' ';
+    if (nt10_ros_win32ss_ft_glyph((unsigned int)ch, (int)(12u * scale), &fg) &&
+        fg.advance > 0)
+        return (u32)fg.advance;
+    return (u32)nt10_font12_adv[ch - 32] * scale;
+}
+
+static u32 gdi_blend_px(u32 bg, u32 fg, u32 cov)
+{
+    u32 ia, r, g, bl;
+    if (cov >= 255) return fg;
+    if (!cov) return bg;
+    ia = 255u - cov;
+    r = ((((fg >> 16) & 0xffu) * cov + (((bg >> 16) & 0xffu) * ia) + 127u) / 255u);
+    g = ((((fg >> 8) & 0xffu) * cov + (((bg >> 8) & 0xffu) * ia) + 127u) / 255u);
+    bl = (((fg & 0xffu) * cov + ((bg & 0xffu) * ia) + 127u) / 255u);
+    return (r << 16) | (g << 8) | bl;
+}
+
 static void gdi_draw_text_clip(u64 hdc, i32 x, i32 y, const char *text, u32 count,
                                i32 cl, i32 ct, i32 cr, i32 cb)
 {
@@ -1147,26 +1171,26 @@ static void gdi_draw_text_clip(u64 hdc, i32 x, i32 y, const char *text, u32 coun
     pen_y += g_dc[di].org_y;
     if ((g_dc[di].text_align & TA_CENTER) == TA_CENTER) {
         i32 tw = 0;
-        for (ci = 0; ci < n; ci++) {
-            u8 ch = (u8)text[ci];
-            if (ch >= 32 && ch < 127) tw += (i32)nt10_font12_adv[ch - 32] * (i32)scale;
-        }
+        for (ci = 0; ci < n; ci++)
+            tw += (i32)gdi_char_adv(scale, (u8)text[ci]);
         pen_x -= tw / 2;
     } else if (g_dc[di].text_align & TA_RIGHT) {
         i32 tw = 0;
-        for (ci = 0; ci < n; ci++) {
-            u8 ch = (u8)text[ci];
-            if (ch >= 32 && ch < 127) tw += (i32)nt10_font12_adv[ch - 32] * (i32)scale;
-        }
+        for (ci = 0; ci < n; ci++)
+            tw += (i32)gdi_char_adv(scale, (u8)text[ci]);
         pen_x -= tw;
     }
     for (ci = 0; ci < n; ci++) {
         u8 ch = (u8)text[ci];
         u32 gi, adv, row, bit, px, py, scx, scy;
         i32 lastx, lasty;
+        nt10_ros_ft_glyph_t fg;
+        int ft_ok;
         if (ch < 32 || ch >= 127) ch = ' ';
         gi = ch - 32;
-        adv = (u32)nt10_font12_adv[gi] * scale;
+        ft_ok = nt10_ros_win32ss_ft_glyph((unsigned int)ch, (int)(12u * scale), &fg);
+        if (ft_ok && fg.advance <= 0) ft_ok = 0;
+        adv = ft_ok ? (u32)fg.advance : (u32)nt10_font12_adv[gi] * scale;
         if (bk_mode == BK_OPAQUE) {
             for (scy = 0; scy < 16 * scale; scy++) {
                 py = (u32)(pen_y + (i32)scy);
@@ -1178,20 +1202,41 @@ static void gdi_draw_text_clip(u64 hdc, i32 x, i32 y, const char *text, u32 coun
                 }
             }
         }
-        for (row = 0; row < 16; row++) {
-            u16 mask = nt10_font12_rows[gi][row];
-            if (!mask) continue;
-            for (scy = 0; scy < scale; scy++) {
-                py = (u32)(pen_y + (i32)(row * scale + scy));
-                if ((i32)py < ct || (i32)py >= cb || py >= (u32)b->height) continue;
-                for (bit = 0; bit < 16; bit++) {
-                    if (!((mask >> bit) & 1)) continue;
-                    lastx = pen_x + (i32)(bit * scale);
-                    lasty = (i32)py;
-                    for (scx = 0; scx < scale; scx++) {
-                        px = (u32)(lastx + (i32)scx);
-                        if ((i32)px < cl || (i32)px >= cr || px >= (u32)b->width) continue;
-                        put_px(b, (i32)px, lasty, text_color);
+        if (ft_ok) {
+            i32 gx0 = pen_x + fg.left;
+            i32 gy0 = pen_y + fg.ascender - fg.top;
+            i32 stride = fg.pitch;
+            for (row = 0; row < (u32)fg.height; row++) {
+                const u8 *rp = stride >= 0 ? fg.buffer + (u32)row * (u32)stride
+                                           : fg.buffer + (u32)(fg.height - 1 - (int)row) * (u32)(-stride);
+                for (bit = 0; bit < (u32)fg.width; bit++) {
+                    u32 cov = rp[bit];
+                    u32 c;
+                    if (!cov) continue;
+                    px = (u32)(gx0 + (i32)bit);
+                    py = (u32)(gy0 + (i32)row);
+                    if ((i32)px < cl || (i32)px >= cr || (i32)py < ct || (i32)py >= cb ||
+                        px >= (u32)b->width || py >= (u32)b->height) continue;
+                    c = gdi_blend_px(get_px(b, (i32)px, (i32)py), text_color, cov);
+                    put_px(b, (i32)px, (i32)py, c);
+                }
+            }
+        } else {
+            for (row = 0; row < 16; row++) {
+                u16 mask = nt10_font12_rows[gi][row];
+                if (!mask) continue;
+                for (scy = 0; scy < scale; scy++) {
+                    py = (u32)(pen_y + (i32)(row * scale + scy));
+                    if ((i32)py < ct || (i32)py >= cb || py >= (u32)b->height) continue;
+                    for (bit = 0; bit < 16; bit++) {
+                        if (!((mask >> bit) & 1)) continue;
+                        lastx = pen_x + (i32)(bit * scale);
+                        lasty = (i32)py;
+                        for (scx = 0; scx < scale; scx++) {
+                            px = (u32)(lastx + (i32)scx);
+                            if ((i32)px < cl || (i32)px >= cr || px >= (u32)b->width) continue;
+                            put_px(b, (i32)px, lasty, text_color);
+                        }
                     }
                 }
             }
@@ -1247,11 +1292,8 @@ i32 gdi_dc_text_extent(u64 hdc, const char *text, u32 count, i32 *h_out, i32 *cy
     u32 n = gdi_str_count(text, count), si;
     u32 scale = gdi_font_scale(hdc);
     i32 w = 0;
-    for (si = 0; si < n; si++) {
-        u8 ch = (u8)text[si];
-        if (ch < 32 || ch >= 127) ch = ' ';
-        w += (i32)nt10_font12_adv[ch - 32] * (i32)scale;
-    }
+    for (si = 0; si < n; si++)
+        w += (i32)gdi_char_adv(scale, (u8)text[si]);
     if (h_out) *h_out = 16 * (i32)scale;
     if (cy_out) *cy_out = 12 * (i32)scale;
     return w;

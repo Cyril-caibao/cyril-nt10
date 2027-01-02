@@ -9,6 +9,7 @@ desktop_font12
 desktop_wallpaper_win10
 # Round 32: complete ReactOS win32ss tree (160 wrappers) + FreeType core (28) + DIB gen (3) + C++ brush port + CRT/math adapter + bridge
 ros_win32ss/nt10_ros_bridge
+ros_win32ss/nt10_ros_font_ascii
 ros_win32ss/brush_port
 ros_win32ss/ft_reactos_win32ss_full__freetype_builds_windows_ftdebug_c
 ros_win32ss/ft_reactos_win32ss_full__freetype_src_base_ftbase_c

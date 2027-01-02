@@ -3,7 +3,7 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 4094096
+loader: nt10krnl.exe bytes = 4103824
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
@@ -12,7 +12,7 @@ loader: AddressOfEntryPoint= 0x00000000000024fa
 loader: ImageBase          = 0x0000000140000000
 loader: SectionAlignment   = 0x0000000000001000
 loader: FileAlignment      = 0x0000000000000200
-loader: SizeOfImage        = 0x0000000000c84000
+loader: SizeOfImage        = 0x0000000000c87000
 loader: SizeOfHeaders      = 0x0000000000000800
 loader: Subsystem          = 0x0000000000000001
 loader: DllCharacteristics = 0x0000000000004160
@@ -20,9 +20,9 @@ loader: OS version         = 10
 loader: Image version      = 10
 loader: Subsystem version  = 10
 loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
-loader: .reloc RVA/size    = 0x000062f8007cc000
-loader: allocated image    = 0x000000001d222000
-loader: reloc delta        = 0xfffffffedd222000
+loader: .reloc RVA/size    = 0x000062f8007cf000
+loader: allocated image    = 0x000000001d21f000
+loader: reloc delta        = 0xfffffffedd21f000
 loader: relocations applied= 12307
 loader: compat python.exe bytes = 17920
 loader: compat java.exe bytes = 60120
@@ -34,17 +34,17 @@ loader: compat python312._pth bytes = 80
 loader: compat locale.nls bytes = 795254
 loader: compat python_mode.flag bytes = 1
 loader: ExitBootServices OK, map_size=0x00000000000017a0 desc_size=0x0000000000000030 version=0x0000000000000001
-loader: jumping to entry 0x000000001d2244fa
+loader: jumping to entry 0x000000001d2214fa
 
 ============================================================
  NT10 KERNEL M1 selftest : KiSystemStartup reached
 ============================================================
-[boot] base=0x1d222000 pe_base=0x140000000 delta=0xfffffffedd222000 image=0xc84000
+[boot] base=0x1d21f000 pe_base=0x140000000 delta=0xfffffffedd21f000 image=0xc87000
 [boot] CPU=AuthenticAMD ABI=10.0 (build 19045)
 [boot] relocation self-test=PASS
 
 [arch] initializing GDT/TSS/IDT/PIC/PIT...
-[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d2245a3 FMASK=0x700
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d2215a3 FMASK=0x700
 
 [sched] initializing kernel threads (main/idle + per-thread stacks)...
 [cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
@@ -58,11 +58,11 @@ loader: jumping to entry 0x000000001d2244fa
 
 [mm] initializing PMM/VMM/heap...
 [mm] PMM: UEFI map entries=126, conventional ranges=8 (324 MiB)
-[mm] PMM: managed free=82805 pages (323 MiB), kernel [0x1d222000..0x1dea6000)
-[test] PMM alloc/free/contiguous-4 : PASS - free=82805 pages, alloc4=0x101000, count-restored=yes
+[mm] PMM: managed free=82802 pages (323 MiB), kernel [0x1d21f000..0x1dea6000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=82802 pages, alloc4=0x101000, count-restored=yes
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
-[mm] VMM: direct-map alias check @0x1d222000: low=0x100785a4d high=0x100785a4d -> PASS
+[mm] VMM: direct-map alias check @0x1d21f000: low=0x100785a4d high=0x100785a4d -> PASS
 [test] VMM 47-bit user cage reserve/commit/release : PASS - reserve 32GiB=yes commit2pages=yes release-unmaps=yes reserve16GiB=yes
 
 [heap] initializing kernel heap...
@@ -75,7 +75,7 @@ loader: jumping to entry 0x000000001d2244fa
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6597713/6660847 main=11026176 stacks=1d6126d0/1d6166d0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6565476/6649232 main=10946816 stacks=1d6126d0/1d6166d0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -140,6 +140,7 @@ loader: jumping to entry 0x000000001d2244fa
 [reactos-port] I/O core (IRP/device/symlink/timer) : PASS
 [reactos-port] RAMFS + IoCreateFile/read/write/query/volume/ioctl/share : PASS
 [reactos-port] I/O queues + device stacks + IRP builders : PASS
+[agent-desktop] ReactOS FreeType glyph: ok=1 A 8x9 adv=8 asc=13
 [agent-desktop] ReactOS win32ss bridge: status=0xf (gdiInit+engMath+freetype) eng(100*3/7)=43
 [win32k-input] cursor/button routing + caption NC close/minimize + WM_SYSCOMMAND + focus key/char + capture : PASS
 [win32k-explorer] Win10 wallpaper/RecycleBin + taskbar/search/tray + StartMenu tiles + Win10 Notepad/caption + task buttons : PASS
@@ -147,7 +148,7 @@ loader: jumping to entry 0x000000001d2244fa
 [agent-desktop] Win32k USER/GDI display/input/explorer/syscall selftests fail=0, online syscall hook=installed
 
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=7824 base=0x1d222000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=7826 base=0x1d21f000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 
@@ -212,7 +213,7 @@ loader: jumping to entry 0x000000001d2244fa
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 [ps] cmdline.txt absent -> built-in python command
 
-[result] kernel selftest failures=0 total_ticks=143
+[result] kernel selftest failures=0 total_ticks=144
 
 [python] boot flag set: attempting original python.exe entry
 [python] RtlCreateHeap not resolved
@@ -6433,8 +6434,8 @@ loader: jumping to entry 0x000000001d2244fa
 [r3] WIN32U_R3_PASS
 [syscall] NtDisplayString (#0xDC) handled: ustr=0x7001f830 len=30
 [sys-trace] nr=0x2c stage=0
-[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=0, ticks_while_CPL3=38
+[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=0, ticks_while_CPL3=20
   dllmain ret: kb=0 ucrt=0 bcrypt=0 vcrt=0 vcrt1=0 py=0
   user stack trace (from rsp=0x7001f848):
-    [rsp+0x0] python.exe+0x3710 (0x180003710)
+    [rsp+0x0] python.exe+0x3789 (0x180003789)
 PYTHON_ATTEMPT_EXIT status=0

@@ -1,4 +1,5 @@
 #include "nt10.h"
+#include "ros_win32ss/nt10_ros_bridge.h"
 /* agent_selftest_desktop.c — dedicated hook for Agent-DesktopUser.
  * Only this file is edited by Agent-DesktopUser to register new Win32k USER/GDI/
  * display/explorer/user-mode selftests.  Return number of failed selftests (0=all PASS).
@@ -30,6 +31,15 @@ int nt10_agent_selftest_desktop(void)
         if (reactos_desktop_reactos_eng_muldiv(100, 3, 7) != 43) fail++;
         /* NtGdiInit real win32u number 0x12e2 routes to ReactOS NtGdiInit. */
         if ((u32)win32k_syscall_dispatch(0x12e2, 0, 0, 0, 0, 0, 0) != 1u) fail++;
+        /* Round 33: ReactOS FreeType rasterizes embedded font glyphs for GDI. */
+        {
+            nt10_ros_ft_glyph_t fg;
+            int fok = nt10_ros_win32ss_ft_glyph((unsigned int)'A', 12, &fg);
+            if (!fok || fg.width < 4 || fg.height < 6 || fg.advance < 4 || !fg.buffer)
+                fail++;
+            kprintf("[agent-desktop] ReactOS FreeType glyph: ok=%d A %dx%d adv=%d asc=%d\n",
+                    fok, fg.width, fg.height, fg.advance, fg.ascender);
+        }
         kprintf("[agent-desktop] ReactOS win32ss bridge: status=0x%x (gdiInit+engMath%s) eng(100*3/7)=%d\n",
                 rb, (rb & 8u) ? "+freetype" : "", reactos_desktop_reactos_eng_muldiv(100, 3, 7));
     }

@@ -498,8 +498,11 @@ int r3_main(void)
         if (TextOutW(mdc, 2, 2, s_hello, 5) != 1) fail(139);
         redcnt = 0;
         for (yy = 0; yy < 20; yy++)
-            for (xx = 0; xx < 80; xx++)
-                if (GetPixel(mdc, xx, yy) == 0x00ff0000u) redcnt++;
+            for (xx = 0; xx < 80; xx++) {
+                u32 c = GetPixel(mdc, xx, yy);
+                if (((c >> 16) & 0xffu) >= 0xc0u && ((c >> 8) & 0xffu) <= 0x90u && (c & 0xffu) <= 0x90u)
+                    redcnt++;
+            }
         if (redcnt < 10) fail(140);
         if (GetTextExtentPoint32W(mdc, s_hello, 5, &sz) != 1) fail(141);
         if (sz.cx <= 0 || sz.cx > 100 || sz.cy <= 0) fail(142);
@@ -513,8 +516,11 @@ int r3_main(void)
         if (GetPixel(mdc, 99, 15) != 0x0000ff00u) fail(145);
         bluecnt = 0;
         for (yy = 0; yy < 16; yy++)
-            for (xx = 40; xx < 100; xx++)
-                if (GetPixel(mdc, xx, yy) == 0x000000ffu) bluecnt++;
+            for (xx = 40; xx < 100; xx++) {
+                u32 c = GetPixel(mdc, xx, yy);
+                if ((c & 0xffu) >= 0xc0u && ((c >> 16) & 0xffu) <= 0x90u && ((c >> 8) & 0xffu) <= 0x90u)
+                    bluecnt++;
+            }
         if (bluecnt < 5) fail(146);
 
         SetBkColor(mdc, 0x00ffffffu);
@@ -529,8 +535,11 @@ int r3_main(void)
         if (ret <= 0) fail(150);
         redcnt = 0;
         for (yy = 24; yy < 56; yy++)
-            for (xx = 4; xx < 110; xx++)
-                if (GetPixel(mdc, xx, yy) == 0x00ff0000u) redcnt++;
+            for (xx = 4; xx < 110; xx++) {
+                u32 c = GetPixel(mdc, xx, yy);
+                if (((c >> 16) & 0xffu) >= 0xc0u && ((c >> 8) & 0xffu) <= 0x90u && (c & 0xffu) <= 0x90u)
+                    redcnt++;
+            }
         if (redcnt < 10) fail(151);
         rct.left = 0; rct.top = 20; rct.right = 35; rct.bottom = 64;
         ret = DrawTextW(mdc, s_hello_world, 11, &rct, 0x0010u /* DT_WORDBREAK */);
