@@ -1,0 +1,81 @@
+QEMU exit=1 (isa-debug-exit status=0)
+[ps] TLS[3] msedge_elf.dll idxva=0x20146dbe8 raw=704 zero=140737488355328 block=0x7e003000
+[ps] TLS[4] msedge.dll idxva=0x217c949e0 raw=2024 zero=140737488355328 block=0x7e004000
+[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (5 static TLS modules)
+[ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
+[ps] heap manager globals: lock=0x20016ace0 processHeaps=0x20016ad40
+[ps] environment block @0x7ff92400 (1014 bytes)
+[ps] CommandLine len=94 text="C:\compat\msedge.exe" --no-sandbox about:blank
+[ps] KernelBase GetCommandLineW=0x7ff90c00 A=0x7ff91400
+[ps] ProcessParameters=0x7ff90000 (image=C:\compat\msedge.exe cmd="C:\compat\msedge.exe" --no-sandbox about:blank curdir=C:\compat)
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x1800e97c0
+[fs] CreateFile "\??\C:\compat\159.0.4402.78\msedge.dll" -> NOT FOUND
+[fs] CreateFile "\??\C:\compat\msedge.dll" -> NOT FOUND
+[dynload] LoadLibraryW("C:\compat\msedge.dll") rip=0x7ff5000a ret=0x180079729
+[dynload] LoadLibraryW("C:\compat\msedge.dll") -> 0x202500000
+[dynload] GetProcAddress(0x202500000, "ChromeMain") -> 0x2039c5470 OK
+[dynload] GetModuleFileNameW(0x202500000) -> "C:\compat\msedge.dll" (20 chars)
+[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=37, ticks_while_CPL3=30
+    [rsp+0x30] msedge.dll+0x1fef3c0 (0x2044ef3c0)
+    [rsp+0x68] msedge.dll+0x10955f40 (0x212e55f40)
+    [rsp+0xa0] msedge.dll+0x339a007 (0x20589a007)
+    [rsp+0xd0] msedge.dll+0x8d4a86c (0x20b24a86c)
+    [rsp+0xe0] msedge.dll+0x1586aa00 (0x217d6aa00)
+    [rsp+0x108] msedge.dll+0x122a89d8 (0x2147a89d8)
+    [rsp+0x118] msedge.dll+0x12548330 (0x214a48330)
+    [rsp+0x120] msedge.dll+0x11d55e90 (0x214255e90)
+    [rsp+0x128] msedge.dll+0x15820bd0 (0x217d20bd0)
+    [rsp+0x188] msedge.dll+0x11f84d00 (0x214484d00)
+    [rsp+0x1b8] msedge.dll+0x15820bd0 (0x217d20bd0)
+    [rsp+0x228] msedge.dll+0x1357fb78 (0x215a7fb78)
+    [rsp+0x248] msedge.dll+0x29ee120 (0x204eee120)
+    [rsp+0x258] msedge.dll+0x0 (0x202500000)
+    [rsp+0x280] msedge.dll+0x1357fb48 (0x215a7fb48)
+    [rsp+0x2a0] msedge.dll+0x14c52fb (0x2039c52fb)
+    [rsp+0x2c0] msedge.dll+0x2b6aaf (0x2027b6aaf)
+    [rsp+0x2d0] msedge.dll+0x14c5231 (0x2039c5231)
+    [rsp+0x300] msedge.dll+0x13c97170 (0x216197170)
+    [rsp+0x330] msedge.dll+0x2b6aaf (0x2027b6aaf)
+    [rsp+0x350] msedge.dll+0x13c97170 (0x216197170)
+    [rsp+0x380] msedge.dll+0x2b6aaf (0x2027b6aaf)
+    [rsp+0x3b0] msedge.dll+0x13c97170 (0x216197170)
+    [rsp+0x3e0] msedge.dll+0x2b6aaf (0x2027b6aaf)
+    [rsp+0x420] msedge.dll+0x13c97170 (0x216197170)
+    [rsp+0x460] msedge.dll+0x13c97170 (0x216197170)
+    [rsp+0x490] msedge.dll+0x2b6aaf (0x2027b6aaf)
+    [rsp+0x4d0] msedge.dll+0x14c51bc (0x2039c51bc)
+    [rsp+0x4f0] msedge.dll+0x32ca10e (0x2057ca10e)
+    [rsp+0x520] msedge.dll+0x14c5159 (0x2039c5159)
+    [rsp+0x540] msedge.dll+0x32ca10e (0x2057ca10e)
+    [rsp+0x570] msedge.dll+0x1bec572 (0x2040ec572)
+    [rsp+0x5b0] msedge.dll+0x14d6089 (0x2039d6089)
+    [rsp+0x5c0] msedge.dll+0x14d45ec (0x2039d45ec)
+    [rsp+0x5e0] msedge.dll+0x13c97170 (0x216197170)
+    [rsp+0x5f0] msedge.dll+0x11f5790 (0x2036f5790)
+    [rsp+0x5f8] msedge.dll+0x11f5810 (0x2036f5810)
+    [rsp+0x610] msedge.dll+0x2b0100 (0x2027b0100)
+    [rsp+0x620] msedge.dll+0x11f5790 (0x2036f5790)
+    [rsp+0x628] msedge.dll+0x11f5810 (0x2036f5810)
+    [rsp+0x658] msedge.dll+0x11f5790 (0x2036f5790)
+    [rsp+0x660] msedge.dll+0x11f5810 (0x2036f5810)
+    [rsp+0x6a0] msedge.dll+0x14d37de (0x2039d37de)
+    [rsp+0x6c0] msedge.dll+0x14d391a (0x2039d391a)
+    [rsp+0x720] msedge.dll+0x14d304d (0x2039d304d)
+    [rsp+0x7a0] msedge.dll+0x296539 (0x202796539)
+    [rsp+0x7c0] msedge.dll+0x13c97170 (0x216197170)
+    [rsp+0x7f0] msedge.dll+0x2b6aaf (0x2027b6aaf)
+    [rsp+0x850] msedge.dll+0x12957518 (0x214e57518)
+    [rsp+0x860] msedge.dll+0x14c6575 (0x2039c6575)
+    [rsp+0x880] msedge.dll+0x1465f91 (0x203965f91)
+    [rsp+0x900] msedge.dll+0x1255e630 (0x214a5e630)
+    [rsp+0x910] msedge.dll+0x1076157 (0x203576157)
+    [rsp+0x9a8] msedge.dll+0x12957518 (0x214e57518)
+    [rsp+0x9b0] msedge.dll+0x14c5ea9 (0x2039c5ea9)
+    [rsp+0x9d0] msedge.dll+0x13c97170 (0x216197170)
+    [rsp+0xa00] msedge.dll+0x2b6aaf (0x2027b6aaf)
+    [rsp+0xa60] msedge.dll+0x32ca100 (0x2057ca100)
+    [rsp+0xa90] msedge.dll+0x14c5c72 (0x2039c5c72)
+    [rsp+0xac0] msedge.dll+0x14c5c33 (0x2039c5c33)
+    [rsp+0xb28] msedge.dll+0x12e96400 (0x215396400)

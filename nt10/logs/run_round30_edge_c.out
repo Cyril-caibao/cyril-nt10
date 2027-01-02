@@ -1,0 +1,61 @@
+QEMU exit=1 (isa-debug-exit status=0)
+[imports] oleaut32.dll : no import directory
+[imports] version.dll : no import directory
+[imports] dbghelp.dll : no import directory
+[imports] winmm.dll : no import directory
+[imports] shell32.dll : no import directory
+[imports] shlwapi.dll : no import directory
+[imports] userenv.dll : no import directory
+[imports] api-ms-win-core-winrt-error-l1-1-1.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] api-ms-win-core-winrt-error-l1-1-1.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] api-ms-win-core-winrt-error-l1-1-1.dll DELAY_IMPORTS: total=184 resolved=34 stub=150
+[imports] api-ms-win-core-winrt-l1-1-0.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] api-ms-win-core-winrt-l1-1-0.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] api-ms-win-core-winrt-l1-1-0.dll DELAY_IMPORTS: total=184 resolved=34 stub=150
+[imports] api-ms-win-core-winrt-string-l1-1-0.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] api-ms-win-core-winrt-string-l1-1-0.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] api-ms-win-core-winrt-string-l1-1-0.dll DELAY_IMPORTS: total=184 resolved=34 stub=150
+[imports] api-ms-win-core-synch-l1-2-0.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] api-ms-win-core-synch-l1-2-0.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] api-ms-win-core-synch-l1-2-0.dll DELAY_IMPORTS: total=184 resolved=34 stub=150
+[imports] bcryptprimitives.dll : no import directory
+[imports] BIND_ALL: attempted 28 additional modules (quiet mode)
+[imports]   msedge_elf.dll [loaded -> msedge_elf.dll] : 7/7 resolved
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 259/259 resolved
+[imports]   ntdll.dll [loaded -> ntdll.dll] : 3/3 resolved
+[imports] python.exe SUMMARY: dlls=3 present=3 missing=0 | funcs=269 resolved=269 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports]   delay ADVAPI32.dll -> ADVAPI32.dll : target=found
+[imports]   delay dbghelp.dll -> dbghelp.dll : target=found
+[imports]   delay SHELL32.dll -> SHELL32.dll : target=found
+[imports]   delay wer.dll -> wer.dll : target=missing
+[imports]   delay USER32.dll -> USER32.dll : target=found
+[imports]   delay api-ms-win-core-winrt-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay api-ms-win-shcore-scaling-l1-1-1.dll -> KernelBase.dll : target=found
+[imports]   delay api-ms-win-core-winrt-string-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay ole32.dll -> ole32.dll : target=found
+[imports]   delay WINMM.dll -> WINMM.dll : target=found
+[imports]   delay USERENV.dll -> USERENV.dll : target=found
+[imports]   delay SHLWAPI.dll -> SHLWAPI.dll : target=found
+[imports]   delay VERSION.dll -> VERSION.dll : target=found
+[imports]   delay WINHTTP.dll -> WINHTTP.dll : target=missing
+[imports]   delay api-ms-win-core-synch-l1-2-0.dll -> KernelBase.dll : target=found
+[imports]   delay api-ms-win-power-base-l1-1-0.dll -> KernelBase.dll : target=found
+[imports] python.exe DELAY_IMPORTS: total=158 resolved=118 stub=40
+[imports] python312.dll : NOT_REGISTERED
+[dll] loader hooks provided by pe.c dynamic trampolines (merged)
+[python] boot flag set: attempting original python.exe entry
+[python] calling ntdll RtlCreateHeap @ 0x20000a8b0
+[python] RtlCreateHeap stub bytes=127
+[python] seeded KernelBase gAnsiCodePage/gOemCodePage = 65001
+[python] seeded ntdll FLS list head @0x20016d338
+[python] init KernelBase.dll: DllMain @ 0x2003167b0 (base 0x200300000)
+[python] init ucrtbase.dll: DllMain @ 0x200616110 (base 0x200600000)
+[python] init bcrypt.dll: DllMain @ 0x200808690 (base 0x200800000)
+[python] init VCRUNTIME140.dll: DllMain @ 0x20100f690 (base 0x201000000)
+[python] init VCRUNTIME140_1.dll: DllMain @ 0x2011040a0 (base 0x201100000)
+[python] init module missing: python312.dll
+[python] post-init msedge_elf.dll: DllMain @ 0x20132cf20 (base 0x201200000)
+[python] patched BCryptGenRandom IAT -> RNG stub @0x70030e00 (slots=0)
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x1800e97c0
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=13, ticks_while_CPL3=10

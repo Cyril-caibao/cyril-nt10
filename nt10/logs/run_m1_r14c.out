@@ -1,0 +1,84 @@
+qemu exit=5 (isa-debug-exit success code 0 -> qemu rc=1)
+--------------- serial log (tail) ---------------
+[pack] mapped USER32.dll @0x200900000 image=0x19d000 relocs=507
+[pack] mapped rpcrt4.dll @0x200b00000 image=0x126000 relocs=2973
+[pack] mapped sechost.dll @0x200d00000 image=0x9c000 relocs=2551
+[pack] mapped msvcrt.dll @0x200e00000 image=0x9e000 relocs=573
+[pack] mapped VCRUNTIME140.dll @0x200f00000 image=0x1e000 relocs=196
+[pack] mapped VCRUNTIME140_1.dll @0x201000000 image=0xc000 relocs=147
+[pack] mapped python3.dll @0x201100000 image=0xf000 relocs=0
+[compat] --- kernel PE export lookup + import binding probe ---
+[imports] delay-fallback stub @0x7ff60000
+[imports] ntdll.dll : no import directory
+[imports] dynamic loader trampolines @0x7ff50000 (7 syscalls 0x1F0-0x1F8)
+[imports] KERNEL32.dll SUMMARY: dlls=96 present=96 missing=0 | funcs=1262 resolved=1262 missing=0
+[imports] KERNEL32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] KERNEL32.dll DELAY_IMPORTS: total=11 resolved=10 stub=1
+[imports] KernelBase.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] KernelBase.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] KernelBase.dll DELAY_IMPORTS: total=184 resolved=36 stub=148
+[imports] ucrtbase.dll SUMMARY: dlls=25 present=25 missing=0 | funcs=135 resolved=135 missing=0
+[imports] ucrtbase.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] ADVAPI32.dll SUMMARY: dlls=34 present=34 missing=0 | funcs=633 resolved=633 missing=0
+[imports] ADVAPI32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] ADVAPI32.dll DELAY_IMPORTS: total=129 resolved=68 stub=61
+[imports] bcrypt.dll SUMMARY: dlls=15 present=15 missing=0 | funcs=79 resolved=79 missing=0
+[imports] bcrypt.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] bcrypt.dll DELAY_IMPORTS: total=8 resolved=0 stub=8
+[imports] USER32.dll SUMMARY: dlls=41 present=39 missing=2 | funcs=984 resolved=297 missing=687
+[imports] USER32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] USER32.dll DELAY_IMPORTS: total=24 resolved=2 stub=22
+[imports] rpcrt4.dll SUMMARY: dlls=29 present=29 missing=0 | funcs=331 resolved=331 missing=0
+[imports] rpcrt4.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] rpcrt4.dll DELAY_IMPORTS: total=72 resolved=3 stub=69
+[imports] sechost.dll SUMMARY: dlls=30 present=30 missing=0 | funcs=328 resolved=328 missing=0
+[imports] sechost.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] sechost.dll DELAY_IMPORTS: total=26 resolved=2 stub=24
+[imports] msvcrt.dll SUMMARY: dlls=23 present=23 missing=0 | funcs=154 resolved=154 missing=0
+[imports] msvcrt.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] VCRUNTIME140.dll SUMMARY: dlls=6 present=6 missing=0 | funcs=45 resolved=45 missing=0
+[imports] VCRUNTIME140.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] VCRUNTIME140_1.dll SUMMARY: dlls=5 present=5 missing=0 | funcs=39 resolved=39 missing=0
+[imports] VCRUNTIME140_1.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] python3.dll : no import directory
+[imports] BIND_ALL: attempted 13 additional modules (quiet mode)
+[imports]   python312.dll [loaded -> python312.dll] : 1/1 resolved
+[imports]   VCRUNTIME140.dll [loaded -> VCRUNTIME140.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 18/18 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports]   api-ms-win-crt-stdio-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports]   api-ms-win-crt-locale-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports]   api-ms-win-crt-heap-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 15/15 resolved
+[imports] python.exe SUMMARY: dlls=8 present=8 missing=0 | funcs=44 resolved=44 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports]   VERSION.dll MISSING_MODULE (alias=VERSION.dll, funcs=3 -> safe stub @0x7ff60000)
+[imports]   WS2_32.dll MISSING_MODULE (alias=WS2_32.dll, funcs=3 -> safe stub @0x7ff60000)
+[imports]   api-ms-win-core-path-l1-1-0.dll [loaded -> KernelBase.dll] : 2/2 resolved
+[imports]   bcrypt.dll [loaded -> bcrypt.dll] : 1/1 resolved
+[imports]   ADVAPI32.dll [loaded -> ADVAPI32.dll] : 21/21 resolved
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 153/153 resolved
+[imports]   VCRUNTIME140.dll [loaded -> VCRUNTIME140.dll] : 11/11 resolved
+[imports]   api-ms-win-crt-stdio-l1-1-0.dll [loaded -> ucrtbase.dll] : 40/40 resolved
+[imports]   api-ms-win-crt-environment-l1-1-0.dll [loaded -> ucrtbase.dll] : 6/6 resolved
+[imports]   api-ms-win-crt-heap-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 25/25 resolved
+[imports]   api-ms-win-crt-locale-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports]   api-ms-win-crt-string-l1-1-0.dll [loaded -> ucrtbase.dll] : 21/21 resolved
+[imports]   api-ms-win-crt-convert-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 39/39 resolved
+[imports]   api-ms-win-crt-time-l1-1-0.dll [loaded -> ucrtbase.dll] : 9/9 resolved
+[imports]   api-ms-win-crt-process-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-conio-l1-1-0.dll [loaded -> ucrtbase.dll] : 8/8 resolved
+[imports]   api-ms-win-crt-filesystem-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports] python312.dll SUMMARY: dlls=19 present=17 missing=2 | funcs=361 resolved=355 missing=6
+[imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[rootfs] mapped 0x18336000/10580902 entries=26
+[fs] python312.zip=0x16336000/23227178 python312._pth=0x1e9e1000/80
+[ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
+[ps] cmdline.txt absent -> built-in python command
+
+[result] kernel selftest failures=1 total_ticks=98
+NT10_SELFTEST_FAIL
+-------------------------------------------------
+QEMU_M1_FAIL

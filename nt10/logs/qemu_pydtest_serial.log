@@ -1,0 +1,338 @@
+[2J[01;01H[=3h[2J[01;01HBdsDxe: failed to load Boot0001 "UEFI QEMU DVD-ROM QM00005 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0): Not Found
+BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
+BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
+
+=== NT10 UEFI loader : PE10 kernel image test ===
+loader: nt10krnl.exe bytes = 863376
+loader: PE Machine          = 0x0000000000008664
+loader: NumberOfSections   = 33
+loader: Characteristics    = 0x0000000000000022
+loader: Magic              = 0x000000000000020b
+loader: AddressOfEntryPoint= 0x00000000000024aa
+loader: ImageBase          = 0x0000000140000000
+loader: SectionAlignment   = 0x0000000000001000
+loader: FileAlignment      = 0x0000000000000200
+loader: SizeOfImage        = 0x000000000060d000
+loader: SizeOfHeaders      = 0x0000000000000800
+loader: Subsystem          = 0x0000000000000001
+loader: DllCharacteristics = 0x0000000000004160
+loader: OS version         = 10
+loader: Image version      = 10
+loader: Subsystem version  = 10
+loader: PE10 header check PASSED (x64/NATIVE/10.0/0x140000000)
+loader: .reloc RVA/size    = 0x000050c00015d000
+loader: allocated image    = 0x000000001d89a000
+loader: reloc delta        = 0xfffffffedd89a000
+loader: relocations applied= 10045
+loader: compat python.exe bytes = 103704
+loader: compat python312.dll bytes = 6916376
+loader: compat java.exe bytes = 60120
+loader: compat jvm.dll bytes = 13851864
+loader: compat modules.pak bytes = 12215592
+loader: compat rootfs.pak bytes = 10574128
+loader: compat cmdline.txt bytes = 87
+loader: compat python312.zip bytes = 12016379
+loader: compat python312._pth bytes = 80
+loader: compat locale.nls bytes = 795254
+loader: compat python_mode.flag bytes = 1
+loader: ExitBootServices OK, map_size=0x0000000000001740 desc_size=0x0000000000000030 version=0x0000000000000001
+loader: jumping to entry 0x000000001d89c4aa
+
+============================================================
+ NT10 KERNEL M1 selftest : KiSystemStartup reached
+============================================================
+[boot] base=0x1d89a000 pe_base=0x140000000 delta=0xfffffffedd89a000 image=0x60d000
+[boot] CPU=AuthenticAMD ABI=10.0 (build 19045)
+[boot] relocation self-test=PASS
+
+[arch] initializing GDT/TSS/IDT/PIC/PIT...
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d89c553 FMASK=0x700
+
+[sched] initializing kernel threads (main/idle + per-thread stacks)...
+[cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
+[cpu] CR0=0x80010033 CR4=0x668 EFER=0xd01
+[test] GDT/TSS/IDT loaded : PASS
+[test] exception #DE (div-by-zero) : PASS
+[test] exception #UD (ud2) : PASS
+[test] exception #GP (bad segment) : PASS
+[test] exception #PF (unmapped read) : PASS
+[test] exception #BP (int3) : PASS
+
+[mm] initializing PMM/VMM/heap...
+[mm] PMM: UEFI map entries=124, conventional ranges=7 (359 MiB)
+[mm] PMM: managed free=91884 pages (358 MiB), kernel [0x1d89a000..0x1dea7000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=91884 pages, alloc4=0x101000, count-restored=yes
+[mm] VMM: own 4-level page tables active, CR3=0x105000
+[mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
+[mm] VMM: direct-map alias check @0x1d89a000: low=0x100785a4d high=0x100785a4d -> PASS
+
+[heap] initializing kernel heap...
+[mm] HEAP: arena 0x10a000 size=4096 KiB
+[test] HEAP alloc/free/reuse : PASS - 256/1024/4096 blocks, reuse=yes, used=0
+[kd] INITKDBG debugger hooks ready
+[compat10] INITKDBG=0x4b443130 MINIEX-probe=0x4e54317f dispatch=9179
+
+[irq] enabling interrupts and testing PIT...
+[test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
+
+[threads] testing real kernel threads, per-thread stacks and PIT preemption...
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6569066/6650839 main=10905344 stacks=1d985e70/1d989e70
+[test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
+[test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
+
+[reactos-port] selective ReactOS ports: RTL trees, AMD64 unwind/SEH, dynamic tables, Ke DPC/timer...
+[reactos-port] RTL AVL generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] RTL RB tree (20 insert/remove, parent/color/black-height/min) : PASS
+[reactos-port] RTL AVL node Ex (insert/remove/get-element stage=0) : PASS
+[reactos-port] RTL AVL enumerate like a directory (restart/delete/next) : PASS
+[reactos-port] RTL splay generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] AMD64 unwind (lookup+virt-unwind frames=5 walk=3) : PASS
+[reactos-port] Ke DPC/timer queue (flush/remove/50ms tick delivery) : PASS
+[reactos-port] Ke DPC/timer dynamic wheel (80 timers, periodic, 96 DPCs) : PASS
+[reactos-port] Ex lookaside list (depth/misses/cache/flush) : PASS
+[reactos-port] Ob object manager (type/ref/name/handle/duplicate) : PASS (stage=578)
+[reactos-port] registry core + desktop adapter (keys/values/handles/not-installed) : PASS (stage=654)
+[reactos-port] FsRtl ext (dynamic MCB/tunnel, contexts, byte locks) : PASS (stage=740)
+[reactos-port] dynamic function table (add/lookup/callback/delete) : PASS
+[reactos-port] AMD64 SEH dispatch (RtlRaiseException->EHANDLER->RtlUnwindEx->RtlRestoreContext) ret=0x5678 eh=1 uh=1 tgt=1 : PASS
+[reactos-port] vectored exception handler + RtlRestoreContext ret=0x2468 calls=1 : PASS
+
+[pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=3383 base=0x1d89a000
+[NtQueryDebugFilterState] comp=0x0 level=0 -> 0
+[test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
+
+[compat] === original Windows Python/Java PE probe (parse stage) ===
+[compat] python.exe : size=103704 machine=0x8664 magic=0x20b sections=6 subsystem=3 entry=0x12a0 image=0x1a000
+[compat]   import[0]: python312.dll (1 entries)
+[compat]   import[1]: VCRUNTIME140.dll (5 entries)
+[compat]   import[2]: api-ms-win-crt-runtime-l1-1-0.dll (18 entries)
+[compat]   import[3]: api-ms-win-crt-math-l1-1-0.dll (1 entries)
+[compat]   import[4]: api-ms-win-crt-stdio-l1-1-0.dll (2 entries)
+[compat]   import[5]: api-ms-win-crt-locale-l1-1-0.dll (1 entries)
+[compat]   import[6]: api-ms-win-crt-heap-l1-1-0.dll (1 entries)
+[compat]   import[7]: KERNEL32.dll (15 entries)
+[compat] python.exe : IMPORT_SUMMARY dlls=8 functions=44; STAGE=PE_PARSE_OK, RUN=NOT_ATTEMPTED(no ntdll/Win32 yet)
+[compat] python312.dll : size=6916376 machine=0x8664 magic=0x20b sections=7 subsystem=2 entry=0x1a6880 image=0x6a5000
+[compat]   import[0]: VERSION.dll (3 entries)
+[compat]   import[1]: WS2_32.dll (3 entries)
+[compat]   import[2]: api-ms-win-core-path-l1-1-0.dll (2 entries)
+[compat]   import[3]: bcrypt.dll (1 entries)
+[compat]   import[4]: ADVAPI32.dll (21 entries)
+[compat]   import[5]: KERNEL32.dll (153 entries)
+[compat]   import[6]: VCRUNTIME140.dll (11 entries)
+[compat]   import[7]: api-ms-win-crt-stdio-l1-1-0.dll (40 entries)
+[compat]   import[8]: api-ms-win-crt-environment-l1-1-0.dll (6 entries)
+[compat]   import[9]: api-ms-win-crt-heap-l1-1-0.dll (5 entries)
+[compat]   import[10]: api-ms-win-crt-runtime-l1-1-0.dll (25 entries)
+[compat]   import[11]: api-ms-win-crt-locale-l1-1-0.dll (2 entries)
+[compat]   ... more import descriptors omitted
+[compat] python312.dll : IMPORT_SUMMARY dlls=12 functions=272; STAGE=PE_PARSE_OK, RUN=NOT_ATTEMPTED(no ntdll/Win32 yet)
+[compat] java.exe : size=60120 machine=0x8664 magic=0x20b sections=6 subsystem=3 entry=0x1434 image=0xe000
+[compat]   import[0]: jli.dll (6 entries)
+[compat]   import[1]: KERNEL32.dll (14 entries)
+[compat]   import[2]: VCRUNTIME140.dll (5 entries)
+[compat]   import[3]: api-ms-win-crt-stdio-l1-1-0.dll (4 entries)
+[compat]   import[4]: api-ms-win-crt-runtime-l1-1-0.dll (18 entries)
+[compat]   import[5]: api-ms-win-crt-environment-l1-1-0.dll (1 entries)
+[compat]   import[6]: api-ms-win-crt-math-l1-1-0.dll (1 entries)
+[compat]   import[7]: api-ms-win-crt-locale-l1-1-0.dll (1 entries)
+[compat]   import[8]: api-ms-win-crt-heap-l1-1-0.dll (1 entries)
+[compat] java.exe : IMPORT_SUMMARY dlls=9 functions=51; STAGE=PE_PARSE_OK, RUN=NOT_ATTEMPTED(no ntdll/Win32 yet)
+[compat] jvm.dll : size=13851864 machine=0x8664 magic=0x20b sections=6 subsystem=2 entry=0x947340 image=0xd8f000
+[compat]   import[0]: KERNEL32.dll (128 entries)
+[compat]   import[1]: USER32.dll (3 entries)
+[compat]   import[2]: ADVAPI32.dll (22 entries)
+[compat]   import[3]: POWRPROF.dll (1 entries)
+[compat]   import[4]: WS2_32.dll (2 entries)
+[compat]   import[5]: WINMM.dll (2 entries)
+[compat]   import[6]: VERSION.dll (3 entries)
+[compat]   import[7]: VCRUNTIME140.dll (11 entries)
+[compat]   import[8]: VCRUNTIME140_1.dll (1 entries)
+[compat]   import[9]: api-ms-win-crt-stdio-l1-1-0.dll (25 entries)
+[compat]   import[10]: api-ms-win-crt-string-l1-1-0.dll (17 entries)
+[compat]   import[11]: api-ms-win-crt-math-l1-1-0.dll (14 entries)
+[compat]   ... more import descriptors omitted
+[compat] jvm.dll : IMPORT_SUMMARY dlls=12 functions=229; STAGE=PE_PARSE_OK, RUN=NOT_ATTEMPTED(no ntdll/Win32 yet)
+[compat] --- kernel PE64 mapper (sections + DIR64 relocations -> user VA) ---
+[compat] python.exe : PE_MAP_OK base=0x180000000 entry=0x1800012a0 image=0x1a000 sections=6 relocs=20 (preferred=0x140000000)
+[compat] python.exe : registered in module table at 0x180000000
+[compat] python.exe : STAGE=PE_MAPPED_IN_USER_VA, NEXT=ntdll/Win32 imports+run NOT_ATTEMPTED
+[compat] python312.dll : PE_MAP_OK base=0x190000000 entry=0x1901a6880 image=0x6a5000 sections=7 relocs=42659 (preferred=0x180000000)
+[compat] python312.dll : registered in module table at 0x190000000
+[compat] python312.dll : STAGE=PE_MAPPED_IN_USER_VA, NEXT=ntdll/Win32 imports+run NOT_ATTEMPTED
+[compat] --- kernel PE module pack (system/Python DLLs) ---
+[pack] mapped ntdll.dll @0x200000000 image=0x1f8000 relocs=644
+[pack] mapped KERNEL32.dll @0x200200000 image=0xbf000 relocs=366
+[pack] mapped KernelBase.dll @0x200300000 image=0x2f6000 relocs=82391
+[pack] mapped ucrtbase.dll @0x200600000 image=0x100000 relocs=1377
+[pack] mapped ADVAPI32.dll @0x200700000 image=0xaf000 relocs=3118
+[pack] mapped bcrypt.dll @0x200800000 image=0x27000 relocs=120
+[pack] mapped USER32.dll @0x200900000 image=0x19d000 relocs=507
+[pack] mapped rpcrt4.dll @0x200b00000 image=0x126000 relocs=2973
+[pack] mapped sechost.dll @0x200d00000 image=0x9c000 relocs=2551
+[pack] mapped msvcrt.dll @0x200e00000 image=0x9e000 relocs=573
+[pack] mapped VCRUNTIME140.dll @0x200f00000 image=0x1e000 relocs=196
+[pack] mapped VCRUNTIME140_1.dll @0x201000000 image=0xc000 relocs=147
+[pack] mapped python3.dll @0x201100000 image=0xf000 relocs=0
+[compat] --- kernel PE export lookup + import binding probe ---
+[imports] delay-fallback stub @0x7ff60000
+[imports] ntdll.dll : no import directory
+[imports] dynamic loader trampolines @0x7ff50000 (5 syscalls 0x1F0-0x1F7)
+[imports] KERNEL32.dll SUMMARY: dlls=96 present=96 missing=0 | funcs=1262 resolved=1262 missing=0
+[imports] KERNEL32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] KERNEL32.dll DELAY_IMPORTS: total=11 resolved=10 stub=1
+[imports] KernelBase.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] KernelBase.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] KernelBase.dll DELAY_IMPORTS: total=184 resolved=36 stub=148
+[imports] ucrtbase.dll SUMMARY: dlls=25 present=25 missing=0 | funcs=135 resolved=135 missing=0
+[imports] ucrtbase.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] ADVAPI32.dll SUMMARY: dlls=34 present=34 missing=0 | funcs=633 resolved=633 missing=0
+[imports] ADVAPI32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] ADVAPI32.dll DELAY_IMPORTS: total=129 resolved=68 stub=61
+[imports] bcrypt.dll SUMMARY: dlls=15 present=15 missing=0 | funcs=79 resolved=79 missing=0
+[imports] bcrypt.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] bcrypt.dll DELAY_IMPORTS: total=8 resolved=0 stub=8
+[imports] USER32.dll SUMMARY: dlls=41 present=39 missing=2 | funcs=984 resolved=297 missing=687
+[imports] USER32.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] USER32.dll DELAY_IMPORTS: total=24 resolved=2 stub=22
+[imports] rpcrt4.dll SUMMARY: dlls=29 present=29 missing=0 | funcs=331 resolved=331 missing=0
+[imports] rpcrt4.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] rpcrt4.dll DELAY_IMPORTS: total=72 resolved=3 stub=69
+[imports] sechost.dll SUMMARY: dlls=30 present=30 missing=0 | funcs=328 resolved=328 missing=0
+[imports] sechost.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] sechost.dll DELAY_IMPORTS: total=26 resolved=2 stub=24
+[imports] msvcrt.dll SUMMARY: dlls=23 present=23 missing=0 | funcs=154 resolved=154 missing=0
+[imports] msvcrt.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] VCRUNTIME140.dll SUMMARY: dlls=6 present=6 missing=0 | funcs=45 resolved=45 missing=0
+[imports] VCRUNTIME140.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] VCRUNTIME140_1.dll SUMMARY: dlls=5 present=5 missing=0 | funcs=39 resolved=39 missing=0
+[imports] VCRUNTIME140_1.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] python3.dll : no import directory
+[imports] BIND_ALL: attempted 13 additional modules (quiet mode)
+[imports]   python312.dll [loaded -> python312.dll] : 1/1 resolved
+[imports]   VCRUNTIME140.dll [loaded -> VCRUNTIME140.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 18/18 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports]   api-ms-win-crt-stdio-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports]   api-ms-win-crt-locale-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports]   api-ms-win-crt-heap-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 15/15 resolved
+[imports] python.exe SUMMARY: dlls=8 present=8 missing=0 | funcs=44 resolved=44 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports]   VERSION.dll MISSING_MODULE (alias=VERSION.dll, funcs=3 -> safe stub @0x7ff60000)
+[imports]   WS2_32.dll MISSING_MODULE (alias=WS2_32.dll, funcs=3 -> safe stub @0x7ff60000)
+[imports]   api-ms-win-core-path-l1-1-0.dll [loaded -> KernelBase.dll] : 2/2 resolved
+[imports]   bcrypt.dll [loaded -> bcrypt.dll] : 1/1 resolved
+[imports]   ADVAPI32.dll [loaded -> ADVAPI32.dll] : 21/21 resolved
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 153/153 resolved
+[imports]   VCRUNTIME140.dll [loaded -> VCRUNTIME140.dll] : 11/11 resolved
+[imports]   api-ms-win-crt-stdio-l1-1-0.dll [loaded -> ucrtbase.dll] : 40/40 resolved
+[imports]   api-ms-win-crt-environment-l1-1-0.dll [loaded -> ucrtbase.dll] : 6/6 resolved
+[imports]   api-ms-win-crt-heap-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 25/25 resolved
+[imports]   api-ms-win-crt-locale-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports]   api-ms-win-crt-string-l1-1-0.dll [loaded -> ucrtbase.dll] : 21/21 resolved
+[imports]   api-ms-win-crt-convert-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 39/39 resolved
+[imports]   api-ms-win-crt-time-l1-1-0.dll [loaded -> ucrtbase.dll] : 9/9 resolved
+[imports]   api-ms-win-crt-process-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-conio-l1-1-0.dll [loaded -> ucrtbase.dll] : 8/8 resolved
+[imports]   api-ms-win-crt-filesystem-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports] python312.dll SUMMARY: dlls=19 present=17 missing=2 | funcs=361 resolved=355 missing=6
+[imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[rootfs] mapped 0x18336000/10574128 entries=25
+[fs] python312.zip=0x16b36000/12016379 python312._pth=0x1e9e0000/80
+[ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
+[ps] cmdline.txt blob=0x1e9e1000/87 text="C:\Python312\python.exe" -c "import sqlite3; print('pyd-ok', sqlite3.sqlite_version)"
+
+[result] kernel selftest failures=0 total_ticks=96
+
+[python] boot flag set: attempting original python.exe entry
+[python] calling ntdll RtlCreateHeap @ 0x20000a8b0
+[python] RtlCreateHeap stub bytes=127
+[python] seeded KernelBase gAnsiCodePage/gOemCodePage = 65001
+[python] init KernelBase.dll: DllMain @ 0x2003167b0 (base 0x200300000)
+[python] init ucrtbase.dll: DllMain @ 0x200616110 (base 0x200600000)
+[python] init bcrypt.dll: DllMain @ 0x200808690 (base 0x200800000)
+[python] init VCRUNTIME140.dll: DllMain @ 0x200f0f690 (base 0x200f00000)
+[python] init VCRUNTIME140_1.dll: DllMain @ 0x2010040a0 (base 0x201000000)
+[python] init python312.dll: DllMain @ 0x1901a6880 (base 0x190000000)
+[python] patched python312 IAT BCryptGenRandom -> RNG stub @0x70030e00
+[ps] ntdll LdrpImageEntry=0x7ffd0100 (python.exe)
+[ps] RtlPcToFileHeader ranges: count=15 first=180000000 size=1a000
+[ps] ntdll LdrpHashTable@0x20016c140 initialized (15 entries inserted)
+[ps] PEB.Ldr=0x7ffd0000 (15 modules, LDR_DATA_TABLE_ENTRY)
+[ps] PEB.ApiSetMap=0x7ffb0000 (entries=276, hashFactor=65599, v6)
+[ps] KernelBase seStaticServerData -> 0x7ff70000 (zeroed)
+[ps] TLS[0] python312.dll idxva=0x1905ed08c raw=24 zero=0 block=0x7e000000
+[ps] TLS[1] KernelBase.dll idxva=0x2005b7ba8 raw=8 zero=0 block=0x7e001000
+[ps] TLS[2] msvcrt.dll idxva=0x200e94d30 raw=8 zero=0 block=0x7e002000
+[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (3 static TLS modules)
+[ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
+[ps] heap manager globals: lock=0x20016ace0 processHeaps=0x20016ad40
+[ps] CommandLine len=172 text="C:\Python312\python.exe" -c "import sqlite3; print('pyd-ok', sqlite3.sqlite_version)"
+[ps] KernelBase GetCommandLineW=0x7ff90c00 A=0x7ff90b00
+[ps] ProcessParameters=0x7ff90000 (image=46 cmd=50 curdir=24)
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x1800012a0
+[sys-trace] nr=0x36 stage=0
+[sys-trace] nr=0x19 stage=0
+[qip] class=0x24 len=0x4 -> 0 (stage=0)
+[sys-trace] nr=0x19 stage=0
+[qip] class=0x24 len=0x4 -> 0 (stage=0)
+[sys-trace] nr=0x18 stage=0
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50000000 size=0x1e0000
+[sys-trace] nr=0x1e stage=0
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50000000 size=0x1d0000 type=0x8000
+[sys-trace] nr=0x18 stage=0
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d0000 size=0x2000
+[sys-trace] nr=0x36 stage=0
+[sys-trace] nr=0x36 stage=0
+[sys-trace] nr=0x37 stage=0
+[syscall] NtOpenSection (#0x37) handle_ptr=0x7001fa20 access=0x4 -> fake handle 0x100
+[sys-trace] nr=0x4a stage=0
+[sys-trace] nr=0xa0 stage=0
+[syscall] unhandled nr=0xa0 args=0x20016cc48,0x20016cc20,0x7001fb60,0x7001fa58,0x7001fa88,0x7001fa50 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0xf stage=0
+[sys-trace] nr=0xf stage=0
+[sys-trace] nr=0x31 stage=1
+[sys-trace] nr=0x1f0 stage=1
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0")
+[dynload] api-ms-win-core-synch-l1-2-0 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") FAILED
+[sys-trace] nr=0x1f0 stage=1
+[dynload] LoadLibraryW("kernel32")
+[dynload] LoadLibraryW("kernel32") -> 0x200200000
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200200000, "InitializeCriticalSectionEx") -> 0x200225170 OK
+[sys-trace] nr=0x1f0 stage=1
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1")
+[dynload] api-ms-win-core-fibers-l1-1-1 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") FAILED
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200200000, "FlsAlloc") -> 0x200220950 OK
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200200000, "FlsSetValue") -> 0x20021ca50 OK
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=14 err=0x5 rip=0x20004cef8 rsp=0x7001fdb0 cs=0x23 rflags=0x202
+  cr2=0x0
+  rax=0x0 rbx=0x7ffde000 rcx=0x20016d338 rdx=0x1
+  rsi=0x0 rdi=0x501d0970 rbp=0x2006f0100 r8=0x0 r9=0x7f
+  stack: 0 7ffde000 0 200070000 239 20034b4fb 2006f0100 c328c48348038949 0 1 1 20064a086 2006f0100 c328c48348038949 0 6 6 20064987d d7 1 0 0 d7 2006496a1 6 d7 0 0 0 200617704 2b992ddfa232 1 9402a0 239 6 200616216 d7 0 9402a0 1 6 700300ea d7 1800012a0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  dllmain ret: kb=c0000000 ucrt=0 bcrypt=0 vcrt=0 vcrt1=0 py=0
+  py stage=1
+  stack-codeptrs: 7001f598:20001e2a9 7001f5d8:20001ead2 7001f648:20001e3ad 7001f718:2000265f6 7001f8c8:200025ba1 7001f8f8:20002df6f 7001f988:2000247b1 7001f9c8:200009383 7001fa38:20002df4c 7001fa48:20002df4c 7001faf8:200392930 7001fb60:200000100 7001fbf0:180000100 7001fc18:20031679e 7001fc98:20002b44d 7001fd60:20016d2f0 7001fda0:2006f0100 7001fda8:20004ceea 7001fdc8:200070000 7001fdd8:20034b4fb 7001fde0:2006f0100 7001fe08:20064a086 7001fe10:2006f0100 7001fe38:20064987d 7001fe68:2006496a1 7001fe98:200617704 7001fec8:200616216 7001ff08:1800012a0
+  stack-status-scan: [7001f9d0]=c0000002 [7001fc30]=c0000001
+  kb nls_init ret=0 ansi=fde9 oem=fde9
+  bcryptdbg: f68f4=0 i68a8=0 i6860=0 flags=0 f21740=0 iat816=200061570
+  bcryptcs: c1=0 0 0 0 c2=0 0 0 0
+  heapdbg: seeded=501d0000 csrport=0 csrflags=0 pebheap=501d0000 csrflagb=0
+  kb dbg: gAnsiCP=fde9 checkpoint=64 apiSetHashN=0
+  dbg f0960=0 f0968=0 kuser300=989680
+  ucrt[ef440]=1 cookie=2a070078074 lockcnt=1 cs_lockcnt=ffffffff cs_spin=0 icsx_enc=170002a070278251
+  ucrt[ef460]=1 [ef464]=2 [f0178]=0
+  xi ret: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+NT10_USER_EXCEPTION vector=14 rip=0x20004cef8

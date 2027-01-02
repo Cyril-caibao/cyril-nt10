@@ -1,0 +1,474 @@
+{
+ "user32.dll": {
+  "AddClipboardFormatListener": [
+   "NtUserAddClipboardFormatListener"
+  ],
+  "AllowSetForegroundWindow": [
+   "NtUserCallOneParam"
+  ],
+  "AttachThreadInput": [
+   "NtUserAttachThreadInput"
+  ],
+  "BeginPaint": [
+   "NtUserBeginPaint"
+  ],
+  "BringWindowToTop": [
+   "NtUserSetWindowPos"
+  ],
+  "ChangeWindowMessageFilterEx": [
+   "NtUserChangeWindowMessageFilterEx"
+  ],
+  "ChildWindowFromPointEx": [
+   "NtUserChildWindowFromPointEx"
+  ],
+  "ClientToScreen": [
+   "NtUserTransformPoint"
+  ],
+  "ClipCursor": [
+   "NtUserClipCursor"
+  ],
+  "CloseClipboard": [
+   "NtUserCloseClipboard"
+  ],
+  "CloseDesktop": [
+   "NtUserCloseDesktop"
+  ],
+  "CloseWindowStation": [
+   "NtUserCloseWindowStation"
+  ],
+  "CreateIconIndirect": [
+   "NtUserCreateEmptyCursorObject"
+  ],
+  "CreatePopupMenu": [
+   "NtUserCallNoParam"
+  ],
+  "DeregisterShellHookWindow": [
+   "NtUserCallHwnd"
+  ],
+  "DestroyIcon": [
+   "NtUserDestroyCursor"
+  ],
+  "DestroyMenu": [
+   "NtUserDestroyMenu"
+  ],
+  "DestroyWindow": [
+   "NtUserDestroyWindow"
+  ],
+  "DisplayConfigGetDeviceInfo": [
+   "NtUserDisplayConfigGetDeviceInfo"
+  ],
+  "DrawFrameControl": [
+   "NtUserCallNoParam"
+  ],
+  "DrawIconEx": [
+   "NtUserDrawIconEx"
+  ],
+  "EmptyClipboard": [
+   "NtUserEmptyClipboard"
+  ],
+  "EnableWindow": [
+   "NtUserCallHwndParamLockSafe"
+  ],
+  "EndPaint": [
+   "NtUserEndPaint"
+  ],
+  "EnumChildWindows": [
+   "NtUserBuildHwndList"
+  ],
+  "EnumClipboardFormats": [
+   "NtUserCallOneParam"
+  ],
+  "EnumDisplayDevicesW": [
+   "NtUserEnumDisplayDevices"
+  ],
+  "EnumDisplayMonitors": [
+   "NtUserEnumDisplayMonitors"
+  ],
+  "EnumDisplaySettingsExW": [
+   "NtUserEnumDisplaySettings"
+  ],
+  "FindWindowExA": [
+   "NtUserFindWindowEx"
+  ],
+  "FindWindowExW": [
+   "NtUserFindWindowEx"
+  ],
+  "FindWindowW": [
+   "NtUserFindWindowEx"
+  ],
+  "FlashWindowEx": [
+   "NtUserFlashWindowEx"
+  ],
+  "GetActiveWindow": [
+   "NtUserGetThreadState"
+  ],
+  "GetAncestor": [
+   "NtUserGetAncestor"
+  ],
+  "GetCaretBlinkTime": [
+   "NtUserGetCaretBlinkTime"
+  ],
+  "GetClassInfoExW": [
+   "NtUserGetClassInfoEx"
+  ],
+  "GetClassInfoW": [
+   "NtUserGetClassInfoEx"
+  ],
+  "GetClassNameW": [
+   "NtUserGetClassName"
+  ],
+  "GetClipboardData": [
+   "NtUserGetClipboardData"
+  ],
+  "GetClipboardFormatNameW": [
+   "NtUserGetClipboardFormatName"
+  ],
+  "GetClipboardSequenceNumber": [
+   "NtUserGetClipboardSequenceNumber"
+  ],
+  "GetCursorInfo": [
+   "NtUserGetCursorInfo"
+  ],
+  "GetCursorPos": [
+   "NtUserCallTwoParam"
+  ],
+  "GetDC": [
+   "NtUserGetDC"
+  ],
+  "GetDisplayConfigBufferSizes": [
+   "NtUserGetDisplayConfigBufferSizes"
+  ],
+  "GetDoubleClickTime": [
+   "NtUserGetDoubleClickTime"
+  ],
+  "GetFocus": [
+   "NtUserGetThreadState"
+  ],
+  "GetForegroundWindow": [
+   "NtUserGetForegroundWindow"
+  ],
+  "GetGuiResources": [
+   "NtUserGetGuiResources"
+  ],
+  "GetIconInfo": [
+   "NtUserGetIconInfo"
+  ],
+  "GetKeyState": [
+   "NtUserGetKeyState"
+  ],
+  "GetKeyboardLayout": [
+   "NtUserGetKeyboardLayout"
+  ],
+  "GetKeyboardLayoutList": [
+   "NtUserGetKeyboardLayoutList"
+  ],
+  "GetKeyboardLayoutNameW": [
+   "NtUserGetKeyboardLayoutName"
+  ],
+  "GetKeyboardState": [
+   "NtUserGetKeyboardState"
+  ],
+  "GetLayeredWindowAttributes": [
+   "NtUserGetLayeredWindowAttributes"
+  ],
+  "GetMessageExtraInfo": [
+   "NtUserGetThreadState"
+  ],
+  "GetMessagePos": [
+   "NtUserCallNoParam"
+  ],
+  "GetMessageTime": [
+   "NtUserGetThreadState"
+  ],
+  "GetMessageW": [
+   "NtUserGetMessage"
+  ],
+  "GetMonitorInfoA": [
+   "NtUserGetHDevName"
+  ],
+  "GetPointerDevice": [
+   "NtUserGetPointerDevice"
+  ],
+  "GetPointerDevices": [
+   "NtUserGetPointerDevices"
+  ],
+  "GetPointerInfo": [
+   "NtUserGetPointerInfoList"
+  ],
+  "GetPointerPenInfo": [
+   "NtUserGetPointerInfoList"
+  ],
+  "GetPointerType": [
+   "NtUserGetPointerType"
+  ],
+  "GetProcessWindowStation": [
+   "NtUserGetProcessWindowStation"
+  ],
+  "GetPropW": [
+   "NtUserGetProp"
+  ],
+  "GetQueueStatus": [
+   "NtUserGetQueueStatus"
+  ],
+  "GetRawInputData": [
+   "NtUserGetRawInputData"
+  ],
+  "GetRawInputDeviceInfoW": [
+   "NtUserGetRawInputDeviceInfo"
+  ],
+  "GetRawInputDeviceList": [
+   "NtUserGetRawInputDeviceList"
+  ],
+  "GetSystemMenu": [
+   "NtUserGetSystemMenu"
+  ],
+  "GetThreadDesktop": [
+   "NtUserGetThreadDesktop"
+  ],
+  "GetUserObjectInformationW": [
+   "NtUserGetObjectInformation"
+  ],
+  "GetWindowDC": [
+   "NtUserGetWindowDC"
+  ],
+  "GetWindowDisplayAffinity": [
+   "NtUserGetWindowDisplayAffinity"
+  ],
+  "GetWindowPlacement": [
+   "NtUserGetWindowPlacement"
+  ],
+  "GetWindowTextLengthW": [
+   "NtUserGetThreadState"
+  ],
+  "GetWindowThreadProcessId": [
+   "NtUserQueryWindow"
+  ],
+  "InsertMenuItemW": [
+   "NtUserThunkedMenuItemInfo"
+  ],
+  "InsertMenuW": [
+   "NtUserThunkedMenuItemInfo"
+  ],
+  "InvalidateRect": [
+   "NtUserInvalidateRect"
+  ],
+  "IsClipboardFormatAvailable": [
+   "NtUserIsClipboardFormatAvailable"
+  ],
+  "IsHungAppWindow": [
+   "NtUserQueryWindow"
+  ],
+  "KillTimer": [
+   "NtUserKillTimer"
+  ],
+  "MapVirtualKeyExW": [
+   "NtUserMapVirtualKeyEx"
+  ],
+  "MapVirtualKeyW": [
+   "NtUserMapVirtualKeyEx"
+  ],
+  "MessageBeep": [
+   "NtUserCallOneParam"
+  ],
+  "MessageBoxW": [
+   "NtUserGetThreadState"
+  ],
+  "MoveWindow": [
+   "NtUserMoveWindow"
+  ],
+  "OpenClipboard": [
+   "NtUserOpenClipboard"
+  ],
+  "OpenIcon": [
+   "NtUserShowWindow"
+  ],
+  "OpenInputDesktop": [
+   "NtUserOpenInputDesktop"
+  ],
+  "PhysicalToLogicalPointForPerMonitorDPI": [
+   "NtUserPerMonitorDPIPhysicalToLogicalPoint"
+  ],
+  "PostMessageW": [
+   "NtUserPostMessage"
+  ],
+  "PostQuitMessage": [
+   "NtUserCallOneParam"
+  ],
+  "PostThreadMessageW": [
+   "NtUserPostThreadMessage"
+  ],
+  "PrintWindow": [
+   "NtUserPrintWindow"
+  ],
+  "QueryDisplayConfig": [
+   "NtUserQueryDisplayConfig"
+  ],
+  "RedrawWindow": [
+   "NtUserRedrawWindow"
+  ],
+  "RegisterClipboardFormatW": [
+   "NtUserRegisterWindowMessage"
+  ],
+  "RegisterHotKey": [
+   "NtUserRegisterHotKey"
+  ],
+  "RegisterPointerDeviceNotifications": [
+   "NtUserRegisterPointerDeviceNotifications"
+  ],
+  "RegisterRawInputDevices": [
+   "NtUserRegisterRawInputDevices"
+  ],
+  "RegisterShellHookWindow": [
+   "NtUserCallHwnd"
+  ],
+  "RegisterWindowMessageW": [
+   "NtUserRegisterWindowMessage"
+  ],
+  "ReleaseCapture": [
+   "NtUserCallNoParam"
+  ],
+  "ReleaseDC": [
+   "NtUserReleaseDC"
+  ],
+  "RemoveClipboardFormatListener": [
+   "NtUserRemoveClipboardFormatListener"
+  ],
+  "RemoveMenu": [
+   "NtUserRemoveMenu"
+  ],
+  "RemovePropW": [
+   "NtUserRemoveProp"
+  ],
+  "SendInput": [
+   "NtUserSendInput"
+  ],
+  "SendMessageW": [
+   "NtUserGetThreadState"
+  ],
+  "SetActiveWindow": [
+   "NtUserSetActiveWindow"
+  ],
+  "SetCapture": [
+   "NtUserSetCapture"
+  ],
+  "SetClassLongPtrW": [
+   "NtUserSetClassLongPtr"
+  ],
+  "SetClipboardData": [
+   "NtUserSetClipboardData"
+  ],
+  "SetCursor": [
+   "NtUserSetCursor"
+  ],
+  "SetCursorPos": [
+   "NtUserSetCursorPos"
+  ],
+  "SetFocus": [
+   "NtUserSetFocus"
+  ],
+  "SetForegroundWindow": [
+   "NtUserCallHwndLock"
+  ],
+  "SetKeyboardState": [
+   "NtUserSetKeyboardState"
+  ],
+  "SetLayeredWindowAttributes": [
+   "NtUserSetLayeredWindowAttributes"
+  ],
+  "SetMenuDefaultItem": [
+   "NtUserSetMenuDefaultItem"
+  ],
+  "SetMenuInfo": [
+   "NtUserThunkedMenuInfo"
+  ],
+  "SetMenuItemInfoW": [
+   "NtUserThunkedMenuItemInfo"
+  ],
+  "SetParent": [
+   "NtUserSetParent"
+  ],
+  "SetProcessWindowStation": [
+   "NtUserSetProcessWindowStation"
+  ],
+  "SetPropW": [
+   "NtUserSetProp"
+  ],
+  "SetThreadDesktop": [
+   "NtUserSetThreadDesktop"
+  ],
+  "SetTimer": [
+   "NtUserSetTimer"
+  ],
+  "SetWinEventHook": [
+   "NtUserSetWinEventHook"
+  ],
+  "SetWindowDisplayAffinity": [
+   "NtUserSetWindowDisplayAffinity"
+  ],
+  "SetWindowPlacement": [
+   "NtUserSetWindowPlacement"
+  ],
+  "SetWindowPos": [
+   "NtUserSetWindowPos"
+  ],
+  "SetWindowTextW": [
+   "NtUserGetThreadState"
+  ],
+  "ShowCursor": [
+   "NtUserShowCursor"
+  ],
+  "ShowWindow": [
+   "NtUserShowWindow"
+  ],
+  "ToUnicodeEx": [
+   "NtUserToUnicodeEx"
+  ],
+  "TrackMouseEvent": [
+   "NtUserTrackMouseEvent"
+  ],
+  "TrackPopupMenu": [
+   "NtUserTrackPopupMenuEx"
+  ],
+  "TrackPopupMenuEx": [
+   "NtUserTrackPopupMenuEx"
+  ],
+  "UnhookWinEvent": [
+   "NtUserUnhookWinEvent"
+  ],
+  "UnhookWindowsHookEx": [
+   "NtUserUnhookWindowsHookEx"
+  ],
+  "UnregisterClassA": [
+   "NtUserUnregisterClass"
+  ],
+  "UnregisterClassW": [
+   "NtUserUnregisterClass"
+  ],
+  "UnregisterHotKey": [
+   "NtUserUnregisterHotKey"
+  ],
+  "UpdateLayeredWindow": [
+   "NtUserUpdateLayeredWindow"
+  ],
+  "WindowFromDC": [
+   "NtUserWindowFromDC"
+  ],
+  "WindowFromPoint": [
+   "NtUserWindowFromPoint"
+  ],
+  "keybd_event": [
+   "NtUserSendInput"
+  ]
+ },
+ "gdi32.dll": {
+  "DeleteObject": [
+   "NtGdiGetEntry"
+  ],
+  "EqualRgn": [
+   "NtGdiEqualRgn"
+  ],
+  "GetRegionData": [
+   "NtGdiGetRegionData"
+  ]
+ }
+}

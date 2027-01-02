@@ -1,0 +1,41 @@
+QEMU exit=219 (isa-debug-exit status=109)
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2403c3000 size=0x100 new=0x2 old=0x40
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-2")
+[dynload] api-ms-win-core-fibers-l1-1-2 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-2") FAILED
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("kernelbase")
+[dynload] LoadLibraryW("kernelbase") -> 0x200300000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200300000, "FlsGetValue2") -> 0x0 MISS
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2403c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2403c3000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("bcryptprimitives.dll")
+[dynload] bcryptprimitives.dll : NOT_IN_ROOTFS
+[dynload] LoadLibraryW("bcryptprimitives.dll") FAILED
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=13 err=0x32 rip=0x24023b6bd rsp=0x7001f970 cs=0x23 rflags=0x246
+  rax=0x0 rbx=0x0 rcx=0x7ff5000a rdx=0x3f8
+  rsi=0x24038e568 rdi=0x7001f9d0 rbp=0xc328c48348038949 r8=0x1d862169 r9=0x1d8ed7b0
+  stack: 22 22 0 4 100000000 8 7001f9d0 240119186 501d3c40 501d0100 0 0 0 8720001eec84 0 24038ab00 24038e540 24009ca58 501d0000 2 30 0 0 7001fbc0 24038ab00 240105dc7 4 501d0150 0 0 5 205000005 501d0000 7001fad9 1c0008 0 1e0 1d8 7001fc60 501d3da0 501d3db0 50 0 200025ba1 1 581 24012cf20 0 0 20002df4c 7001fdb0 20001192d 501d0000 501d3e58 501d0000 501d0000 0 14 300000100 501d3e60 0 1 501d3e50 8720001eef74 0 0 2402f10c0 1 24038ab00 2400f784b 501d3e50 2 14 40 0 ffffffffffffffff 101 0 0 0 f0000 f0000 0 0 0 0 0 0 0 f0000 f0000 0 0 0 0 0
+  dllmain ret: kb=c0000000 ucrt=1 bcrypt=1 vcrt=1 vcrt1=1 py=1
+  py stage=29
+  stack-codeptrs: 7001f598:20001e2a9 7001f5c8:2006079f9 7001f5d8:20001ead2 7001f648:20001e3ad 7001f718:2000265f6 7001f798:20001e2a9 7001f7a8:20002df4c 7001f7d8:20001ead2 7001fac8:200025ba1 7001faf8:20002df4c 7001fb08:20001192d 7001fce0:20011dad0 7001fce8:20036c4a6 7001fd18:20034b4fb 7001fdc8:200000007 7001fdd8:2000105b3 7001fe38:2003d46b5 7001fe58:2000b6d76 7001fef0:1800012a0
+  stack-status-scan:
+  kb nls_init ret=0 ansi=fde9 oem=fde9
+  bcryptdbg: f68f4=1 i68a8=1 i6860=1 flags=e f21740=1 iat816=200061570
+  bcryptcs: c1=ffffffffffffffff ffffffff 0 0 c2=ffffffffffffffff ffffffff 0 0
+  heapdbg: seeded=501d0000 csrport=501d0000 csrflags=0 pebheap=501d0000 csrflagb=ffffffff00000000
+  kb dbg: gAnsiCP=fde9 checkpoint=64 apiSetHashN=0
+  dbg f0960=af79e0 f0968=989680 kuser300=989680
+  ucrt[ef440]=1 cookie=f34070006134 lockcnt=1 cs_lockcnt=ffffffff cs_spin=ffffffff00000000 icsx_enc=1700f34070206311
+  ucrt[ef460]=1 [ef464]=2 [f0178]=fffffffe
+  ucrt onexit tables: f1270=f34070006134 f34070006134 f34070006134 | f1258=f34070006134 f34070006134 f34070006134
+  xi ret: 1 1 1 1 1 1 1 1 1 1 1 1 1 0 1 1
+NT10_USER_EXCEPTION vector=13 rip=0x24023b6bd

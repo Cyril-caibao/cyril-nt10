@@ -1,0 +1,639 @@
+{
+ "BeginPath": [
+  "code",
+  "40534883ec20488b",
+  [
+   "BeginPath"
+  ]
+ ],
+ "BitBlt": [
+  "code",
+  "48895c240848896c",
+  [
+   "BitBlt"
+  ]
+ ],
+ "CancelDC": [
+  "jmp?",
+  "0x28538",
+  [
+   "CancelDC"
+  ]
+ ],
+ "CloseEnhMetaFile": [
+  "code",
+  "40534883ec20488b",
+  [
+   "CloseEnhMetaFile"
+  ]
+ ],
+ "CloseFigure": [
+  "code",
+  "40534883ec20488b",
+  [
+   "CloseFigure"
+  ]
+ ],
+ "CombineRgn": [
+  "code",
+  "4c89442418488954",
+  [
+   "CombineRgn"
+  ]
+ ],
+ "CreateBitmap": [
+  "code",
+  "48895c240848896c",
+  [
+   "CreateBitmap"
+  ]
+ ],
+ "CreateCompatibleBitmap": [
+  "code",
+  "48895c2408488974",
+  [
+   "CreateCompatibleBitmap"
+  ]
+ ],
+ "CreateCompatibleDC": [
+  "code",
+  "40534883ec20488b",
+  [
+   "CreateCompatibleDC"
+  ]
+ ],
+ "CreateDCW": [
+  "code",
+  "48895c240848896c",
+  [
+   "CreateDCW"
+  ]
+ ],
+ "CreateDIBSection": [
+  "code",
+  "48895c240848896c",
+  [
+   "CreateDIBSection"
+  ]
+ ],
+ "CreateEnhMetaFileW": [
+  "jmp?",
+  "0x29140",
+  [
+   "CreateEnhMetaFileW"
+  ]
+ ],
+ "CreateFontA": [
+  "code",
+  "48895c240848896c",
+  [
+   "CreateFontA"
+  ]
+ ],
+ "CreateFontIndirectA": [
+  "code",
+  "40534883ec20488b",
+  [
+   "CreateFontIndirectA"
+  ]
+ ],
+ "CreateFontIndirectW": [
+  "code",
+  "40534883ec20488b",
+  [
+   "CreateFontIndirectW"
+  ]
+ ],
+ "CreatePen": [
+  "code",
+  "48895c2408488974",
+  [
+   "CreatePen"
+  ]
+ ],
+ "CreateRectRgn": [
+  "code",
+  "488bc44889682056",
+  [
+   "CreateRectRgn"
+  ]
+ ],
+ "CreateRectRgnIndirect": [
+  "code",
+  "448b490c448b4108",
+  [
+   "CreateRectRgnIndirect"
+  ]
+ ],
+ "CreateSolidBrush": [
+  "code",
+  "40534883ec208bd9",
+  [
+   "CreateSolidBrush"
+  ]
+ ],
+ "DeleteDC": [
+  "code",
+  "40534883ec20488b",
+  [
+   "DeleteDC"
+  ]
+ ],
+ "DeleteEnhMetaFile": [
+  "code",
+  "40534883ec20488b",
+  [
+   "DeleteEnhMetaFile"
+  ]
+ ],
+ "DeleteObject": [
+  "code",
+  "40534883ec20488b",
+  [
+   "DeleteObject"
+  ]
+ ],
+ "EndDoc": [
+  "code",
+  "40534883ec20488b",
+  [
+   "EndDoc"
+  ]
+ ],
+ "EndPage": [
+  "code",
+  "40534883ec40488b",
+  [
+   "EndPage"
+  ]
+ ],
+ "EndPath": [
+  "code",
+  "40534883ec20488b",
+  [
+   "EndPath"
+  ]
+ ],
+ "EnumEnhMetaFile": [
+  "code",
+  "48895c240848896c",
+  [
+   "EnumEnhMetaFile"
+  ]
+ ],
+ "EnumFontFamiliesExA": [
+  "code",
+  "48895c240848896c",
+  [
+   "EnumFontFamiliesExA"
+  ]
+ ],
+ "EnumFontFamiliesExW": [
+  "jmp?",
+  "0x282d0",
+  [
+   "EnumFontFamiliesExW"
+  ]
+ ],
+ "EqualRgn": [
+  "code",
+  "488954241048894c",
+  [
+   "EqualRgn"
+  ]
+ ],
+ "ExtCreatePen": [
+  "jmp?",
+  "0x288f0",
+  [
+   "ExtCreatePen"
+  ]
+ ],
+ "ExtEscape": [
+  "code",
+  "48895c240848896c",
+  [
+   "ExtEscape"
+  ]
+ ],
+ "FillPath": [
+  "code",
+  "40534883ec20488b",
+  [
+   "FillPath"
+  ]
+ ],
+ "GdiAlphaBlend": [
+  "jmp?",
+  "0x281b8",
+  [
+   "GdiAlphaBlend"
+  ]
+ ],
+ "GdiComment": [
+  "code",
+  "48895c2408488974",
+  [
+   "GdiComment"
+  ]
+ ],
+ "GetBitmapBits": [
+  "code",
+  "48895c2408488974",
+  [
+   "GetBitmapBits"
+  ]
+ ],
+ "GetCharWidthW": [
+  "jmp?",
+  "0x28310",
+  [
+   "GetCharWidthW"
+  ]
+ ],
+ "GetClipBox": [
+  "code",
+  "48895c2408574883",
+  [
+   "GetClipBox"
+  ]
+ ],
+ "GetClipRgn": [
+  "code",
+  "48895c2408574883",
+  [
+   "GetClipRgn"
+  ]
+ ],
+ "GetCurrentObject": [
+  "code",
+  "48895c2408574883",
+  [
+   "GetCurrentObject"
+  ]
+ ],
+ "GetDIBits": [
+  "code",
+  "48895c240848896c",
+  [
+   "GetDIBits"
+  ]
+ ],
+ "GetDeviceCaps": [
+  "code",
+  "48895c2410488974",
+  [
+   "GetDeviceCaps"
+  ]
+ ],
+ "GetEnhMetaFileBits": [
+  "code",
+  "48895c2408488974",
+  [
+   "GetEnhMetaFileBits"
+  ]
+ ],
+ "GetEnhMetaFileHeader": [
+  "jmp?",
+  "0x290f0",
+  [
+   "GetEnhMetaFileHeader"
+  ]
+ ],
+ "GetFontData": [
+  "code",
+  "48895c240848896c",
+  [
+   "GetFontData"
+  ]
+ ],
+ "GetICMProfileW": [
+  "jmp?",
+  "0x28d18",
+  [
+   "GetICMProfileW"
+  ]
+ ],
+ "GetObjectType": [
+  "code",
+  "40534883ec20488b",
+  [
+   "GetObjectType"
+  ]
+ ],
+ "GetObjectW": [
+  "code",
+  "48895c2408488974",
+  [
+   "GetObjectW"
+  ]
+ ],
+ "GetOutlineTextMetricsW": [
+  "jmp?",
+  "0x282e8",
+  [
+   "GetOutlineTextMetricsW"
+  ]
+ ],
+ "GetRegionData": [
+  "code",
+  "48895c241048894c",
+  [
+   "GetRegionData"
+  ]
+ ],
+ "GetRgnBox": [
+  "code",
+  "48894c2408534883",
+  [
+   "GetRgnBox"
+  ]
+ ],
+ "GetStockObject": [
+  "code",
+  "40534883ec208bd9",
+  [
+   "GetStockObject"
+  ]
+ ],
+ "GetTextFaceA": [
+  "code",
+  "48895c2408488974",
+  [
+   "GetTextFaceA"
+  ]
+ ],
+ "GetTextMetricsW": [
+  "code",
+  "48895c2408574883",
+  [
+   "GetTextMetricsW"
+  ]
+ ],
+ "GetWorldTransform": [
+  "jmp?",
+  "0x28120",
+  [
+   "GetWorldTransform"
+  ]
+ ],
+ "IntersectClipRect": [
+  "code",
+  "4883ec48c7442430",
+  [
+   "IntersectClipRect"
+  ]
+ ],
+ "LineTo": [
+  "code",
+  "48895c2408488974",
+  [
+   "LineTo"
+  ]
+ ],
+ "ModifyWorldTransform": [
+  "jmp?",
+  "0x28dd8",
+  [
+   "ModifyWorldTransform"
+  ]
+ ],
+ "MoveToEx": [
+  "code",
+  "48895c240848896c",
+  [
+   "MoveToEx"
+  ]
+ ],
+ "PlayEnhMetaFile": [
+  "code",
+  "48895c2408488974",
+  [
+   "PlayEnhMetaFile"
+  ]
+ ],
+ "PlayEnhMetaFileRecord": [
+  "jmp?",
+  "0x28df8",
+  [
+   "PlayEnhMetaFileRecord"
+  ]
+ ],
+ "PolyBezierTo": [
+  "code",
+  "48895c2408488974",
+  [
+   "PolyBezierTo"
+  ]
+ ],
+ "RestoreDC": [
+  "code",
+  "48895c2408574883",
+  [
+   "RestoreDC"
+  ]
+ ],
+ "SaveDC": [
+  "code",
+  "40534883ec20488b",
+  [
+   "SaveDC"
+  ]
+ ],
+ "SelectClipPath": [
+  "code",
+  "48895c2408574883",
+  [
+   "SelectClipPath"
+  ]
+ ],
+ "SelectClipRgn": [
+  "code",
+  "48895c2408574883",
+  [
+   "SelectClipRgn"
+  ]
+ ],
+ "SelectObject": [
+  "code",
+  "48895c2408574883",
+  [
+   "SelectObject"
+  ]
+ ],
+ "SetAbortProc": [
+  "jmp?",
+  "0x28e78",
+  [
+   "SetAbortProc"
+  ]
+ ],
+ "SetArcDirection": [
+  "jmp?",
+  "0x28e80",
+  [
+   "SetArcDirection"
+  ]
+ ],
+ "SetBkColor": [
+  "code",
+  "48895c2408574883",
+  [
+   "SetBkColor"
+  ]
+ ],
+ "SetBkMode": [
+  "code",
+  "48895c2408574883",
+  [
+   "SetBkMode"
+  ]
+ ],
+ "SetBrushOrgEx": [
+  "jmp?",
+  "0x28228",
+  [
+   "SetBrushOrgEx"
+  ]
+ ],
+ "SetDCBrushColor": [
+  "jmp?",
+  "0x28098",
+  [
+   "SetDCBrushColor"
+  ]
+ ],
+ "SetDCPenColor": [
+  "jmp?",
+  "0x28eb8",
+  [
+   "SetDCPenColor"
+  ]
+ ],
+ "SetDIBits": [
+  "code",
+  "48895c240848896c",
+  [
+   "SetDIBits"
+  ]
+ ],
+ "SetDIBitsToDevice": [
+  "jmp?",
+  "0x28218",
+  [
+   "SetDIBitsToDevice"
+  ]
+ ],
+ "SetEnhMetaFileBits": [
+  "jmp?",
+  "0x290c8",
+  [
+   "SetEnhMetaFileBits"
+  ]
+ ],
+ "SetGraphicsMode": [
+  "jmp?",
+  "0x28130",
+  [
+   "SetGraphicsMode"
+  ]
+ ],
+ "SetMiterLimit": [
+  "code",
+  "48895c2408574883",
+  [
+   "SetMiterLimit"
+  ]
+ ],
+ "SetPolyFillMode": [
+  "code",
+  "c74424184e414900",
+  [
+   "SetPolyFillMode"
+  ]
+ ],
+ "SetROP2": [
+  "code",
+  "48895c2408574883",
+  [
+   "SetROP2"
+  ]
+ ],
+ "SetRectRgn": [
+  "code",
+  "48895c2410488974",
+  [
+   "SetRectRgn"
+  ]
+ ],
+ "SetStretchBltMode": [
+  "code",
+  "48895c2408574883",
+  [
+   "SetStretchBltMode"
+  ]
+ ],
+ "SetTextColor": [
+  "code",
+  "48895c2408574883",
+  [
+   "SetTextColor"
+  ]
+ ],
+ "SetWorldTransform": [
+  "code",
+  "48895c2408574883",
+  [
+   "SetWorldTransform"
+  ]
+ ],
+ "StartDocW": [
+  "code",
+  "48895c2408574883",
+  [
+   "StartDocW"
+  ]
+ ],
+ "StartPage": [
+  "code",
+  "40534883ec20488b",
+  [
+   "StartPage"
+  ]
+ ],
+ "StretchBlt": [
+  "code",
+  "48895c240848896c",
+  [
+   "StretchBlt"
+  ]
+ ],
+ "StretchDIBits": [
+  "code",
+  "48895c240848896c",
+  [
+   "StretchDIBits"
+  ]
+ ],
+ "StrokeAndFillPath": [
+  "jmp?",
+  "0x28f20",
+  [
+   "StrokeAndFillPath"
+  ]
+ ],
+ "StrokePath": [
+  "code",
+  "40534883ec20488b",
+  [
+   "StrokePath"
+  ]
+ ],
+ "WidenPath": [
+  "jmp?",
+  "0x28f40",
+  [
+   "WidenPath"
+  ]
+ ]
+}

@@ -1,0 +1,90 @@
+[1/7] build ring3 native test PE32+ image + blob
+[2/7] compile kernel C modules (clang -cfguard, unwind tables on)
+  - src/nt10krnl.c
+  - src/arch.c
+src/arch.c:17:18: warning: unused function 'inb' [-Wunused-function]
+static inline u8 inb(u16 port) {
+                 ^
+1 warning generated.
+  - src/mm.c
+  - src/lib.c
+  - src/syscall.c
+src/syscall.c:787:50: warning: variable 'usize' set but not used [-Wunused-but-set-variable]
+            u32 nlen, elen, clen, method, csize, usize, lho;
+                                                 ^
+src/syscall.c:1321:12: error: conflicting types for 'sys_query_directory_file'
+static u64 sys_query_directory_file(u64 handle, u64 iosb, u64 info_buf, u64 length,
+           ^
+src/syscall.c:924:12: note: previous definition is here
+static u64 sys_query_directory_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 info, int is_ex) {
+           ^
+src/syscall.c:1849:62: warning: incompatible pointer to integer conversion passing 'void *' to parameter of type 'u64' (aka 'unsigned long long') [-Wint-conversion]
+        st = sys_write_key_info(child, info_class, buf, len, NULL);
+                                                             ^~~~
+src/syscall.c:8:14: note: expanded from macro 'NULL'
+#define NULL ((void *)0)
+             ^~~~~~~~~~~
+src/syscall.c:1759:88: note: passing argument to parameter 'retlen_ptr' here
+static u64 sys_write_key_info(NT10_REG_KEY *key, u64 info_class, u64 buf, u64 len, u64 retlen_ptr)
+                                                                                       ^
+src/syscall.c:2237:12: error: redefinition of 'sys_duplicate_object'
+static u64 sys_duplicate_object(u64 src_proc, u64 src_handle, u64 tgt_proc,
+           ^
+src/syscall.c:216:12: note: previous definition is here
+static u64 sys_duplicate_object(u64 sp, u64 sh, u64 tp, u64 out, u64 access, u64 opts) {
+           ^
+src/syscall.c:2489:81: error: too many arguments to function call, expected 7, have 8
+        return sys_query_directory_file(a1, a5, a6, length, cls, single, fname, restart);
+               ~~~~~~~~~~~~~~~~~~~~~~~~                                         ^~~~~~~
+src/syscall.c:924:12: note: 'sys_query_directory_file' declared here
+static u64 sys_query_directory_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 info, int is_ex) {
+           ^
+src/syscall.c:2497:94: error: too many arguments to function call, expected 7, have 8
+        return sys_query_directory_file(a1, a5, a6, length, cls, (flags & 2) ? 1 : 0, fname, (flags & 1) ? 1 : 0);
+               ~~~~~~~~~~~~~~~~~~~~~~~~                                                      ^~~~~~~~~~~~~~~~~~~
+src/syscall.c:924:12: note: 'sys_query_directory_file' declared here
+static u64 sys_query_directory_file(u64 handle, u64 ev, u64 apc, u64 ctx, u64 iosb, u64 info, int is_ex) {
+           ^
+src/syscall.c:2510:10: error: duplicate case value '496'
+    case 0x1F0: return sys_dyn_load_library_wide(a1);
+         ^
+src/syscall.c:2417:10: note: previous case defined here
+    case 0x1f0: return sys_dyn_load_library_wide(a1);
+         ^
+src/syscall.c:2511:10: error: duplicate case value '497'
+    case 0x1F1: return sys_dyn_get_proc_address(a1, a2);
+         ^
+src/syscall.c:2418:10: note: previous case defined here
+    case 0x1f1: return sys_dyn_get_proc_address(a1, a2);
+         ^
+src/syscall.c:2512:10: error: duplicate case value '498'
+    case 0x1F2: { kprintf("[dynload] FreeLibrary(0x%llx) -> 1 (modules retained)\n", a1); return 1; }
+         ^
+src/syscall.c:2419:10: note: previous case defined here
+    case 0x1f2: { kprintf("[dynload] FreeLibrary(0x%llx) -> 1 (modules retained)\n", a1); return 1; }
+         ^
+src/syscall.c:2513:10: error: duplicate case value '501'
+    case 0x1F5: return sys_dyn_get_module_handle(a1);
+         ^
+src/syscall.c:2420:10: note: previous case defined here
+    case 0x1f5: return sys_dyn_get_module_handle(a1);
+         ^
+src/syscall.c:2514:10: error: duplicate case value '502'
+    case 0x1F6: return sys_dyn_get_module_filename(a1, a2, a3);
+         ^
+src/syscall.c:2421:10: note: previous case defined here
+    case 0x1f6: return sys_dyn_get_module_filename(a1, a2, a3);
+         ^
+src/syscall.c:2515:10: error: duplicate case value '503'
+    case 0x1F7: return sys_dyn_load_library_ansi(a1);
+         ^
+src/syscall.c:2422:10: note: previous case defined here
+    case 0x1f7: return sys_dyn_load_library_ansi(a1);
+         ^
+src/syscall.c:2516:10: error: duplicate case value '504'
+    case 0x1F8: return sys_dyn_get_module_handle_ex(a1, a2, a3);
+         ^
+src/syscall.c:2423:10: note: previous case defined here
+    case 0x1f8: return sys_dyn_get_module_handle_ex(a1, a2, a3);
+         ^
+2 warnings and 11 errors generated.

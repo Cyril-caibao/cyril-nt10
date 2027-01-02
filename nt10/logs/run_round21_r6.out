@@ -1,0 +1,84 @@
+qemu exit=5 (isa-debug-exit success code 0 -> qemu rc=1)
+--------------- serial log (tail) ---------------
+[imports] unicodedata.pyd SUMMARY: dlls=6 present=6 missing=0 | funcs=72 resolved=72 missing=0
+[imports] unicodedata.pyd STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] sqlite3.dll SUMMARY: dlls=8 present=8 missing=0 | funcs=131 resolved=131 missing=0
+[imports] sqlite3.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] libcrypto-3.dll SUMMARY: dlls=15 present=15 missing=0 | funcs=179 resolved=179 missing=0
+[imports] libcrypto-3.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] libssl-3.dll SUMMARY: dlls=10 present=10 missing=0 | funcs=542 resolved=542 missing=0
+[imports] libssl-3.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] libffi-8.dll SUMMARY: dlls=3 present=3 missing=0 | funcs=33 resolved=33 missing=0
+[imports] libffi-8.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] _ctypes.pyd SUMMARY: dlls=9 present=9 missing=0 | funcs=234 resolved=234 missing=0
+[imports] _ctypes.pyd STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] ole32.dll : no import directory
+[imports] oleaut32.dll : no import directory
+[imports] WS2_32.dll : no import directory
+[imports] CRYPT32.dll : no import directory
+[imports] IPHLPAPI.dll : no import directory
+[imports] VERSION.dll : no import directory
+[imports] BIND_ALL: attempted 32 additional modules (quiet mode)
+[imports]   python312.dll [loaded -> python312.dll] : 1/1 resolved
+[imports]   VCRUNTIME140.dll [loaded -> VCRUNTIME140.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 18/18 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports]   api-ms-win-crt-stdio-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports]   api-ms-win-crt-locale-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports]   api-ms-win-crt-heap-l1-1-0.dll [loaded -> ucrtbase.dll] : 1/1 resolved
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 15/15 resolved
+[imports] python.exe SUMMARY: dlls=8 present=8 missing=0 | funcs=44 resolved=44 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports]   VERSION.dll [loaded -> VERSION.dll] : 3/3 resolved
+[imports]   WS2_32.dll [loaded -> WS2_32.dll] : 3/3 resolved
+[imports]   api-ms-win-core-path-l1-1-0.dll [loaded -> KernelBase.dll] : 2/2 resolved
+[imports]   bcrypt.dll [loaded -> bcrypt.dll] : 1/1 resolved
+[imports]   ADVAPI32.dll [loaded -> ADVAPI32.dll] : 21/21 resolved
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 153/153 resolved
+[imports]   VCRUNTIME140.dll [loaded -> VCRUNTIME140.dll] : 11/11 resolved
+[imports]   api-ms-win-crt-stdio-l1-1-0.dll [loaded -> ucrtbase.dll] : 40/40 resolved
+[imports]   api-ms-win-crt-environment-l1-1-0.dll [loaded -> ucrtbase.dll] : 6/6 resolved
+[imports]   api-ms-win-crt-heap-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-runtime-l1-1-0.dll [loaded -> ucrtbase.dll] : 25/25 resolved
+[imports]   api-ms-win-crt-locale-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports]   api-ms-win-crt-string-l1-1-0.dll [loaded -> ucrtbase.dll] : 21/21 resolved
+[imports]   api-ms-win-crt-convert-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-math-l1-1-0.dll [loaded -> ucrtbase.dll] : 39/39 resolved
+[imports]   api-ms-win-crt-time-l1-1-0.dll [loaded -> ucrtbase.dll] : 9/9 resolved
+[imports]   api-ms-win-crt-process-l1-1-0.dll [loaded -> ucrtbase.dll] : 5/5 resolved
+[imports]   api-ms-win-crt-conio-l1-1-0.dll [loaded -> ucrtbase.dll] : 8/8 resolved
+[imports]   api-ms-win-crt-filesystem-l1-1-0.dll [loaded -> ucrtbase.dll] : 2/2 resolved
+[imports] python312.dll SUMMARY: dlls=19 present=19 missing=0 | funcs=361 resolved=361 missing=0
+[imports] python312.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[dll] loader hooks provided by pe.c dynamic trampolines (merged)
+[rootfs] mapped 0x16936000/14381888 entries=27
+[dynload] msedge_elf.dll : mapped @0x240000000 image=0x3cd000 relocs=6330
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 226/226 resolved
+[imports]   ntdll.dll [loaded -> ntdll.dll] : 12/12 resolved
+[imports]     missing api-ms-win-core-winrt-error-l1-1-1.dll!RoOriginateLanguageException
+[imports]   api-ms-win-core-winrt-error-l1-1-1.dll [loaded -> KernelBase.dll] : 1/1 resolved
+[imports] msedge_elf.dll SUMMARY: dlls=3 present=3 missing=0 | funcs=239 resolved=239 missing=0
+[imports] msedge_elf.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports]   delay ADVAPI32.dll -> ADVAPI32.dll : target=found
+[imports]   delay dbghelp.dll -> dbghelp.dll : target=missing
+[imports]   delay ole32.dll -> ole32.dll : target=found
+[imports]   delay VERSION.dll -> VERSION.dll : target=found
+[imports]   delay api-ms-win-core-winrt-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay USER32.dll -> USER32.dll : target=found
+[imports]   delay api-ms-win-core-winrt-string-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay WINMM.dll -> WINMM.dll : target=missing
+[imports]   delay SHELL32.dll -> SHELL32.dll : target=missing
+[imports]   delay SHLWAPI.dll -> SHLWAPI.dll : target=missing
+[imports]   delay OLEAUT32.dll -> OLEAUT32.dll : target=found
+[imports]   delay api-ms-win-core-synch-l1-2-0.dll -> KernelBase.dll : target=found
+[imports]   delay USERENV.dll -> USERENV.dll : target=missing
+[imports] msedge_elf.dll DELAY_IMPORTS: total=109 resolved=70 stub=39
+[edge-dll] real msedge_elf.dll (3800904 B) mapped @0x240000000, PE exports bound : PASS
+[fs] python312.zip=0x14936000/23227178 python312._pth=0x1e9e1000/80 tree=0x0/0 (io/ramfs payload updated)
+[ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
+[ps] cmdline.txt absent -> built-in python command
+
+[result] kernel selftest failures=1 total_ticks=158
+NT10_SELFTEST_FAIL
+-------------------------------------------------
+QEMU_M1_FAIL

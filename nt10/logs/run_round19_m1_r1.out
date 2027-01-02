@@ -1,0 +1,85 @@
+qemu-system-x86_64: terminating on signal 15 from pid 13964 (timeout)
+qemu exit=124 (isa-debug-exit success code 0 -> qemu rc=1)
+--------------- serial log (tail) ---------------
+[boot] relocation self-test=PASS
+
+[arch] initializing GDT/TSS/IDT/PIC/PIT...
+[arch] SYSCALL MSRs: EFER=0xd01 STAR=0x13000800000000 LSTAR=0x1d7fb5a3 FMASK=0x700
+
+[sched] initializing kernel threads (main/idle + per-thread stacks)...
+[cpu] CS=0x8 DS=0x10 SS=0x10 TR=0x28 IDT.limit=0xfff GDT.limit=0x37
+[cpu] CR0=0x80010033 CR4=0x668 EFER=0xd01
+[test] GDT/TSS/IDT loaded : PASS
+[test] exception #DE (div-by-zero) : PASS
+[test] exception #UD (ud2) : PASS
+[test] exception #GP (bad segment) : PASS
+[test] exception #PF (unmapped read) : PASS
+[test] exception #BP (int3) : PASS
+
+[mm] initializing PMM/VMM/heap...
+[mm] PMM: UEFI map entries=125, conventional ranges=8 (319 MiB)
+[mm] PMM: managed free=81740 pages (319 MiB), kernel [0x1d7f9000..0x1dea7000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=81740 pages, alloc4=0x101000, count-restored=yes
+[mm] VMM: own 4-level page tables active, CR3=0x105000
+[mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
+[mm] VMM: direct-map alias check @0x1d7f9000: low=0x100785a4d high=0x100785a4d -> PASS
+
+[heap] initializing kernel heap...
+[mm] HEAP: arena 0x10a000 size=4096 KiB
+[test] HEAP alloc/free/reuse : PASS - 256/1024/4096 blocks, reuse=yes, used=0
+[kd] INITKDBG debugger hooks ready
+[compat10] INITKDBG=0x4b443130 MINIEX-probe=0x4e54317f dispatch=9179
+
+[irq] enabling interrupts and testing PIT...
+[test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
+
+[threads] testing real kernel threads, per-thread stacks and PIT preemption...
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6502603/6422929 main=10701056 stacks=1d918550/1d91c550
+[test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
+[test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
+
+[reactos-port] selective ReactOS ports: RTL trees, AMD64 unwind/SEH, dynamic tables, Ke DPC/timer...
+[reactos-port] RTL AVL generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] RTL RB tree (20 insert/remove, parent/color/black-height/min) : PASS
+[reactos-port] RTL AVL node Ex (insert/remove/get-element stage=0) : PASS
+[reactos-port] RTL AVL enumerate like a directory (restart/delete/next) : PASS
+[reactos-port] RTL splay generic table (insert/lookup/sorted-enum/delete) : PASS
+[reactos-port] AMD64 unwind (lookup+virt-unwind frames=5 walk=3) : PASS
+[reactos-port] Ke DPC/timer queue (flush/remove/50ms tick delivery) : PASS
+[reactos-port] Ke DPC/timer dynamic wheel (80 timers, periodic, 96 DPCs) : PASS
+[reactos-port] Ex lookaside list (depth/misses/cache/flush) : PASS
+[reactos-port] Ob object manager (type/ref/name/handle/duplicate) : PASS (stage=578)
+[reactos-port] registry core + desktop adapter (keys/values/handles/not-installed) : PASS (stage=654)
+[reactos-port] FsRtl ext (dynamic MCB/tunnel, contexts, byte locks) : PASS (stage=740)
+[reactos-port] dynamic function table (add/lookup/callback/delete) : PASS
+[reactos-port] AMD64 SEH dispatch (RtlRaiseException->EHANDLER->RtlUnwindEx->RtlRestoreContext) ret=0x5678 eh=1 uh=1 tgt=1 : PASS
+[reactos-port] vectored exception handler + RtlRestoreContext ret=0x2468 calls=1 : PASS
+[reactos-port] RTL environment block (create/query/expand/set/grow/delete) : PASS
+[reactos-port] RTL critical section + SRW lock primitives : PASS
+[reactos-port] RTL SID/ACL (allocate SID, prefix compare, deny/audit ACE) : PASS
+[reactos-port] RTL 16-byte SLIST (push/pop/flush/push-list) + version/PEB/perf queries : PASS
+[reactos-port] RTL process parameters (create/copy/env/normalize/destroy) + WoW64 machine query : PASS
+[reactos-port] lwIP 2.2.0 loopback TCP (connect/hello/world/1 iters) : PASS
+[rtlx] st1 ok=1
+[rtlx] st2 ok=1
+[rtlx] st3 ok=1
+[rtlx] exists python312=1 nosuch=0
+[rtlx] st4 ok=1
+[rtlx] st5 ok=1
+[rtlx] st6 ok=1
+[rtlx] st7 ok=1
+[rtlx] st8 ok=1
+[rtlx] st9 ok=1
+[rtlx] st10 ok=1
+[rtlx] st11 ok=1
+[rtlx] st12 ok=1
+[rtlx] st13 ok=1
+[rtlx] st14 ok=1
+[reactos-port] RTL extras: path/name/image/uniform/memstream/handle/FLS/condvar : PASS
+[win32k-core] session/winsta/desktop/window object table (Chrome_WidgetWin_1 top+child) : PASS
+[win32k-gdi] region algebra (or/and/diff/offset) + DIB32/24 + DC fill/BitBlt : PASS
+[reactos-port] RTL timer queue (one-shot/periodic update/delete on Ke timer wheel) : PASS
+[reactos-port] registry hive image save/delete/restore + corruption reject : PASS
+[reactos-port] RTL LZNT1 compress/decompress/fragment (ws=0x8010) : PASS
+-------------------------------------------------
+QEMU_M1_FAIL

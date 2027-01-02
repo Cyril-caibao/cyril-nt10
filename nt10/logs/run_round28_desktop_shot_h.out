@@ -1,0 +1,32 @@
+QEMU exit=1
+[snap] R 94:2a2a2a 4:1f1f1f 94:3c3c3c 1ba:1f1f1f 1:f0f0f0 3:1f1f1f 1:f0f0f0 6:1f1f1f 1:f0f0f0 3:1f1f1f 1:f0f0f0 
+[snap] R 6:1f1f1f 1:f0f0f0 3:1f1f1f 1:f0f0f0 4:1f1f1f 1:f0f0f0 4:1f1f1f 1:f0f0f0 5:1f1f1f 1:f0f0f0 2e:1f1f1f 3:f2f2f2 
+[snap] R 2:1f1f1f d:f2f2f2 f:1f1f1f 1:555555 e2:303030 1:555555 34:1f1f1f d:0078d7 7b:1f1f1f 94:2a2a2a 4:1f1f1f 
+[snap] R 94:3c3c3c 1ba:1f1f1f 1:f0f0f0 3:1f1f1f 1:f0f0f0 5:1f1f1f 1:f0f0f0 4:1f1f1f 1:f0f0f0 5:1f1f1f 1:f0f0f0 4:1f1f1f 
+[snap] R 1:f0f0f0 4:1f1f1f 1:f0f0f0 3:1f1f1f 1:f0f0f0 5:1f1f1f 2:f0f0f0 33:1f1f1f d:f2f2f2 f:1f1f1f 1:555555 e2:303030 
+[snap] R 1:555555 36:1f1f1f 9:0078d7 7d:1f1f1f 94:2a2a2a 4:1f1f1f 94:3c3c3c 1ba:1f1f1f 1:f0f0f0 3:1f1f1f 1:f0f0f0 
+[snap] R 4:1f1f1f 2:f0f0f0 4:1f1f1f 1:f0f0f0 4:1f1f1f 2:f0f0f0 4:1f1f1f 1:f0f0f0 4:1f1f1f 1:f0f0f0 2:1f1f1f 2:f0f0f0 
+[snap] R 5:1f1f1f 1:f0f0f0 34:1f1f1f d:f2f2f2 f:1f1f1f 1:555555 e2:303030 1:555555 3a:1f1f1f 1:0078d7 81:1f1f1f 
+[snap] R 94:2a2a2a 4:1f1f1f 94:3c3c3c 1ba:1f1f1f 1:f0f0f0 7:1f1f1f 2:f0f0f0 9:1f1f1f 2:f0f0f0 5:1f1f1f 2:f0f0f0 
+[snap] R 2:1f1f1f 1:f0f0f0 2:1f1f1f 2:f0f0f0 5:1f1f1f 2:f0f0f0 50:1f1f1f 1:555555 e2:303030 1:555555 bc:1f1f1f 94:2a2a2a 
+[snap] R 4:1f1f1f 94:3c3c3c 1ba:1f1f1f 1:f0f0f0 2:1f1f1f 1:f0f0f0 3:1f1f1f 6:f0f0f0 1:1f1f1f 1:f0f0f0 3:1f1f1f 6:f0f0f0 
+[snap] R 3:1f1f1f 4:f0f0f0 1:1f1f1f 6:f0f0f0 2:1f1f1f 1:f0f0f0 51:1f1f1f 1:555555 e2:303030 1:555555 bc:1f1f1f 94:2a2a2a 
+[snap] R 4:1f1f1f 94:3c3c3c 234:1f1f1f 1:555555 e2:303030 1:555555 bc:1f1f1f 94:2a2a2a 4:1f1f1f 94:3c3c3c 234:1f1f1f 
+[snap] R e4:555555 bc:1f1f1f 94:2a2a2a 4:1f1f1f 94:3c3c3c 3d4:1f1f1f 94:2a2a2a 4:1f1f1f 94:76b9ed 3d4:1f1f1f 94:2a2a2a 
+[snap] R 4:1f1f1f 94:76b9ed c00:1f1f1f 
+[snap] NT10SNAP_END 3 921600
+[sys-trace] nr=0xdc stage=0
+[r3] [shot] snapshot exported
+[syscall] NtDisplayString (#0xDC) handled: ustr=0x7001fe70 len=52
+[sys-trace] nr=0xdc stage=0
+[r3] [shot] DESKTOP_SHOT_PASS
+[syscall] NtDisplayString (#0xDC) handled: ustr=0x7001fe70 len=52
+[sys-trace] nr=0x2c stage=0
+[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=0, ticks_while_CPL3=6
+  dllmain ret: kb=0 ucrt=0 bcrypt=0 vcrt=0 vcrt1=0 py=0
+  user stack trace (from rsp=0x7001fe88):
+    [rsp+0x0] python.exe+0x10c5 (0x1800010c5)
+    [rsp+0x38] python.exe+0x1000 (0x180001000)
+    [rsp+0x40] python.exe+0x1009 (0x180001009)
+PYTHON_ATTEMPT_EXIT status=0
+DESKTOP_SHOT_PASS

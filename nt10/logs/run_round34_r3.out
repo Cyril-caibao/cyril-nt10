@@ -1,0 +1,63 @@
+QEMU exit=1
+[sys-trace] nr=0x10f3 stage=0
+[sys-trace] nr=0x10fd stage=0
+[sys-trace] nr=0x10fe stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x10fc stage=0
+[sys-trace] nr=0x12ea stage=0
+[sys-trace] nr=0x1041 stage=0
+[sys-trace] nr=0x1041 stage=0
+[sys-trace] nr=0x10f3 stage=0
+[sys-trace] nr=0x10fd stage=0
+[sys-trace] nr=0x131e stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x10b0 stage=0
+[sys-trace] nr=0x1f53 stage=0
+[sys-trace] nr=0x1f52 stage=0
+[sys-trace] nr=0x1f06 stage=0
+[sys-trace] nr=0x1f54 stage=0
+[sys-trace] nr=0x1f54 stage=0
+[sys-trace] nr=0x1056 stage=0
+[sys-trace] nr=0x1f53 stage=0
+[sys-trace] nr=0x1023 stage=0
+[sys-trace] nr=0x1f57 stage=0
+[sys-trace] nr=0x1f53 stage=0
+[sys-trace] nr=0x1f52 stage=0
+[sys-trace] nr=0x1023 stage=0
+[sys-trace] nr=0x1f70 stage=0
+[sys-trace] nr=0x1f71 stage=0
+[sys-trace] nr=0x1f70 stage=0
+[sys-trace] nr=0x1f71 stage=0
+[sys-trace] nr=0x1f09 stage=0
+[sys-trace] nr=0x1f09 stage=0
+[sys-trace] nr=0x1f58 stage=0
+[sys-trace] nr=0x1f59 stage=0
+[sys-trace] nr=0x1f3a stage=0
+[sys-trace] nr=0x140b stage=0
+[sys-trace] nr=0x10c3 stage=0
+[sys-trace] nr=0x10eb stage=0
+[sys-trace] nr=0x1f4a stage=0
+[sys-trace] nr=0x10c4 stage=0
+[sys-trace] nr=0x102f stage=0
+[sys-trace] nr=0x10ec stage=0
+[sys-trace] nr=0x1055 stage=0
+[sys-trace] nr=0x1f4b stage=0
+[sys-trace] nr=0x10dc stage=0
+[sys-trace] nr=0x10c2 stage=0
+[sys-trace] nr=0x109a stage=0
+[sys-trace] nr=0x1f25 stage=0
+[sys-trace] nr=0x1023 stage=0
+[sys-trace] nr=0x1023 stage=0
+[sys-trace] nr=0x1023 stage=0
+[sys-trace] nr=0x1f59 stage=0
+[sys-trace] nr=0xdc stage=0
+[r3] WIN32U_R3_PASS
+[syscall] NtDisplayString (#0xDC) handled: ustr=0x7001f830 len=30
+[sys-trace] nr=0x2c stage=0
+[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=0, ticks_while_CPL3=20
+  dllmain ret: kb=0 ucrt=0 bcrypt=0 vcrt=0 vcrt1=0 py=0
+  user stack trace (from rsp=0x7001f848):
+    [rsp+0x0] python.exe+0x3789 (0x180003789)
+PYTHON_ATTEMPT_EXIT status=0
+R3_USER32_PASS
+RC=0

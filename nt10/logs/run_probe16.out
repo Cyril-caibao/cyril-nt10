@@ -1,0 +1,1 @@
+QEMU exit=1 (isa-debug-exit status=0) log=logs/qemu_probe16_serial.log

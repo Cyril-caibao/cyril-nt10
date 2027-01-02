@@ -1,0 +1,41 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[syscall] NtOpenSection (#0x37) handle_ptr=0x7001fa20 access=0x4 -> fake handle 0x100
+[sys-trace] nr=0x4a stage=0
+[sys-trace] nr=0xa0 stage=0
+[syscall] unhandled nr=0xa0 args=0x20016cc48,0x20016cc20,0x7001fb60,0x7001fa58,0x7001fa88,0x7001fa50 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0xf stage=0
+[sys-trace] nr=0xf stage=0
+[sys-trace] nr=0x31 stage=1
+[sys-trace] nr=0x1f0 stage=1
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0")
+[dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") -> 0x200300000
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200300000, "InitializeCriticalSectionEx") -> 0x20036b990 OK
+[sys-trace] nr=0x1f0 stage=1
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1")
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-1") -> 0x200300000
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200300000, "FlsAlloc") -> 0x20037a840 OK
+[sys-trace] nr=0x1f1 stage=1
+[dynload] GetProcAddress(0x200300000, "FlsSetValue") -> 0x20034b4f0 OK
+
+[user] USER-MODE EXCEPTION (ring3) 
+  vector=14 err=0x5 rip=0x20004cef8 rsp=0x7001fdb0 cs=0x23 rflags=0x202
+  cr2=0x0
+  rax=0x0 rbx=0x7ffde000 rcx=0x20016d338 rdx=0x1
+  rsi=0x0 rdi=0x501d0970 rbp=0x2006f0100 r8=0x0 r9=0x7f
+  stack: 0 7ffde000 0 200070000 239 20034b4fb 2006f0100 c328c48348038949 0 1 1 20064a086 2006f0100 c328c48348038949 0 6 6 20064987d d7 1 0 0 d7 2006496a1 6 d7 0 0 0 200617704 2b992ddfa232 1 9a1d20 239 6 200616216 d7 0 9a1d20 1 6 700300ea d7 1800012a0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  dllmain ret: kb=c0000000 ucrt=0 bcrypt=0 vcrt=0 vcrt1=0 py=0
+  py stage=1
+  stack-codeptrs: 7001f598:20001e2a9 7001f5d8:20001ead2 7001f648:20001e3ad 7001f718:2000265f6 7001f8c8:200025ba1 7001f8f8:20002df6f 7001f988:2000247b1 7001f9c8:200009383 7001fa38:20002df4c 7001fa48:20002df4c 7001faf8:200392930 7001fb60:200000100 7001fbf0:180000100 7001fc18:20031679e 7001fc98:20002b44d 7001fd60:20016d2f0 7001fda0:2006f0100 7001fda8:20004ceea 7001fdc8:200070000 7001fdd8:20034b4fb 7001fde0:2006f0100 7001fe08:20064a086 7001fe10:2006f0100 7001fe38:20064987d 7001fe68:2006496a1 7001fe98:200617704 7001fec8:200616216 7001ff08:1800012a0
+  stack-status-scan: [7001f9d0]=c0000002 [7001fc30]=c0000001
+  kb nls_init ret=0 ansi=fde9 oem=fde9
+  bcryptdbg: f68f4=0 i68a8=0 i6860=0 flags=0 f21740=0 iat816=200061570
+  bcryptcs: c1=0 0 0 0 c2=0 0 0 0
+  heapdbg: seeded=501d0000 csrport=0 csrflags=0 pebheap=501d0000 csrflagb=0
+  kb dbg: gAnsiCP=fde9 checkpoint=64 apiSetHashN=0
+  dbg f0960=0 f0968=0 kuser300=989680
+  ucrt[ef440]=1 cookie=1d2070037574 lockcnt=1 cs_lockcnt=ffffffff cs_spin=0 icsx_enc=99001d207023761f
+  ucrt[ef460]=1 [ef464]=2 [f0178]=0
+  xi ret: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+NT10_USER_EXCEPTION vector=14 rip=0x20004cef8

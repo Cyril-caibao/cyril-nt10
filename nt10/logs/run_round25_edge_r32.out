@@ -1,0 +1,81 @@
+QEMU exit=219 (isa-debug-exit status=109)
+[imports] api-ms-win-core-winrt-string-l1-1-0.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] api-ms-win-core-winrt-string-l1-1-0.dll DELAY_IMPORTS: total=184 resolved=36 stub=148
+[imports] api-ms-win-core-synch-l1-2-0.dll SUMMARY: dlls=4 present=4 missing=0 | funcs=717 resolved=717 missing=0
+[imports] api-ms-win-core-synch-l1-2-0.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] api-ms-win-core-synch-l1-2-0.dll DELAY_IMPORTS: total=184 resolved=36 stub=148
+[imports] bcryptprimitives.dll : no import directory
+[imports] msedge.dll SUMMARY: dlls=9 present=9 missing=0 | funcs=613 resolved=613 missing=0
+[imports] msedge.dll STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] msedge.dll DELAY_IMPORTS: total=991 resolved=408 stub=583
+[imports] BIND_ALL: attempted 30 additional modules (quiet mode)
+[imports]   msedge_elf.dll [loaded -> msedge_elf.dll] : 7/7 resolved
+[imports]   KERNEL32.dll [loaded -> KERNEL32.dll] : 259/259 resolved
+[imports]   ntdll.dll [loaded -> ntdll.dll] : 3/3 resolved
+[imports] python.exe SUMMARY: dlls=3 present=3 missing=0 | funcs=269 resolved=269 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports]   delay ADVAPI32.dll -> ADVAPI32.dll : target=found
+[imports]   delay dbghelp.dll -> dbghelp.dll : target=found
+[imports]   delay SHELL32.dll -> SHELL32.dll : target=found
+[imports]   delay wer.dll -> wer.dll : target=missing
+[imports]   delay USER32.dll -> USER32.dll : target=found
+[imports]   delay api-ms-win-core-winrt-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay api-ms-win-shcore-scaling-l1-1-1.dll -> KernelBase.dll : target=found
+[imports]   delay api-ms-win-core-winrt-string-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay ole32.dll -> ole32.dll : target=found
+[imports]   delay WINMM.dll -> WINMM.dll : target=found
+[imports]   delay USERENV.dll -> USERENV.dll : target=found
+[imports]   delay SHLWAPI.dll -> SHLWAPI.dll : target=found
+[imports]   delay VERSION.dll -> VERSION.dll : target=found
+[imports]   delay WINHTTP.dll -> WINHTTP.dll : target=missing
+[imports]   delay api-ms-win-core-synch-l1-2-0.dll -> KernelBase.dll : target=found
+[imports]   delay api-ms-win-power-base-l1-1-0.dll -> KernelBase.dll : target=found
+[imports] python.exe DELAY_IMPORTS: total=158 resolved=118 stub=40
+[imports] python312.dll : NOT_REGISTERED
+[dll] loader hooks provided by pe.c dynamic trampolines (merged)
+[ps] custom cmdline override (47 bytes): "C:\compat\msedge.exe" --no-sandbox about:blank
+[ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
+[ps] cmdline.txt blob=0x3d1f0000/47 text="C:\compat\msedge.exe" --no-sandbox about:blank
+[python] boot flag set: attempting original python.exe entry
+[python] calling ntdll RtlCreateHeap @ 0x20000a8b0
+[python] RtlCreateHeap stub bytes=127
+[python] seeded KernelBase gAnsiCodePage/gOemCodePage = 65001
+[python] seeded ntdll FLS list head @0x20016d338
+[python] init KernelBase.dll: DllMain @ 0x2003167b0 (base 0x200300000)
+[python] init ucrtbase.dll: DllMain @ 0x200616110 (base 0x200600000)
+[python] init bcrypt.dll: DllMain @ 0x200808690 (base 0x200800000)
+[python] init VCRUNTIME140.dll: DllMain @ 0x200f0f690 (base 0x200f00000)
+[python] init VCRUNTIME140_1.dll: DllMain @ 0x2010040a0 (base 0x201000000)
+[python] init module missing: python312.dll
+[python] post-init msedge_elf.dll: DllMain @ 0x20122cf20 (base 0x201100000)
+[python] post-init msedge.dll: DllMain @ 0x2057d0aa0 (base 0x202500000)
+[python] patched BCryptGenRandom IAT -> RNG stub @0x70030e00 (slots=0)
+[ps] image path override: C:\compat\msedge.exe
+[ps] ntdll LdrpImageEntry=0x7ffd0100 (python.exe)
+[ps] RtlPcToFileHeader ranges: count=31 first=180000000 size=54e000
+[ps] ntdll LdrpHashTable@0x20016c140 initialized (31 entries inserted)
+[ps] PEB.Ldr=0x7ffd0000 (31 modules, LDR_DATA_TABLE_ENTRY)
+[ps] PEB.ApiSetMap=0x7ffb0000 (entries=276, hashFactor=65599, v6)
+[ps] KernelBase seStaticServerData -> 0x7ff70000 (zeroed)
+[ps] TLS[0] python.exe idxva=0x18043adf0 raw=712 zero=140737488355328 block=0x7e000000
+[ps] TLS[1] KernelBase.dll idxva=0x2005b7ba8 raw=8 zero=140737488355328 block=0x7e001000
+[ps] TLS[2] msvcrt.dll idxva=0x200e94d30 raw=8 zero=140737488355328 block=0x7e002000
+[ps] TLS[3] msedge_elf.dll idxva=0x20146dbe8 raw=704 zero=140737488355328 block=0x7e003000
+[ps] TLS[4] msedge.dll idxva=0x217c949e0 raw=2024 zero=140737488355328 block=0x7e004000
+[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (5 static TLS modules)
+[ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
+[ps] heap manager globals: lock=0x20016ace0 processHeaps=0x20016ad40
+[ps] environment block @0x7ff92400 (1014 bytes)
+[ps] CommandLine len=94 text="C:\compat\msedge.exe" --no-sandbox about:blank
+[ps] KernelBase GetCommandLineW=0x7ff90c00 A=0x7ff91400
+[ps] ProcessParameters=0x7ff90000 (image=C:\compat\msedge.exe cmd="C:\compat\msedge.exe" --no-sandbox about:blank curdir=C:\compat)
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x1800e97c0
+[fs] CreateFile "\??\C:\compat\159.0.4402.78\msedge.dll" -> NOT FOUND
+[fs] CreateFile "\??\C:\compat\msedge.dll" -> NOT FOUND
+[dynload] LoadLibraryW("C:\compat\msedge.dll") rip=0x7ff5000a ret=0x180079729
+[dynload] LoadLibraryW("C:\compat\msedge.dll") -> 0x202500000
+[dynload] GetProcAddress(0x202500000, "ChromeMain") -> 0x2039c5470 OK
+[dynload] GetModuleFileNameW(0x202500000) -> "C:\compat\msedge.dll" (20 chars)
+NT10_USER_EXCEPTION vector=13 rip=0x20b0fd719

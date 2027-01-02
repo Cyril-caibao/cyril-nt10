@@ -1,0 +1,62 @@
+QEMU exit=1
+[compat]   import[10]: api-ms-win-crt-string-l1-1-0.dll (17 entries)
+[compat]   import[11]: api-ms-win-crt-math-l1-1-0.dll (14 entries)
+[compat]   ... more import descriptors omitted
+[compat] jvm.dll : IMPORT_SUMMARY dlls=12 functions=229; STAGE=PE_PARSE_OK, RUN=NOT_ATTEMPTED(no ntdll/Win32 yet)
+[compat] --- kernel PE64 mapper (sections + DIR64 relocations -> user VA) ---
+[compat] python.exe : PE_MAP_OK base=0x180000000 entry=0x180001000 image=0x5000 sections=4 relocs=0 (preferred=0x180000000)
+[compat] python.exe : registered in module table at 0x180000000
+[compat] python.exe : STAGE=PE_MAPPED_IN_USER_VA, NEXT=ntdll/Win32 imports+run NOT_ATTEMPTED
+[compat] python312.dll : MAP SKIPPED (payload not loaded)
+[compat] --- kernel PE module pack (system/Python DLLs) ---
+[pack] mapped nt10_user32.dll @0x200000000 image=0x3000 relocs=0
+[compat] --- kernel PE export lookup + import binding probe ---
+[imports] delay-fallback stub @0x7ff60000
+[imports] nt10_user32.dll : no import directory
+[imports] BIND_ALL: attempted 1 additional modules (quiet mode)
+[imports]   nt10_user32.dll [loaded -> nt10_user32.dll] : 4/4 resolved
+[imports] python.exe SUMMARY: dlls=1 present=1 missing=0 | funcs=4 resolved=4 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports] python312.dll : NOT_REGISTERED
+[dll] loader hooks provided by pe.c dynamic trampolines (merged)
+[rootfs] mapped 0x17336000/10574128 entries=25
+[edge-dll] msedge_elf.dll not in rootfs -> SKIP
+[fs] python312.zip=0x15336000/3825985 python312._pth=0x1e9e1000/80 tree=0x0/0 (io/ramfs payload updated)
+[ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
+[ps] cmdline.txt absent -> built-in python command
+
+[result] kernel selftest failures=0 total_ticks=136
+
+[python] boot flag set: attempting original python.exe entry
+[python] RtlCreateHeap not resolved
+[python] init module missing: KernelBase.dll
+[python] init module missing: ucrtbase.dll
+[python] init module missing: bcrypt.dll
+[python] init module missing: VCRUNTIME140.dll
+[python] init module missing: VCRUNTIME140_1.dll
+[python] init module missing: python312.dll
+[python] patched BCryptGenRandom IAT -> RNG stub @0x70030e00 (slots=0)
+[ps] PEB.Ldr=0x7ffd0000 (2 modules, LDR_DATA_TABLE_ENTRY)
+[ps] PEB.ApiSetMap=0x7ffb0000 (entries=276, hashFactor=65599, v6)
+[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (0 static TLS modules)
+[ps] TLS bitmap init: ntdll base not found
+[ps] environment block @0x7ff92400 (1014 bytes)
+[ps] CommandLine len=440 text="C:\Python312\python.exe" -c "import re, collections, functools; print('stdlib-ok', re.sub('NT10','kernel','hello NT10'), collections.Counter('abracadabra').most_common(2), functools.reduce(lambda a,b:a+b, range(1,11)))"
+[ps] ProcessParameters=0x7ff90000 (image=46 cmd=50 curdir=24)
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x180001000
+[sys-trace] nr=0x10ae stage=0
+[sys-trace] nr=0x14fc stage=0
+[sys-trace] nr=0x14fc stage=0
+[sys-trace] nr=0x1022 stage=0
+[sys-trace] nr=0x1058 stage=0
+[sys-trace] nr=0xdc stage=0
+[r3] WIN32U_R3_PASS
+[syscall] NtDisplayString (#0xDC) handled: ustr=0x180003000 len=30
+[sys-trace] nr=0x2c stage=0
+[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=0, ticks_while_CPL3=0
+  dllmain ret: kb=0 ucrt=0 bcrypt=0 vcrt=0 vcrt1=0 py=0
+  user stack trace (from rsp=0x7001fed0):
+PYTHON_ATTEMPT_EXIT status=0
+R3_USER32_PASS

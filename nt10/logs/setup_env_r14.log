@@ -1,0 +1,21 @@
+[setup] apt mirror -> Tencent (backup kept at /etc/apt/sources.list.orig.bak)
+debconf: delaying package configuration, since apt-utils is not installed
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+  OK  qemu-system-x86_64
+  OK  x86_64-w64-mingw32-gcc
+  OK  x86_64-w64-mingw32-ld
+  OK  x86_64-w64-mingw32-as
+  OK  mcopy
+  OK  mkfs.vfat
+  OK  python3
+  OK  clang
+  OK  lld-link
+  OK  llvm-objdump
+  OK  osslsigncode
+  OK  openssl
+  OK  /usr/share/OVMF/OVMF_CODE_4M.fd
+  OK  env/OVMF_VARS_4M.fd
+  OK  python pefile 2024.8.26
+[setup] done. Next: ./env/build_nt10.sh && ./env/run_qemu_m1.sh

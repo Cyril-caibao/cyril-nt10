@@ -1,0 +1,7 @@
+QEMU exit=193
+loader: compat tool.exe bytes = 2718648
+[tool] === NT10 tool PE probe (\compat\tool.exe, 2718648 bytes) ===
+[tool] PE machine=0x14c (I386) sections=5 optional_magic=0x10b
+[tool] RESULT=UNSUPPORTED_MACHINE (not x86_64; NT10 ring3 supports x64 only, no WoW64/32-bit subsystem; DLL imports cannot be satisfied either)
+NT10_TOOL_PROBE_DONE
+NMAP_PROBE_DONE

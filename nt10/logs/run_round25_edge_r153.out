@@ -1,0 +1,81 @@
+QEMU exit=221 (isa-debug-exit status=110)
+[imports]   ntdll.dll [loaded -> ntdll.dll] : 3/3 resolved
+[imports] python.exe SUMMARY: dlls=3 present=3 missing=0 | funcs=269 resolved=269 missing=0
+[imports] python.exe STAGE=IAT_BIND_ATTEMPTED (IMPORT_CONTRACT only; no DLL entry executed)
+[imports]   delay ADVAPI32.dll -> ADVAPI32.dll : target=found
+[imports]   delay dbghelp.dll -> dbghelp.dll : target=found
+[imports]   delay SHELL32.dll -> SHELL32.dll : target=found
+[imports]   delay wer.dll -> wer.dll : target=missing
+[imports] dlgtrace tag=python.exe dll=USER32.dll fn=RegisterClassExW ok=1 va=0x200b072c0 slot=0x18043abf0
+[imports]   delay USER32.dll -> USER32.dll : target=found
+[imports]   delay api-ms-win-core-winrt-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay api-ms-win-shcore-scaling-l1-1-1.dll -> KernelBase.dll : target=found
+[imports]   delay api-ms-win-core-winrt-string-l1-1-0.dll -> KernelBase.dll : target=found
+[imports]   delay ole32.dll -> ole32.dll : target=found
+[imports]   delay WINMM.dll -> WINMM.dll : target=found
+[imports]   delay USERENV.dll -> USERENV.dll : target=found
+[imports]   delay SHLWAPI.dll -> SHLWAPI.dll : target=found
+[imports]   delay VERSION.dll -> VERSION.dll : target=found
+[imports]   delay WINHTTP.dll -> WINHTTP.dll : target=missing
+[imports]   delay api-ms-win-core-synch-l1-2-0.dll -> KernelBase.dll : target=found
+[imports]   delay api-ms-win-power-base-l1-1-0.dll -> KernelBase.dll : target=found
+[imports] python.exe DELAY_IMPORTS: total=158 resolved=129 stub=29
+[imports] python312.dll : NOT_REGISTERED
+[dll] loader hooks provided by pe.c dynamic trampolines (merged)
+[ps] custom cmdline override (95 bytes): "C:\compat\msedge.exe" --no-sandbox --single-process --disable-gpu --in-process-gpu about:blank
+[ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
+[ps] cmdline.txt blob=0x1f3c6000/95 text="C:\compat\msedge.exe" --no-sandbox --single-process --disable-gpu --in-process-gpu about:blank
+[python] boot flag set: attempting original python.exe entry
+[python] calling ntdll RtlCreateHeap @ 0x20000a8b0
+[python] RtlCreateHeap stub bytes=127
+[python] seeded KernelBase gAnsiCodePage/gOemCodePage = 65001
+[python] seeded ntdll FLS list head @0x20016d338
+[python] init KernelBase.dll: DllMain @ 0x2003167b0 (base 0x200300000)
+[python] init ucrtbase.dll: DllMain @ 0x200616110 (base 0x200600000)
+[python] init bcrypt.dll: DllMain @ 0x200808690 (base 0x200800000)
+[python] init VCRUNTIME140.dll: DllMain @ 0x20110f690 (base 0x201100000)
+[python] init VCRUNTIME140_1.dll: DllMain @ 0x2012040a0 (base 0x201200000)
+[python] init module missing: python312.dll
+[python] post-init rpcrt4.dll: DllMain @ 0x200d5def0 (base 0x200d00000)
+[python] post-init sechost.dll: DllMain @ 0x200f1ce70 (base 0x200f00000)
+[python] post-init ADVAPI32.dll: DllMain @ 0x2007156c0 (base 0x200700000)
+[python] post-init gdi32full.dll: DllMain @ 0x219c314f0 (base 0x219c00000)
+[python] post-init gdi32.dll: DllMain @ 0x200a049a0 (base 0x200a00000)
+[python] post-init USER32.dll: DllMain @ 0x200b17f60 (base 0x200b00000)
+[python] post-init msedge_elf.dll: DllMain @ 0x20142cf20 (base 0x201300000)
+[python] post-init msedge.dll: DllMain @ 0x205cd0aa0 (base 0x202a00000)
+[python] patched BCryptGenRandom IAT -> RNG stub @0x70030e00 (slots=0)
+[ps] image path override: C:\compat\msedge.exe
+[ps] ntdll LdrpImageEntry=0x7ffd0100 (python.exe)
+[ps] RtlPcToFileHeader ranges: count=38 first=180000000 size=54e000
+[ps] ntdll LdrpHashTable@0x20016c140 initialized (38 entries inserted)
+[ps] PEB.Ldr=0x7ffd0000 (38 modules, LDR_DATA_TABLE_ENTRY)
+[ps] PEB.ApiSetMap=0x7ffb0000 (entries=276, hashFactor=65599, v6)
+[ps] KernelBase seStaticServerData -> 0x7ff70000 (zeroed)
+[ps] TLS[0] python.exe idxva=0x18043adf0 raw=712 zero=0 block=0x7e000000
+[ps] TLS[1] KernelBase.dll idxva=0x2005b7ba8 raw=8 zero=0 block=0x7e001000
+[ps] TLS[2] msvcrt.dll idxva=0x201094d30 raw=8 zero=0 block=0x7e002000
+[ps] TLS[3] msedge_elf.dll idxva=0x20166dbe8 raw=704 zero=0 block=0x7e003000
+[ps] TLS[4] msedge.dll idxva=0x2181949e0 raw=2024 zero=0 block=0x7e004000
+[ps] TEB.ThreadLocalStoragePointer=0x7ff80000 (5 static TLS modules)
+[ps] TLS bitmaps: ntdll=0x200000000 PEB.TlsBitmap=0x20016c440 PEB.TlsExp=0x20016c420
+[ps] heap manager globals: lock=0x20016ace0 processHeaps=0x20016ad40
+[ps] environment block @0x7ff92400 (1014 bytes)
+[ps] CommandLine len=190 text="C:\compat\msedge.exe" --no-sandbox --single-process --disable-gpu --in-process-gpu about:blank
+[ps] KernelBase GetCommandLineW=0x7ff90c00 A=0x7ff91400 sysdir=0x7ff92000 windir=0x7ff92080
+[ps] ProcessParameters=0x7ff90000 (image=C:\compat\msedge.exe cmd="C:\compat\msedge.exe" --no-sandbox --single-process --disable-gpu --in-process-gpu about:blank curdir=C:\compat)
+[ps] user env ready: TEB=0x7ffde000 PEB=0x7ffc0000 KUSER=0x7ffe0000 image_base=0x180000000 stack=0x70000000..0x70020000
+[ps] TEB.Self=0x7ffde000 TEB.PEB=0x7ffc0000 PEB.OS=10.0.19045 KUSER.NtBuildNumber=19045
+[python] entering ORIGINAL bootstrap stub at 0x70030000 (stack rsp=0x7001ff00), then python.exe entry=0x1800e97c0
+[fs] CreateFile "\??\C:\compat\159.0.4402.78\msedge.dll" -> NOT FOUND
+[fs] CreateFile "\??\C:\compat\msedge.dll" -> NOT FOUND
+[dynload] LoadLibraryW("C:\compat\msedge.dll") ptr=0x61440006c1c0 rip=0x7ff5000a ret=0x180079729
+[dynload] LoadLibraryW("C:\compat\msedge.dll") -> 0x202a00000
+[dynload] GetProcAddress(0x202a00000, "ChromeMain") -> 0x203ec5470 OK
+[dynload] GetModuleFileNameW(0x202a00000) -> "C:\compat\msedge.dll" (20 chars)
+[dynload] GetModuleFileNameW(0x202a00000) -> "C:\compat\msedge.dll" (20 chars)
+[dynload] GetModuleFileNameW(0x202a00000) -> "C:\compat\msedge.dll" (20 chars)
+[dynload] GetModuleHandleW("msedge.dll") -> 0x202a00000
+[dynload] GetModuleHandleW("msedge.dll") -> 0x202a00000
+  stackmods: +10:ntdll.dll+0x5134f +d0:ntdll.dll+0xe8 +f0:ntdll.dll+0x17494c +100:ntdll.dll+0x0 +108:ntdll.dll+0x147410 +120:ntdll.dll+0x31040 +128:ntdll.dll+0x0 +130:ntdll.dll+0x51161 +138:ntdll.dll+0x51161 +140:ntdll.dll+0x0 +188:ntdll.dll+0x17494c +190:ntdll.dll+0x0 +1a0:ntdll.dll+0x30e7b +1a8:ntdll.dll+0x51161 +1c0:ntdll.dll+0x17494c +1f0:ntdll.dll+0x51161 +220:ntdll.dll+0x511f5 +350:ntdll.dll+0x51161 +360:ntdll.dll+0x1025f6 +5e0:ntdll.dll+0x33579 +600:msedge.dll+0x1595cdd8 +618:msedge.dll+0x14a14ad0 +630:ntdll.dll+0x31040 +640:ntdll.dll+0x33045 +650:ntdll.dll+0x0 +678:msedge.dll+0x14c57f9 +688:msedge.dll+0x1595cdd8 +6a0:ntdll.dll+0x7c550 +6e0:ntdll.dll+0x51dec +720:ntdll.dll+0x5113d +730:ntdll.dll+0x515ad +770:ntdll.dll+0x0 +7a0:ntdll.dll+0x51070 +7a8:ntdll.dll+0x5124b +7b0:ntdll.dll+0x0 +7b8:ntdll.dll+0x17494c +820:msedge.dll+0x14c5470 +860:ntdll.dll+0xa195f +888:ntdll.dll+0x51161 +8a0:ntdll.dll+0x1025f6 +8d8:ntdll.dll+0x1025f6 +a50:ntdll.dll+0x51161 +a60:ntdll.dll+0x1025f6 +c30:ntdll.dll+0x5134f +c90:msedge.dll+0x0 +c98:KernelBase.dll+0x2917b4 +cc8:KernelBase.dll+0x2cf19 +cd0:KernelBase.dll+0x0 +cd8:KernelBase.dll+0x2bce84 +cf8:KernelBase.dll+0x959c0 +d00:KernelBase.dll+0x2917b4 +d10:ntdll.dll+0x0 +d20:ntdll.dll+0x51070 +d28:ntdll.dll+0x102612 +d30:ntdll.dll+0x0 +d38:ntdll.dll+0x17f4ac +d40:ntdll.dll+0x0 +d48:ntdll.dll+0x17494c +d50:ntdll.dll+0x0 +d58:ntdll.dll+0x17f4ac +d60:ntdll.dll+0x0 +d68:ntdll.dll+0x17494c +d70:ntdll.dll+0x0 +d78:ntdll.dll+0x17f4ac +d80:ntdll.dll+0x0 +d88:ntdll.dll+0x17494c +d90:ntdll.dll+0x0 +d98:ntdll.dll+0x17f4ac +da0:ntdll.dll+0x0 +da8:ntdll.dll+0x17494c
+NT10_USER_EXCEPTION vector=14 rip=0x2000a22f7

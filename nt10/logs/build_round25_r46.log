@@ -1,0 +1,833 @@
+[1/7] build ring3 native test PE32+ image + blob
+[2/7] compile kernel C modules (clang -cfguard, unwind tables on)
+  - src/nt10krnl.c
+  - src/arch.c
+src/arch.c:17:18: warning: unused function 'inb' [-Wunused-function]
+static inline u8 inb(u16 port) {
+                 ^
+1 warning generated.
+  - src/mm.c
+  - src/lib.c
+  - src/syscall.c
+src/syscall.c:834:50: warning: variable 'usize' set but not used [-Wunused-but-set-variable]
+            u32 nlen, elen, clen, method, csize, usize, lho;
+                                                 ^
+src/syscall.c:1897:62: warning: incompatible pointer to integer conversion passing 'void *' to parameter of type 'u64' (aka 'unsigned long long') [-Wint-conversion]
+        st = sys_write_key_info(child, info_class, buf, len, NULL);
+                                                             ^~~~
+src/syscall.c:8:14: note: expanded from macro 'NULL'
+#define NULL ((void *)0)
+             ^~~~~~~~~~~
+src/syscall.c:1807:88: note: passing argument to parameter 'retlen_ptr' here
+static u64 sys_write_key_info(NT10_REG_KEY *key, u64 info_class, u64 buf, u64 len, u64 retlen_ptr)
+                                                                                       ^
+src/syscall.c:1992:50: warning: unused variable 'fixed8_zero' [-Wunused-variable]
+    int is_sid_pair = 0, is_il = 0, fixed4 = -1, fixed8_zero = 0;
+                                                 ^
+src/syscall.c:149:12: warning: unused function 'sys_dll_load_w' [-Wunused-function]
+static u64 sys_dll_load_w(u64 path, u64 hfile, u64 flags) {
+           ^
+src/syscall.c:155:12: warning: unused function 'sys_dll_load_a' [-Wunused-function]
+static u64 sys_dll_load_a(u64 path, u64 hfile, u64 flags) {
+           ^
+src/syscall.c:161:12: warning: unused function 'sys_dll_get_proc' [-Wunused-function]
+static u64 sys_dll_get_proc(u64 hmod, u64 name) {
+           ^
+src/syscall.c:167:12: warning: unused function 'sys_dll_get_handle_w' [-Wunused-function]
+static u64 sys_dll_get_handle_w(u64 path) {
+           ^
+src/syscall.c:179:12: warning: unused function 'sys_dll_get_file_name_w' [-Wunused-function]
+static u64 sys_dll_get_file_name_w(u64 hmod, u64 buf, u64 size) {
+           ^
+src/syscall.c:196:12: warning: unused function 'sys_dll_get_handle_ex_w' [-Wunused-function]
+static u64 sys_dll_get_handle_ex_w(u64 flags, u64 name_or_addr, u64 phmod) {
+           ^
+9 warnings generated.
+  - src/pe.c
+src/pe.c:84:9: warning: variable 'copied' is uninitialized when used here [-Wuninitialized]
+        copied += n;
+        ^~~~~~
+src/pe.c:35:49: note: initialize the variable 'copied' to silence this warning
+    u64 preferred, base, delta, pages, i, copied;
+                                                ^
+                                                 = 0
+src/pe.c:694:22: warning: incompatible integer to pointer conversion passing 'unsigned long long' to parameter of type 'u8 *' (aka 'unsigned char *') [-Wint-conversion]
+                wr64(base + 0x4c1940ULL, cookie);
+                     ^~~~~~~~~~~~~~~~~~
+src/pe.c:23:22: note: passing argument to parameter 'p' here
+static void wr64(u8 *p, u64 v) {
+                     ^
+src/pe.c:695:22: warning: incompatible integer to pointer conversion passing 'unsigned long long' to parameter of type 'u8 *' (aka 'unsigned char *') [-Wint-conversion]
+                wr64(base + 0x4c1948ULL, cookie);
+                     ^~~~~~~~~~~~~~~~~~
+src/pe.c:23:22: note: passing argument to parameter 'p' here
+static void wr64(u8 *p, u64 v) {
+                     ^
+src/pe.c:696:22: warning: incompatible integer to pointer conversion passing 'unsigned long long' to parameter of type 'u8 *' (aka 'unsigned char *') [-Wint-conversion]
+                wr64(base + 0x4c1950ULL, cookie);
+                     ^~~~~~~~~~~~~~~~~~
+src/pe.c:23:22: note: passing argument to parameter 'p' here
+static void wr64(u8 *p, u64 v) {
+                     ^
+src/pe.c:697:22: warning: incompatible integer to pointer conversion passing 'unsigned long long' to parameter of type 'u8 *' (aka 'unsigned char *') [-Wint-conversion]
+                wr64(base + 0x4c1958ULL, cookie);
+                     ^~~~~~~~~~~~~~~~~~
+src/pe.c:23:22: note: passing argument to parameter 'p' here
+static void wr64(u8 *p, u64 v) {
+                     ^
+src/pe.c:698:22: warning: incompatible integer to pointer conversion passing 'unsigned long long' to parameter of type 'u8 *' (aka 'unsigned char *') [-Wint-conversion]
+                wr64(base + 0x4c1960ULL, cookie);
+                     ^~~~~~~~~~~~~~~~~~
+src/pe.c:23:22: note: passing argument to parameter 'p' here
+static void wr64(u8 *p, u64 v) {
+                     ^
+src/pe.c:699:22: warning: incompatible integer to pointer conversion passing 'unsigned long long' to parameter of type 'u8 *' (aka 'unsigned char *') [-Wint-conversion]
+                wr64(base + 0x4c1968ULL, cookie);
+                     ^~~~~~~~~~~~~~~~~~
+src/pe.c:23:22: note: passing argument to parameter 'p' here
+static void wr64(u8 *p, u64 v) {
+                     ^
+src/pe.c:591:12: warning: unused function 'pe_name_has_ext' [-Wunused-function]
+static int pe_name_has_ext(const char *n) {
+           ^
+8 warnings generated.
+  - src/ps.c
+  - src/security.c
+  - src/sched.c
+  - src/ntapi.c
+  - src/ntdata.c
+  - src/compat_rtl.c
+src/compat_rtl.c:393:20: warning: unused variable 'u' [-Wunused-variable]
+    UNICODE_STRING u; WCHAR buf[40]; u32 i, n;
+                   ^
+src/compat_rtl.c:509:60: warning: unused parameter 'hint' [-Wunused-parameter]
+EXPORT u32 RtlFindSetBits(TN10_BITMAP *bm, u32 number, u32 hint)
+                                                           ^
+src/compat_rtl.c:1068:12: warning: unused function 't_image_base' [-Wunused-function]
+static u8 *t_image_base(u64 base, u32 *out_size)
+           ^
+3 warnings generated.
+  - src/compat_ke.c
+src/compat_ke.c:12:12: warning: unused variable 'g_ke_rand' [-Wunused-variable]
+static u32 g_ke_rand = 0x6b657931u;
+           ^
+1 warning generated.
+  - src/compat_ex.c
+  - src/compat_mm.c
+  - src/compat_io.c
+  - src/compat_ps.c
+src/compat_ps.c:43:12: warning: unused variable 'g_ps_thread_notify' [-Wunused-variable]
+static u64 g_ps_thread_notify[8];
+           ^
+src/compat_ps.c:44:12: warning: unused variable 'g_ps_image_notify' [-Wunused-variable]
+static u64 g_ps_image_notify[8];
+           ^
+2 warnings generated.
+  - src/compat_se.c
+src/compat_se.c:32:11: warning: variable 'g_se_subject_context' is not needed and will not be emitted [-Wunneeded-internal-declaration]
+static u8 g_se_subject_context[64];
+          ^
+1 warning generated.
+  - src/compat_fsrtl.c
+  - src/compat_ob.c
+src/compat_ob.c:15:9: warning: 'STATUS_SUCCESS' macro redefined [-Wmacro-redefined]
+#define STATUS_SUCCESS                0u
+        ^
+src/compat_abi.h:26:9: note: previous definition is here
+#define STATUS_SUCCESS           0x00000000u
+        ^
+1 warning generated.
+  - src/compat_misc.c
+  - src/compat_pool.c
+src/compat_pool.c:20:56: warning: unused parameter 'tag' [-Wunused-parameter]
+EXPORT void *ExAllocatePool2(u64 flags, u64 bytes, u32 tag)
+                                                       ^
+src/compat_pool.c:38:66: warning: unused parameter 'tag' [-Wunused-parameter]
+EXPORT void *ExAllocatePoolWithTag(u64 pool_type, u64 bytes, u32 tag)
+                                                                 ^
+src/compat_pool.c:43:74: warning: unused parameter 'tag' [-Wunused-parameter]
+EXPORT void *ExAllocatePoolWithTagPriority(u64 pool_type, u64 bytes, u32 tag, u64 priority)
+                                                                         ^
+src/compat_pool.c:54:71: warning: unused parameter 'tag' [-Wunused-parameter]
+EXPORT void *ExAllocatePoolWithQuotaTag(u64 pool_type, u64 bytes, u32 tag)
+                                                                      ^
+4 warnings generated.
+  - src/compat_dbg.c
+  - src/compat_vf.c
+  - src/compat_bgfx.c
+  - src/compat_trace.c
+  - src/compat_kva.c
+  - src/compat_sections.c
+  - src/compat_init.c
+  - src/compat_dispatch.c
+src/compat_dispatch.c:9187:5: warning: excess elements in array initializer [-Wexcess-initializers]
+    (u64)&SeValidSecurityDescriptor,
+    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 warning generated.
+  - src/compat_data.c
+src/compat_data.c:7:23: warning: unused variable 'g_nt10_objtype_stub' [-Wunused-variable]
+static nt10_objtype_t g_nt10_objtype_stub = { { 0x4e543130u, 19045u, 0x4f42544au, 0, 0, 0, 0, 0,
+                      ^
+1 warning generated.
+  - src/compat_more_rtl.c
+src/compat_more_rtl.c:67:54: warning: unused parameter 'hint' [-Wunused-parameter]
+EXPORT u64 RtlFindClearBitsEx(BX *b, u64 number, u64 hint)
+                                                     ^
+src/compat_more_rtl.c:405:58: warning: unused variable 'zh' [-Wunused-variable]
+    static const WCHAR en[] = { 'e','n','-','U','S',0 }, zh[] = { 'z','h','-','C','N',0 };
+                                                         ^
+src/compat_more_rtl.c:220:14: warning: unused function 't_append_str' [-Wunused-function]
+static char *t_append_str(char *o, char *end, const char *s) { while (*s && o < end) *o++ = *s++; return o; }
+             ^
+3 warnings generated.
+  - src/compat_more_ke.c
+src/compat_more_ke.c:170:68: warning: unused parameter 'out' [-Wunused-parameter]
+EXPORT long KeUserModeCallback(u32 idx, void *inp, u32 insz, void *out, u32 *outsz)
+                                                                   ^
+1 warning generated.
+  - src/compat_more_io.c
+  - src/compat_more_sys.c
+src/compat_more_sys.c:225:74: warning: unused parameter 'c' [-Wunused-parameter]
+EXPORT u8 SeAccessCheckEx(const void *sd, void *token, u32 a, u32 b, u32 c, void *d, u8 e, u32 *f, u8 *g)
+                                                                         ^
+src/compat_more_sys.c:225:89: warning: unused parameter 'e' [-Wunused-parameter]
+EXPORT u8 SeAccessCheckEx(const void *sd, void *token, u32 a, u32 b, u32 c, void *d, u8 e, u32 *f, u8 *g)
+                                                                                        ^
+src/compat_more_sys.c:227:46: warning: unused parameter 'sd' [-Wunused-parameter]
+EXPORT u8 SeAccessCheckFromState(const void *sd, void *a, void *b, u32 c, u32 d, void *e, void *f, u32 *g, u8 *h)
+                                             ^
+src/compat_more_sys.c:12:11: warning: unused variable 'g_ex_current_silo_marker' [-Wunused-variable]
+static u8 g_ex_current_silo_marker;
+          ^
+src/compat_more_sys.c:123:21: warning: unused variable 'g_ps_quota_charge' [-Wunused-variable]
+static volatile u64 g_ps_quota_charge;
+                    ^
+src/compat_more_sys.c:222:12: warning: unused variable 'g_se_signing_policy' [-Wunused-variable]
+static u64 g_se_signing_policy;
+           ^
+6 warnings generated.
+  - src/compat_more_rtl2.c
+src/compat_more_rtl2.c:40:72: warning: implicit declaration of function 'memcmp' is invalid in C99 [-Wimplicit-function-declaration]
+    for (i = 0; i < 64; i++) if (t->s[i].used && t->s[i].len == len && memcmp(t->s[i].name, name, len * 2) == 0) { *atom = t->s[i].atom; t->s[i].pin++; return 0; }
+                                                                       ^
+src/compat_more_rtl2.c:50:72: warning: implicit declaration of function 'memcmp' is invalid in C99 [-Wimplicit-function-declaration]
+    for (i = 0; i < 64; i++) if (t->s[i].used && t->s[i].len == len && memcmp(t->s[i].name, name, len * 2) == 0) { if (atom) *atom = t->s[i].atom; return 0; }
+                                                                       ^
+src/compat_more_rtl2.c:108:46: warning: unused parameter 'abs' [-Wunused-parameter]
+EXPORT u32 RtlAbsoluteToSelfRelativeSD(void *abs, void *rel, u32 *len)
+                                             ^
+src/compat_more_rtl2.c:167:46: warning: unused parameter 'cp' [-Wunused-parameter]
+EXPORT u32 RtlUpcaseUnicodeToCustomCPN(void *cp, u8 *dst, u32 dlen, const UNICODE_STRING *src, u32 *out)
+                                             ^
+src/compat_more_rtl2.c:254:49: warning: unused parameter 'b' [-Wunused-parameter]
+EXPORT u32 RtlQueryPackageClaims(void *a, void *b, u32 *c, void *d, u32 *e, void *f)
+                                                ^
+src/compat_more_rtl2.c:256:51: warning: unused parameter 'b' [-Wunused-parameter]
+EXPORT u32 RtlQueryPackageIdentity(void *a, void *b, u32 *c, void *d, u32 *e)
+                                                  ^
+6 warnings generated.
+  - src/compat_more_fs2.c
+src/compat_more_fs2.c:23:95: warning: implicit declaration of function 'memcmp' is invalid in C99 [-Wimplicit-function-declaration]
+{ ecp_t **p; if (!l || !type) return STATUS_INVALID_PARAMETER; p = &l->head; while (*p) { if (memcmp(&(*p)->type, type, 16) == 0) { if (out) *out = *p; if (link) *link = p; return 0; } p = &(*p)->next; } return STATUS_NOT_FOUND; }
+                                                                                              ^
+1 warning generated.
+  - src/compat_more_hal.c
+  - src/compat_crt.c
+src/compat_crt.c:104:68: warning: incompatible integer to pointer conversion returning 'int' from a function with result type 'char *' [-Wint-conversion]
+EXPORT char *_ltoa_s(long v, char *buf, u64 n, int radix) { return _itoa_s((int)v, buf, n, radix); }
+                                                                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 warning generated.
+  - src/compat_final_gap.c
+src/compat_final_gap.c:15:45: warning: unused parameter 'fmt' [-Wunused-parameter]
+EXPORT u32 RtlFormatMessage(UNICODE_STRING *fmt, u32 a, u8 b, u8 c, u8 d, void *args, WCHAR *buf, u32 len, u32 *out, u32 opts)
+                                            ^
+1 warning generated.
+  - src/reactos_rtl_tree.c
+  - src/reactos_rtl_ext.c
+src/reactos_rtl_ext.c:72:13: warning: unused function 'rb_flip_color' [-Wunused-function]
+static void rb_flip_color(RTL_BALANCED_NODE *e)
+            ^
+1 warning generated.
+  - src/reactos_lookas.c
+  - src/reactos_registry.c
+  - src/reactos_desktop.c
+src/reactos_desktop.c:50:5: warning: implicit declaration of function 'ObCreateObjectType' is invalid in C99 [-Wimplicit-function-declaration]
+    ObCreateObjectType(&sn, NULL, NULL, &g_session_type);
+    ^
+1 warning generated.
+  - src/reactos_unwind.c
+src/reactos_unwind.c:241:1: warning: unused function 'GetXmmReg' [-Wunused-function]
+GetXmmReg(PCONTEXT Context, BYTE Reg)
+^
+1 warning generated.
+  - src/reactos_dynfntbl.c
+  - src/reactos_except.c
+src/reactos_except.c:15:12: warning: unused variable 'g_veh_seq' [-Wunused-variable]
+static u32 g_veh_seq;
+           ^
+1 warning generated.
+  - src/reactos_env_sync.c
+src/reactos_env_sync.c:279:18: warning: unused variable 'new_name' [-Wunused-variable]
+    const WCHAR *new_name = 0, *new_val = 0;
+                 ^
+src/reactos_env_sync.c:276:59: warning: unused variable 'append_at' [-Wunused-variable]
+    u64 env_total = 0, start = 0, old_ent = 0, found = 0, append_at;
+                                                          ^
+src/reactos_env_sync.c:47:12: warning: unused function 'r13_starts_ci' [-Wunused-function]
+static int r13_starts_ci(const WCHAR *s, const WCHAR *prefix)
+           ^
+src/reactos_env_sync.c:87:12: warning: unused function 'env_reg_cap' [-Wunused-function]
+static u64 env_reg_cap(WCHAR *p)
+           ^
+src/reactos_env_sync.c:93:13: warning: unused function 'env_reg_forget' [-Wunused-function]
+static void env_reg_forget(WCHAR *p)
+            ^
+5 warnings generated.
+  - src/reactos_sid.c
+src/reactos_sid.c:71:12: warning: implicit declaration of function 'RtlAddAccessDeniedAceEx' is invalid in C99 [-Wimplicit-function-declaration]
+    return RtlAddAccessDeniedAceEx(acl, revision, 0, mask, sid);
+           ^
+1 warning generated.
+  - src/reactos_slist.c
+  - src/reactos_ppb.c
+  - src/reactos_lwip.c
+  - src/reactos_afd.c
+  - src/reactos_rtl_extra.c
+src/reactos_rtl_extra.c:336:17: warning: unused variable 'k' [-Wunused-variable]
+            u32 k = 0;
+                ^
+src/reactos_rtl_extra.c:475:17: warning: unused variable 'n' [-Wunused-variable]
+            u32 n = bytes / 2;
+                ^
+src/reactos_rtl_extra.c:486:13: warning: unused variable 'n' [-Wunused-variable]
+        u32 n = bytes / 2;
+            ^
+3 warnings generated.
+  - src/reactos_rtl_extra_selftest.c
+  - src/reactos_timerqueue.c
+  - src/reactos_hive.c
+  - src/reactos_lznt1.c
+  - src/reactos_workqueue.c
+  - src/reactos_wait_selftest.c
+  - src/reactos_res.c
+src/reactos_res.c:166:22: warning: implicit declaration of function 'RtlImageDirectoryEntryToData' is invalid in C99 [-Wimplicit-function-declaration]
+    u8 *root = (u8 *)RtlImageDirectoryEntryToData((u64)BaseAddress, 1, 2, &size);
+                     ^
+src/reactos_res.c:166:16: warning: cast to 'u8 *' (aka 'unsigned char *') from smaller integer type 'int' [-Wint-to-pointer-cast]
+    u8 *root = (u8 *)RtlImageDirectoryEntryToData((u64)BaseAddress, 1, 2, &size);
+               ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_res.c:244:12: warning: implicit declaration of function 'RtlImageDirectoryEntryToData' is invalid in C99 [-Wimplicit-function-declaration]
+    root = RtlImageDirectoryEntryToData((u64)BaseAddress, 1, 2, &dirsize);
+           ^
+src/reactos_res.c:244:10: warning: incompatible integer to pointer conversion assigning to 'void *' from 'int' [-Wint-conversion]
+    root = RtlImageDirectoryEntryToData((u64)BaseAddress, 1, 2, &dirsize);
+         ^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_res.c:286:26: warning: implicit declaration of function 'RtlImageDirectoryEntryToData' is invalid in C99 [-Wimplicit-function-declaration]
+    ResourceData = (u8 *)RtlImageDirectoryEntryToData((u64)ImageBase, 1, 2, &Size);
+                         ^
+src/reactos_res.c:286:20: warning: cast to 'u8 *' (aka 'unsigned char *') from smaller integer type 'int' [-Wint-to-pointer-cast]
+    ResourceData = (u8 *)RtlImageDirectoryEntryToData((u64)ImageBase, 1, 2, &Size);
+                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+6 warnings generated.
+  - src/reactos_rangelist.c
+src/reactos_rangelist.c:1043:24: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'long') and 'unsigned int' [-Wsign-compare]
+        return (Status == STATUS_NO_MORE_ENTRIES) ? STATUS_SUCCESS : Status;
+                ~~~~~~ ^  ~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_rangelist.c:1064:20: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'long') and 'unsigned int' [-Wsign-compare]
+    return (Status == STATUS_NO_MORE_ENTRIES) ? STATUS_SUCCESS : Status;
+            ~~~~~~ ^  ~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_rangelist.c:1094:12: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'long') and 'unsigned int' [-Wsign-compare]
+    if (st != STATUS_RANGE_LIST_CONFLICT) ok = 0;
+        ~~ ^  ~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_rangelist.c:1126:12: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'long') and 'unsigned int' [-Wsign-compare]
+    if (st != STATUS_RANGE_NOT_FOUND) ok = 0;
+        ~~ ^  ~~~~~~~~~~~~~~~~~~~~~~
+4 warnings generated.
+  - src/reactos_largeint.c
+src/reactos_largeint.c:367:21: warning: comparison of integers of different signs: 'LONGLONG' (aka 'long long') and 'unsigned long long' [-Wsign-compare]
+    if (li.QuadPart != 0xFFFFFFFE00000001ULL) ok = 0;
+        ~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~~~~~~~~
+1 warning generated.
+  - src/reactos_error.c
+  - src/reactos_strsafe.c
+src/reactos_strsafe.c:226:28: warning: implicit declaration of function 'memcmp' is invalid in C99 [-Wimplicit-function-declaration]
+    if (strlen(a) != 12 || memcmp(a, "192.168.1.10", 13) != 0) ok = 0;
+                           ^
+1 warning generated.
+  - src/reactos_network.c
+src/reactos_network.c:1177:11: warning: implicit declaration of function 'memcmp' is invalid in C99 [-Wimplicit-function-declaration]
+    CHECK(memcmp(buf, L"192.168.1.10", 13 * 2) == 0);
+          ^
+src/reactos_network.c:1190:11: warning: implicit declaration of function 'memcmp' is invalid in C99 [-Wimplicit-function-declaration]
+    CHECK(memcmp(buf, L"10.20.30.40:4660", 17 * 2) == 0);
+          ^
+src/reactos_network.c:1204:11: warning: implicit declaration of function 'memcmp' is invalid in C99 [-Wimplicit-function-declaration]
+    CHECK(memcmp(buf, L"2001:db8::1", 12 * 2) == 0);
+          ^
+src/reactos_network.c:1212:11: warning: implicit declaration of function 'memcmp' is invalid in C99 [-Wimplicit-function-declaration]
+    CHECK(memcmp(buf, L"::ffff:192.0.2.128", 16 * 2) == 0);
+          ^
+4 warnings generated.
+  - src/reactos_edge_loader.c
+  - src/win32k_core.c
+  - src/win32k_gdi.c
+src/win32k_gdi.c:66:12: warning: unused function 'imin' [-Wunused-function]
+static i32 imin(i32 a, i32 b) { return a < b ? a : b; }
+           ^
+src/win32k_gdi.c:67:12: warning: unused function 'imax' [-Wunused-function]
+static i32 imax(i32 a, i32 b) { return a > b ? a : b; }
+           ^
+2 warnings generated.
+  - src/win32k_user.c
+  - src/win32k_gdi_draw.c
+  - src/win32k_display.c
+  - src/agent_selftest_kernel.c
+  - src/agent_selftest_desktop.c
+  - src/reactos_iomgr.c
+src/reactos_iomgr.c:392:20: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+            if (st == STATUS_MORE_PROCESSING_REQUIRED) return;
+                ~~ ^  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 warning generated.
+  - src/reactos_io_file.c
+src/reactos_io_file.c:46:12: warning: unused function 'iof_file_name_hash' [-Wunused-function]
+static u64 iof_file_name_hash(PFILE_OBJECT fo)
+           ^
+1 warning generated.
+  - src/reactos_ramfs.c
+src/reactos_ramfs.c:941:14: warning: comparison of integers of different signs: 'u32' (aka 'unsigned int') and 'int' [-Wsign-compare]
+    if (code == IOCTL_RAMFS_QUERY_STATS) {
+        ~~~~ ^  ~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_ramfs.c:966:14: warning: comparison of integers of different signs: 'u32' (aka 'unsigned int') and 'int' [-Wsign-compare]
+    if (code == IOCTL_RAMFS_TRIM) {
+        ~~~~ ^  ~~~~~~~~~~~~~~~~
+src/reactos_ramfs.c:38:23: warning: unused variable 'g_rf_drv' [-Wunused-variable]
+static PDRIVER_OBJECT g_rf_drv;
+                      ^
+3 warnings generated.
+  - src/reactos_io_selftest.c
+src/reactos_io_selftest.c:97:14: warning: comparison of integers of different signs: 'u32' (aka 'unsigned int') and 'int' [-Wsign-compare]
+    if (code == IOCTL_TEST_ECHO) {
+        ~~~~ ^  ~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:107:14: warning: comparison of integers of different signs: 'u32' (aka 'unsigned int') and 'int' [-Wsign-compare]
+    if (code == IOCTL_TEST_FAIL) {
+        ~~~~ ^  ~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:332:22: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+        TST_CHECK(st == STATUS_NOT_SUPPORTED, "QueryVolume invalid class");
+                  ~~ ^  ~~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:42: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                         ^~~~
+src/reactos_io_selftest.c:332:22: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+        TST_CHECK(st == STATUS_NOT_SUPPORTED, "QueryVolume invalid class");
+                  ~~ ^  ~~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:71: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                                                      ^~~~
+src/reactos_io_selftest.c:338:22: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+        TST_CHECK(st == STATUS_INVALID_DEVICE_REQUEST, "DeviceIoControl invalid code");
+                  ~~ ^  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:42: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                         ^~~~
+src/reactos_io_selftest.c:338:22: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+        TST_CHECK(st == STATUS_INVALID_DEVICE_REQUEST, "DeviceIoControl invalid code");
+                  ~~ ^  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:71: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                                                      ^~~~
+src/reactos_io_selftest.c:397:18: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+    TST_CHECK(st == STATUS_OBJECT_NAME_NOT_FOUND && h2 == 0, "deleted file no longer opens");
+              ~~ ^  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:42: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                         ^~~~
+src/reactos_io_selftest.c:397:18: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+    TST_CHECK(st == STATUS_OBJECT_NAME_NOT_FOUND && h2 == 0, "deleted file no longer opens");
+              ~~ ^  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:71: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                                                      ^~~~
+src/reactos_io_selftest.c:465:23: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+        TST_CHECK(st2 == STATUS_SHARING_VIOLATION && sh2 == 0, "share violation on second open");
+                  ~~~ ^  ~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:42: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                         ^~~~
+src/reactos_io_selftest.c:465:23: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+        TST_CHECK(st2 == STATUS_SHARING_VIOLATION && sh2 == 0, "share violation on second open");
+                  ~~~ ^  ~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:71: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                                                      ^~~~
+src/reactos_io_selftest.c:583:62: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+        TST_CHECK(st == STATUS_ACCESS_DENIED && iosb2.Status == STATUS_ACCESS_DENIED &&
+                                                ~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:42: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                         ^~~~
+src/reactos_io_selftest.c:583:22: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+        TST_CHECK(st == STATUS_ACCESS_DENIED && iosb2.Status == STATUS_ACCESS_DENIED &&
+                  ~~ ^  ~~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:42: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                         ^~~~
+src/reactos_io_selftest.c:583:62: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+        TST_CHECK(st == STATUS_ACCESS_DENIED && iosb2.Status == STATUS_ACCESS_DENIED &&
+                                                ~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:71: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                                                      ^~~~
+src/reactos_io_selftest.c:583:22: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+        TST_CHECK(st == STATUS_ACCESS_DENIED && iosb2.Status == STATUS_ACCESS_DENIED &&
+                  ~~ ^  ~~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:71: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                                                      ^~~~
+src/reactos_io_selftest.c:623:90: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+        TST_CHECK(ri->CurrentLocation == 2 && ri->StackCount == 1 && ri->IoStatus.Status == STATUS_UNSUCCESSFUL, "IoReuseIrp reset");
+                                                                     ~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:42: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                         ^~~~
+src/reactos_io_selftest.c:623:90: warning: comparison of integers of different signs: 'NTSTATUS' (aka 'int') and 'unsigned int' [-Wsign-compare]
+        TST_CHECK(ri->CurrentLocation == 2 && ri->StackCount == 1 && ri->IoStatus.Status == STATUS_UNSUCCESSFUL, "IoReuseIrp reset");
+                                                                     ~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~~~~~~
+src/reactos_io_selftest.c:34:71: note: expanded from macro 'TST_CHECK'
+#define TST_CHECK(cond, what) do { if (!(cond)) tst_failf(what, (u64)(cond), 0); } while (0)
+                                                                      ^~~~
+src/reactos_io_selftest.c:216:13: warning: unused function 'tst_write_le32' [-Wunused-function]
+static void tst_write_le32(u16 *w, u32 v)
+            ^
+17 warnings generated.
+  - src/nt10_dll.c
+src/nt10_dll.c:31:12: warning: unused variable 'g_dll_hooks_ready' [-Wunused-variable]
+static int g_dll_hooks_ready;
+           ^
+src/nt10_dll.c:52:13: warning: unused function 'dll_emit_stub' [-Wunused-function]
+static void dll_emit_stub(u8 *p, u32 nr) {
+            ^
+src/nt10_dll.c:61:12: warning: unused function 'dll_patch_module' [-Wunused-function]
+static int dll_patch_module(const char *tag) {
+           ^
+3 warnings generated.
+  - src/reactos_port_selftest.c
+src/reactos_port_selftest.c:45:5: warning: implicit declaration of function 'RtlInitializeGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+    RtlInitializeGenericTableAvl(&tab, rp_avl_cmp, rp_avl_alloc, rp_avl_free, 0);
+    ^
+src/reactos_port_selftest.c:46:10: warning: implicit declaration of function 'RtlIsGenericTableEmptyAvl' is invalid in C99 [-Wimplicit-function-declaration]
+    if (!RtlIsGenericTableEmptyAvl(&tab)) ok = 0;
+         ^
+src/reactos_port_selftest.c:53:13: warning: implicit declaration of function 'RtlInsertElementGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+        p = RtlInsertElementGenericTableAvl(&tab, &it, sizeof(it), &is_new);
+            ^
+src/reactos_port_selftest.c:53:11: warning: incompatible integer to pointer conversion assigning to 'void *' from 'int' [-Wint-conversion]
+        p = RtlInsertElementGenericTableAvl(&tab, &it, sizeof(it), &is_new);
+          ^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:55:11: warning: incompatible integer to pointer conversion assigning to 'void *' from 'int' [-Wint-conversion]
+        p = RtlInsertElementGenericTableAvl(&tab, &it, sizeof(it), &is_new);
+          ^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:58:9: warning: implicit declaration of function 'RtlNumberGenericTableElementsAvl' is invalid in C99 [-Wimplicit-function-declaration]
+    n = RtlNumberGenericTableElementsAvl(&tab);
+        ^
+src/reactos_port_selftest.c:63:26: warning: implicit declaration of function 'RtlLookupElementGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+        p = (rp_item_t *)RtlLookupElementGenericTableAvl(&tab, &key);
+                         ^
+src/reactos_port_selftest.c:63:13: warning: cast to 'rp_item_t *' from smaller integer type 'int' [-Wint-to-pointer-cast]
+        p = (rp_item_t *)RtlLookupElementGenericTableAvl(&tab, &key);
+            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:66:23: warning: implicit declaration of function 'RtlEnumerateGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+    while ((restart = RtlEnumerateGenericTableAvl(&tab, restart == 0)) != 0) {
+                      ^
+src/reactos_port_selftest.c:66:21: warning: incompatible integer to pointer conversion assigning to 'void *' from 'int' [-Wint-conversion]
+    while ((restart = RtlEnumerateGenericTableAvl(&tab, restart == 0)) != 0) {
+                    ^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:74:14: warning: implicit declaration of function 'RtlDeleteElementGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+        if (!RtlDeleteElementGenericTableAvl(&tab, &key)) { ok = 0; break; }
+             ^
+src/reactos_port_selftest.c:80:14: warning: implicit declaration of function 'RtlDeleteElementGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+        if (!RtlDeleteElementGenericTableAvl(&tab, &key)) { ok = 0; break; }
+             ^
+src/reactos_port_selftest.c:94:5: warning: implicit declaration of function 'RtlInitializeGenericTable' is invalid in C99 [-Wimplicit-function-declaration]
+    RtlInitializeGenericTable(&tab, rp_gen_cmp, rp_gen_alloc, rp_gen_free, 0);
+    ^
+src/reactos_port_selftest.c:95:10: warning: implicit declaration of function 'RtlIsGenericTableEmpty' is invalid in C99 [-Wimplicit-function-declaration]
+    if (!RtlIsGenericTableEmpty(&tab)) { ok = 0; stage = "empty0"; }
+         ^
+src/reactos_port_selftest.c:100:13: warning: implicit declaration of function 'RtlInsertElementGenericTable' is invalid in C99 [-Wimplicit-function-declaration]
+        p = RtlInsertElementGenericTable(&tab, &it, sizeof(it), &is_new);
+            ^
+src/reactos_port_selftest.c:100:11: warning: incompatible integer to pointer conversion assigning to 'void *' from 'int' [-Wint-conversion]
+        p = RtlInsertElementGenericTable(&tab, &it, sizeof(it), &is_new);
+          ^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:103:15: warning: implicit declaration of function 'RtlNumberGenericTableElements' is invalid in C99 [-Wimplicit-function-declaration]
+    if (ok && RtlNumberGenericTableElements(&tab) != 48) { ok = 0; stage = "count"; }
+              ^
+src/reactos_port_selftest.c:107:26: warning: implicit declaration of function 'RtlLookupElementGenericTable' is invalid in C99 [-Wimplicit-function-declaration]
+        p = (rp_item_t *)RtlLookupElementGenericTable(&tab, &key);
+                         ^
+src/reactos_port_selftest.c:107:13: warning: cast to 'rp_item_t *' from smaller integer type 'int' [-Wint-to-pointer-cast]
+        p = (rp_item_t *)RtlLookupElementGenericTable(&tab, &key);
+            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:114:40: warning: implicit declaration of function 'RtlEnumerateGenericTableWithoutSplaying' is invalid in C99 [-Wimplicit-function-declaration]
+        while (ok && (p = (rp_item_t *)RtlEnumerateGenericTableWithoutSplaying(&tab, &restart_key)) != 0) {
+                                       ^
+src/reactos_port_selftest.c:114:27: warning: cast to 'rp_item_t *' from smaller integer type 'int' [-Wint-to-pointer-cast]
+        while (ok && (p = (rp_item_t *)RtlEnumerateGenericTableWithoutSplaying(&tab, &restart_key)) != 0) {
+                          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:123:14: warning: implicit declaration of function 'RtlDeleteElementGenericTable' is invalid in C99 [-Wimplicit-function-declaration]
+        if (!RtlDeleteElementGenericTable(&tab, &key)) { ok = 0; break; }
+             ^
+src/reactos_port_selftest.c:216:58: warning: comparison of integers of different signs: 'u32' (aka 'unsigned int') and 'int' [-Wsign-compare]
+    if (!*have_last || rp_rb_item_from_node(n)->it.value > *last) {
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^ ~~~~~
+src/reactos_port_selftest.c:244:9: warning: implicit declaration of function 'RtlRbInsertNodeEx' is invalid in C99 [-Wimplicit-function-declaration]
+        RtlRbInsertNodeEx(&rb, par, right, &rb_nodes[i].node);
+        ^
+src/reactos_port_selftest.c:255:9: warning: implicit declaration of function 'RtlRbRemoveNode' is invalid in C99 [-Wimplicit-function-declaration]
+        RtlRbRemoveNode(&rb, &rb_nodes[i].node);
+        ^
+src/reactos_port_selftest.c:273:9: warning: implicit declaration of function 'RtlInitializeGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+        RtlInitializeGenericTableAvl(&tab, rp_avl_cmp, rp_avl_alloc, rp_avl_free, 0);
+        ^
+src/reactos_port_selftest.c:284:25: warning: implicit declaration of function 'RtlAvlInsertNodeEx' is invalid in C99 [-Wimplicit-function-declaration]
+            if (j == 0) RtlAvlInsertNodeEx(&tab, 0, 0, (PRTL_BALANCED_LINKS)raw);
+                        ^
+src/reactos_port_selftest.c:288:13: warning: implicit declaration of function 'RtlNumberGenericTableElementsAvl' is invalid in C99 [-Wimplicit-function-declaration]
+        if (RtlNumberGenericTableElementsAvl(&tab) != 8) { avlok = 0; avstage = 1; }
+            ^
+src/reactos_port_selftest.c:292:32: warning: implicit declaration of function 'RtlLookupElementGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+            got = (rp_item_t *)RtlLookupElementGenericTableAvl(&tab, &key);
+                               ^
+src/reactos_port_selftest.c:292:19: warning: cast to 'rp_item_t *' from smaller integer type 'int' [-Wint-to-pointer-cast]
+            got = (rp_item_t *)RtlLookupElementGenericTableAvl(&tab, &key);
+                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:294:32: warning: implicit declaration of function 'RtlGetElementGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+            got = (rp_item_t *)RtlGetElementGenericTableAvl(&tab, (u32)j);
+                               ^
+src/reactos_port_selftest.c:294:19: warning: cast to 'rp_item_t *' from smaller integer type 'int' [-Wint-to-pointer-cast]
+            got = (rp_item_t *)RtlGetElementGenericTableAvl(&tab, (u32)j);
+                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:297:22: warning: implicit declaration of function 'RtlGetElementGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+        if (avlok && RtlGetElementGenericTableAvl(&tab, 8) != NULL) { avlok = 0; avstage = 4; }
+                     ^
+src/reactos_port_selftest.c:297:60: warning: comparison between pointer and integer ('int' and 'void *') [-Wpointer-integer-compare]
+        if (avlok && RtlGetElementGenericTableAvl(&tab, 8) != NULL) { avlok = 0; avstage = 4; }
+                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^  ~~~~
+src/reactos_port_selftest.c:299:18: warning: implicit declaration of function 'RtlAvlRemoveNode' is invalid in C99 [-Wimplicit-function-declaration]
+            if (!RtlAvlRemoveNode(&tab, (PRTL_BALANCED_LINKS)nodes[j])) { avlok = 0; avstage = 5; break; }
+                 ^
+src/reactos_port_selftest.c:314:9: warning: implicit declaration of function 'RtlInitializeGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+        RtlInitializeGenericTableAvl(&tab, rp_avl_cmp, rp_avl_alloc, rp_avl_free, 0);
+        ^
+src/reactos_port_selftest.c:317:13: warning: implicit declaration of function 'RtlInsertElementGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+            RtlInsertElementGenericTableAvl(&tab, &it, sizeof(it), NULL);
+            ^
+src/reactos_port_selftest.c:320:26: warning: implicit declaration of function 'RtlEnumerateGenericTableLikeADirectory' is invalid in C99 [-Wimplicit-function-declaration]
+        p = (rp_item_t *)RtlEnumerateGenericTableLikeADirectory(&tab, NULL, NULL, 0, &restart, &dc, &key);
+                         ^
+src/reactos_port_selftest.c:320:13: warning: cast to 'rp_item_t *' from smaller integer type 'int' [-Wint-to-pointer-cast]
+        p = (rp_item_t *)RtlEnumerateGenericTableLikeADirectory(&tab, NULL, NULL, 0, &restart, &dc, &key);
+            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:323:17: warning: cast to 'rp_item_t *' from smaller integer type 'int' [-Wint-to-pointer-cast]
+            p = (rp_item_t *)RtlEnumerateGenericTableLikeADirectory(&tab, NULL, NULL, 1, &restart, &dc, &key);
+                ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:331:13: warning: cast to 'rp_item_t *' from smaller integer type 'int' [-Wint-to-pointer-cast]
+        p = (rp_item_t *)RtlEnumerateGenericTableLikeADirectory(&tab, NULL, NULL, 0, &restart, &dc, &key);
+            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:335:13: warning: cast to 'rp_item_t *' from smaller integer type 'int' [-Wint-to-pointer-cast]
+        p = (rp_item_t *)RtlEnumerateGenericTableLikeADirectory(&tab, NULL, NULL, 0, &restart, &dc, &key);
+            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:338:14: warning: implicit declaration of function 'RtlDeleteElementGenericTableAvl' is invalid in C99 [-Wimplicit-function-declaration]
+        if (!RtlDeleteElementGenericTableAvl(&tab, &key)) laz = 0;
+             ^
+src/reactos_port_selftest.c:339:13: warning: cast to 'rp_item_t *' from smaller integer type 'int' [-Wint-to-pointer-cast]
+        p = (rp_item_t *)RtlEnumerateGenericTableLikeADirectory(&tab, NULL, NULL, 0, &restart, &dc, &key);
+            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:241:25: warning: comparison of integers of different signs: 'const int' and 'u32' (aka 'unsigned int') [-Wsign-compare]
+            if (vals[i] < rp_rb_item_from_node(p)->it.value) { right = 0; p = p->Children[0]; }
+                ~~~~~~~ ^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:509:5: warning: implicit declaration of function 'ExInitializeLookasideListEx' is invalid in C99 [-Wimplicit-function-declaration]
+    ExInitializeLookasideListEx(&la, (u64)rp_la_alloc, (u64)rp_la_free, 0, 0, 64, 0x54414731, 4);
+    ^
+src/reactos_port_selftest.c:512:19: warning: implicit declaration of function 'ExAllocateFromLookasideListEx' is invalid in C99 [-Wimplicit-function-declaration]
+        objs[i] = ExAllocateFromLookasideListEx(&la);
+                  ^
+src/reactos_port_selftest.c:512:17: warning: incompatible integer to pointer conversion assigning to 'void *' from 'int' [-Wint-conversion]
+        objs[i] = ExAllocateFromLookasideListEx(&la);
+                ^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:518:9: warning: implicit declaration of function 'ExFreeToLookasideListEx' is invalid in C99 [-Wimplicit-function-declaration]
+        ExFreeToLookasideListEx(&la, objs[i]);
+        ^
+src/reactos_port_selftest.c:521:9: warning: implicit declaration of function 'Nt10LookasideDepth' is invalid in C99 [-Wimplicit-function-declaration]
+    if (Nt10LookasideDepth(&la) != 4) ok = 0;
+        ^
+src/reactos_port_selftest.c:524:19: warning: implicit declaration of function 'ExAllocateFromLookasideListEx' is invalid in C99 [-Wimplicit-function-declaration]
+        objs[i] = ExAllocateFromLookasideListEx(&la);
+                  ^
+src/reactos_port_selftest.c:524:17: warning: incompatible integer to pointer conversion assigning to 'void *' from 'int' [-Wint-conversion]
+        objs[i] = ExAllocateFromLookasideListEx(&la);
+                ^ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/reactos_port_selftest.c:526:9: warning: implicit declaration of function 'ExFreeToLookasideListEx' is invalid in C99 [-Wimplicit-function-declaration]
+        ExFreeToLookasideListEx(&la, objs[i]);
+        ^
+src/reactos_port_selftest.c:529:5: warning: implicit declaration of function 'ExFlushLookasideListEx' is invalid in C99 [-Wimplicit-function-declaration]
+    ExFlushLookasideListEx(&la);
+    ^
+src/reactos_port_selftest.c:532:5: warning: implicit declaration of function 'ExDeleteLookasideListEx' is invalid in C99 [-Wimplicit-function-declaration]
+    ExDeleteLookasideListEx(&la);
+    ^
+src/reactos_port_selftest.c:544:34: warning: incompatible pointer to integer conversion initializing 'u64' (aka 'unsigned long long') with an expression of type 'void *' [-Wint-conversion]
+    u64 handle = 0, handle2 = 0, refobj = NULL;
+                                 ^        ~~~~
+src/reactos_port_selftest.c:551:11: warning: implicit declaration of function 'ObCreateObjectType' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObCreateObjectType(&tns1, NULL, NULL, &type1) == 0 && type1);
+          ^
+src/reactos_port_selftest.c:552:11: warning: implicit declaration of function 'ObCreateObjectType' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObCreateObjectType(&tns2, NULL, NULL, &type2) == 0 && type2);
+          ^
+src/reactos_port_selftest.c:557:11: warning: implicit declaration of function 'ObCreateObject' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObCreateObject(0, type1, &oa, 0, NULL, 64, 0, 0, &obj) == 0 && obj);
+          ^
+src/reactos_port_selftest.c:558:11: warning: implicit declaration of function 'ObGetObjectType' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObGetObjectType(obj) == type1);
+          ^
+src/reactos_port_selftest.c:558:32: warning: comparison between pointer and integer ('int' and 'void *') [-Wpointer-integer-compare]
+    OBCHK(ObGetObjectType(obj) == type1);
+          ~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~
+src/reactos_port_selftest.c:547:45: note: expanded from macro 'OBCHK'
+#define OBCHK(x) do { stg = __LINE__; if (!(x)) ok = 0; } while (0)
+                                            ^
+src/reactos_port_selftest.c:562:15: warning: implicit declaration of function 'ObQueryNameString' is invalid in C99 [-Wimplicit-function-declaration]
+        OBCHK(ObQueryNameString(obj, buf, 0x200, &ret) == 0 && ret >= 16 + ons.Length);
+              ^
+src/reactos_port_selftest.c:570:11: warning: implicit declaration of function 'ObReferenceObjectByName' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObReferenceObjectByName(&ons, 0, NULL, 0, type1, 0, NULL, &opened) == 0 && opened == obj);
+          ^
+src/reactos_port_selftest.c:571:11: warning: implicit declaration of function 'ObReferenceObjectByName' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObReferenceObjectByName(&ons, 0, NULL, 0, type2, 0, NULL, &newobj) != 0);
+          ^
+src/reactos_port_selftest.c:572:11: warning: implicit declaration of function 'ObQueryNameString' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObQueryNameString(obj, buf, 8, &ret) != 0);
+          ^
+src/reactos_port_selftest.c:573:11: warning: implicit declaration of function 'ObInsertObject' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObInsertObject(obj, NULL, 0x1f, 0, &newobj, &handle) == 0 && handle && newobj == obj);
+          ^
+src/reactos_port_selftest.c:574:11: warning: implicit declaration of function 'ObReferenceObjectByHandle' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObReferenceObjectByHandle((void *)handle, 0, type1, 0, &refobj, NULL) == 0 && refobj == obj);
+          ^
+src/reactos_port_selftest.c:574:96: warning: comparison between pointer and integer ('u64' (aka 'unsigned long long') and 'void *') [-Wpointer-integer-compare]
+    OBCHK(ObReferenceObjectByHandle((void *)handle, 0, type1, 0, &refobj, NULL) == 0 && refobj == obj);
+                                                                                        ~~~~~~ ^  ~~~
+src/reactos_port_selftest.c:547:45: note: expanded from macro 'OBCHK'
+#define OBCHK(x) do { stg = __LINE__; if (!(x)) ok = 0; } while (0)
+                                            ^
+src/reactos_port_selftest.c:575:11: warning: implicit declaration of function 'ObReferenceObjectByHandle' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObReferenceObjectByHandle((void *)handle, 0, type2, 0, &refobj, NULL) != 0);
+          ^
+src/reactos_port_selftest.c:576:11: warning: implicit declaration of function 'ObDuplicateObject' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObDuplicateObject(NULL, (void *)handle, NULL, &handle2, 0, 0, 0, 0) == 0 && handle2);
+          ^
+src/reactos_port_selftest.c:577:11: warning: implicit declaration of function 'ObCloseHandle' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObCloseHandle((void *)handle2, 0) == 0);
+          ^
+src/reactos_port_selftest.c:578:11: warning: implicit declaration of function 'ObCloseHandle' is invalid in C99 [-Wimplicit-function-declaration]
+    OBCHK(ObCloseHandle((void *)handle, 0) == 0);
+          ^
+src/reactos_port_selftest.c:579:5: warning: implicit declaration of function 'ObDereferenceObject' is invalid in C99 [-Wimplicit-function-declaration]
+    ObDereferenceObject(obj);
+    ^
+src/reactos_port_selftest.c:687:67: warning: incompatible pointer types passing 'u32 *' (aka 'unsigned int *') to parameter of type 'u64 *' (aka 'unsigned long long *') [-Wincompatible-pointer-types]
+        FCHK((!FsRtlLookupMcbEntry(&mcb, (u64)i * 0x2000 + 0x100, &lbo, &ml, &idx)));
+                                                                  ^~~~
+src/reactos_port_selftest.c:678:42: note: expanded from macro 'FCHK'
+#define FCHK(x) do { stg = __LINE__; if (x) { ok = 0; goto done; } } while (0)
+                                         ^
+src/reactos_port_selftest.c:420:49: note: passing argument to parameter here
+extern u8 FsRtlLookupMcbEntry(void *, u64, u64 *, u64 *, u32 *);
+                                                ^
+src/reactos_port_selftest.c:687:73: warning: incompatible pointer types passing 'u32 *' (aka 'unsigned int *') to parameter of type 'u64 *' (aka 'unsigned long long *') [-Wincompatible-pointer-types]
+        FCHK((!FsRtlLookupMcbEntry(&mcb, (u64)i * 0x2000 + 0x100, &lbo, &ml, &idx)));
+                                                                        ^~~
+src/reactos_port_selftest.c:678:42: note: expanded from macro 'FCHK'
+#define FCHK(x) do { stg = __LINE__; if (x) { ok = 0; goto done; } } while (0)
+                                         ^
+src/reactos_port_selftest.c:420:56: note: passing argument to parameter here
+extern u8 FsRtlLookupMcbEntry(void *, u64, u64 *, u64 *, u32 *);
+                                                       ^
+src/reactos_port_selftest.c:690:62: warning: incompatible pointer types passing 'u32 *' (aka 'unsigned int *') to parameter of type 'u64 *' (aka 'unsigned long long *') [-Wincompatible-pointer-types]
+    FCHK((!FsRtlGetNextMcbEntry(&mcb, 5, &iosb[0], &iosb[1], &ml) || iosb[0] != 5 * 0x2000));
+                                                             ^~~
+src/reactos_port_selftest.c:678:42: note: expanded from macro 'FCHK'
+#define FCHK(x) do { stg = __LINE__; if (x) { ok = 0; goto done; } } while (0)
+                                         ^
+src/reactos_port_selftest.c:421:64: note: passing argument to parameter here
+extern u8 FsRtlGetNextMcbEntry(void *, u32, u64 *, u64 *, u64 *);
+                                                               ^
+src/reactos_port_selftest.c:667:20: warning: unused variable 'nm' [-Wunused-variable]
+    UNICODE_STRING nm;
+                   ^
+src/reactos_port_selftest.c:668:11: warning: unused variable 'nmbuf' [-Wunused-variable]
+    WCHAR nmbuf[32];
+          ^
+78 warnings generated.
+  - src/loadcfg.c
+  - src/reactos_unwind.S
+  - src/reactos_slist_asm.S
+  - src/retpol.S
+  - src/imageinfo.S
+  - src/nt10_msg.mc (windmc -> MSG00409.bin RT_MESSAGETABLE payload)
+  - combined resource rc (VERSION + MANIFEST + MESSAGETABLE -> build/m1/nt10.res)
+[2b/7] compile ReactOS lwIP 2.2.0 core (NO_SYS loopback)
+[3/7] link via lld-link /guard:cf /debug (real LoadConfig + GFIDS + CodeView/PDB)
+lld-link: warning: /align specified without /driver; image may not run
+[4/7] pe10_post: PE10 headers, 5-byte GFIDS section, relocs, CodeView+REPRO, checksum
+  .edata: 110507 bytes @ 0x21d000, funcs=3333 names=3332
+[pe10_post] build/pe10/nt10krnl_lld.exe -> build/pe10/nt10krnl_unsigned.exe
+  e_lfanew: 0x78 -> 0x110; SizeOfHeaders -> 0x800
+  Sections: 26 -> 33: .text@0x1000 .rdata@0x64000 .data@0x95000 .pdata@0x1e2000 ALMOSTRO@0x1e7000 CACHEALI@0x1e8000 CFGRO@0x1e9000 INIT@0x1ea000 INITDATA@0x1eb000 INITKDBG@0x1ec000 KVASCODE@0x1ed000 MINIEX@0x1ee000 PAGE@0x1ef000 PAGEBGFX@0x209000 PAGEDATA@0x20a000 PAGEHDLS@0x20b000 PAGEKD@0x20d000 PAGELK@0x20e000 PAGEVRFD@0x210000 PAGEVRFY@0x211000 POOLCODE@0x212000 PROTDATA@0x213000 RETPOL@0x214000 TRACESUP@0x215000 .rsrc@0x216000 .reloc@0x217000 .edata@0x21d000 GFIDS@0x238000 .debug@0x23d000 Pad1@0x23e000 Pad2@0x2e7000 Pad3@0x43e000 Pad4@0x4ca000
+  Rich header @0x80 (48 bytes, DanS+Rich, NT10 toolchain IDs)
+  GFIDS: 4015 entries (5-byte stride) @ RVA 0x238000, GuardFlags=0x10000500
+  LoadConfig @ 0x71b88: GuardTable -> 0x140238000, Count=4015
+  Relocations: 10201 entries in 67 blocks
+  Debug: CodeView(PDB) @ RVA 0x71cbc data 37B; REPRO @ RVA 0x23d038; PDB=nt10krnl.pdb
+  SizeOfImage: 0x6c8000; CheckSum: 0x125172; REPRO sha256=af7f20bae27076b4...
+[5/7] Authenticode sign (real PKCS#7, self-signed cert)
+[sign] signed build/pe10/nt10krnl.exe (1140880 bytes) with build/codesign/nt10-codesign.cert.pem
+[6/7] build UEFI loader (EFI Application, subsystem 10)
+src/uefi_loader.c:346:38: warning: "/*" within comment [-Wcomment]
+  346 |  * Returns EFI_SUCCESS with *out_addr/*out_size (zero if missing or failed). */
+      |                                       
+[7/7] build FAT16 ESP image (64 MiB) with compat probe payloads
+  compat payloads: python.exe, python312.dll, java.exe, jvm.dll, modules.pak (21875016 bytes), rootfs.pak (14381888 bytes)
+wrote analysis/pe10_compare.json
+  OK   ImageBase
+  OK   SectionAlignment
+  OK   FileAlignment
+  OK   MajorOperatingSystemVersion
+  OK   MajorImageVersion
+  OK   MajorSubsystemVersion
+  OK   Subsystem
+  OK   Magic
+  OK   Machine
+  OK   Characteristics
+  OK   SizeOfHeaders
+  OK   NumberOfRvaAndSizes
+  info MajorLinkerVersion: orig=14 ours=14
+  info MinorLinkerVersion: orig=20 ours=20
+  info DllCharacteristics: orig=0x4160 ours=0x4160
+  info AddressOfEntryPoint: orig=0x992010 ours=0x27fa
+  sections: orig=33 ours=33
+  exports: orig=3091 ours=3332 (name ntoskrnl.exe vs nt10krnl.exe)
+  imports: orig=179 ours=0
+  load_config: orig=True ours=True
+  resources: orig=4 ours=3; debug: orig=3 ours=2
+  exception_functions: orig=35361 ours=1494
+  reloc: orig=10078 ours=10242 blocks=63/67
+c08ba07b90c295aa0c3cceeef1553b1e4d980792cbc7e149969f77998346e94d  dist/nt10krnl.exe
+ea8fec4fdec7ed31c9f00e834997495f281ac606f97a6bc640a7faa629c5f7d7  dist/nt10krnl.pdb
+1af02d42a1a00949eab8ec10a747fae77a3e75629404bd52a3aae4ad0c72a527  dist/BOOTX64.EFI
+c32c1fa53528ee0d3f7cbfe177215cbcbbb87f080f606c0f1029fbc70a5dae89  dist/nt10krnl-esp.img
+-rwxr-xr-x 1 user user   17157 Jan  2 12:26 build/BOOTX64.EFI
+-rw-r--r-- 1 user user 1140880 Jan  2 12:26 build/pe10/nt10krnl.exe
+-rw-r--r-- 1 user user  524288 Jan  2 12:26 build/pe10/nt10krnl.pdb
+build OK: NT10 kernel (CFG instrumented, CodeView/PDB+AUTH, PE10 PE32+) -> dist/nt10krnl.exe

@@ -1,0 +1,10 @@
+built dist/usermode_desktop/nt10_win32u.dll
+built dist/usermode_desktop/nt10_user32.dll
+built dist/usermode_desktop/nt10_gdi32.dll
+nt10_win32u.dll: machine=0x8664 dll=True exports=1316 size=64512
+  first: NtBindCompositionSurface last: NtVisualCaptureBits
+nt10_user32.dll: machine=0x8664 dll=True exports=90 size=12288
+  first: BeginPaint last: WindowFromPoint
+nt10_gdi32.dll: machine=0x8664 dll=True exports=31 size=3072
+  first: BitBlt last: TextOutW
+usermode desktop DLL build OK
