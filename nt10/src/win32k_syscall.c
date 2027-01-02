@@ -1097,12 +1097,27 @@ static u64 ws_user_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 
         w = ws_rd_i32(a1 + 48);
         h = ws_rd_i32(a1 + 56);
         parent = ws_rd_u64(a1 + 64);
-        ws_wcs_to_ascii(clsptr, cls, sizeof(cls), -1);
+        /* Round 29b: lpClassName 可以是 ATOM（Chromium MessageWindow 传 0xb 这样的类原子） */
+        if (clsptr >= 0x10000ULL) ws_wcs_to_ascii(clsptr, cls, sizeof(cls), -1);
+        else if (!w32k_class_name_by_atom((u32)clsptr, cls, sizeof(cls))) cls[0] = 0;
         ws_wcs_to_ascii(titleptr, title, sizeof(title), -1);
-        if (!cls[0] || w <= 0 || h <= 0) return 0;
-        return w32k_user_create_window(w32k_current_desktop(), parent, cls, title,
-                                       style, exstyle, x, y, w, h,
-                                       w32k_get_current_tid(), 1);
+        if (!cls[0]) kprintf("[1f3a] empty cls ptr=0x%llx titleptr=0x%llx w=%d h=%d style=0x%x parent=0x%llx\n",
+                             clsptr, titleptr, w, h, style, parent);
+        /* Round 29: Windows 允许 0 尺寸窗口（Chromium MessageWindow 用 0x0 的
+         * message-only window，父 HWND_MESSAGE=-3）；只有空类名才失败。 */
+        if (!cls[0]) return 0;
+        if (w < 0) w = 0;
+        if (h < 0) h = 0;
+        {
+            /* Round 29c: HWND_MESSAGE (-3) 只表示消息窗口，不是真实父子窗口 */
+            u64 cparent = (parent == (u64)-3LL || parent == (u64)-1LL) ? 0 : parent;
+            u64 hw = w32k_user_create_window(w32k_current_desktop(), cparent, cls, title,
+                                             style, exstyle, x, y, w, h,
+                                             w32k_get_current_tid(), 1);
+            kprintf("[1f3a] cls=\"%s\" parent=0x%llx style=0x%x w=%d h=%d -> hwnd=0x%llx\n",
+                    cls, parent, style, w, h, hw);
+            return hw;
+        }
     }
     case 0x1F3B: /* Desktop screenshot showcase scene (1=Notepad, 2=Start menu) */
         return (u64)explorer_showcase((u32)a1);

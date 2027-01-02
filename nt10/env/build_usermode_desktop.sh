@@ -194,6 +194,32 @@ LIBRARY $dll
 EXPORTS
 EOF
   for sym in "$@"; do echo "  $sym" >> "$OUT/${base}.def"; done
+  # Round 29k: oleaut32 的 ordinal 35 = GetActiveObject（Chromium 按序号取），
+  # 按 ReactOS dll/win32/oleaut32/oleaut32.spec 的序号表固定导出。
+  if [ "$base" = "oleaut32" ]; then
+    # Round 29p: 按 ReactOS oleaut32.spec 的 ordinal 表固定所有导出序号，并为
+    # 尚未单独实现的 ~365 个序号生成 E_NOTIMPL 占位导出（Chromium 按序号
+    # GetProcAddress 整张表检查，缺一个就 CHECK 失败）。
+    $CLANG $CFLAGS_UM -c src/usermode_desktop/oleaut32_auto_stubs.c -o "$OUT/oleaut32_auto_stubs.obj"
+    python3 - "$OUT/${base}.def" env/oleaut32_all_ordinals.txt <<'PY'
+import sys
+defp, mapp = sys.argv[1], sys.argv[2]
+m = dict(l.split()[:2] for l in open(mapp) if l.strip())
+out = ["LIBRARY nt10_oleaut32.dll", "EXPORTS"]
+seen = set()
+for ln in open(defp):
+    t = ln.strip()
+    if not t or t.startswith('LIBRARY') or t == 'EXPORTS': continue
+    name = t.split()[0].split('@')[0]
+    if name in seen: continue
+    seen.add(name)
+    out.append(f"  {name} @{m[name]}" if name in m else f"  {name}")
+for n, o in m.items():
+    if n not in seen: out.append(f"  {n} @{o}")
+open(defp, 'w').write("\n".join(out) + "\n")
+PY
+    link_extra="$OUT/oleaut32_auto_stubs.obj"
+  fi
   $CLANG $CFLAGS_UM -c "$src" -o "$OUT/${base}_user.obj"
   link_extra=""
   if [ "$base" = "shell32" ]; then
@@ -204,6 +230,8 @@ EXPORTS
 EOF
     ${DLLTOOL:-llvm-dlltool} -m i386:x86-64 -d "$OUT/shell32_ntdll.def" -l "$OUT/shell32_ntdll.lib"
     link_extra="$OUT/shell32_ntdll.lib"
+  elif [ "$base" = "oleaut32" ]; then
+    link_extra="$OUT/oleaut32_auto_stubs.obj"
   fi
   lld-link /dll /noentry /nodefaultlib /machine:x64 \
     "/def:$OUT/${base}.def" "/out:$DIST/$dll" "$OUT/${base}_user.obj" $link_extra >/dev/null
@@ -226,7 +254,11 @@ build_c_dll oleaut32 nt10_oleaut32.dll src/usermode_desktop/oleaut32_user.c \
   SafeArrayGetLBound SafeArrayGetUBound SafeArrayPutElement \
   SafeArraySetRecordInfo GetRecordInfoFromTypeInfo \
   VariantInit VariantClear VariantChangeType VariantChangeTypeEx \
-  VarCyFromDec CreateErrorInfo LoadTypeLibEx QueryPathOfRegTypeLib LoadRegTypeLib
+  VarCyFromDec CreateErrorInfo LoadTypeLibEx QueryPathOfRegTypeLib LoadRegTypeLib \
+  SafeArrayCreate SafeArrayLock SafeArrayUnlock SafeArrayAccessData SafeArrayUnaccessData \
+  SafeArrayGetElement SafeArrayCopy SafeArrayDestroyDescriptor SafeArrayDestroyData SafeArrayRedim \
+  VariantCopy VariantCopyInd VariantTimeToDosDateTime DosDateTimeToVariantTime \
+  VarBstrCmp VarBstrCat VarCat
 build_c_dll ole32 nt10_ole32.dll src/usermode_desktop/ole32_user.c \
   CoInitialize CoInitializeEx CoUninitialize CoTaskMemAlloc CoTaskMemRealloc \
   CoTaskMemFree StringFromGUID2 CLSIDFromString IIDFromString ProgIDFromCLSID \
@@ -242,7 +274,7 @@ import sys, os, pefile
 dist = sys.argv[1]
 expect = {'nt10_win32u.dll': 1316, 'nt10_user32.dll': None, 'nt10_gdi32.dll': None,
           'nt10_shell32.dll': 9, 'nt10_shlwapi.dll': 14,
-          'nt10_oleaut32.dll': 31, 'nt10_ole32.dll': 24}
+          'nt10_oleaut32.dll': 387, 'nt10_ole32.dll': 24}
 ok = True
 for name, count in expect.items():
     p = os.path.join(dist, name)

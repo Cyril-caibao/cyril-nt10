@@ -343,7 +343,9 @@ int w32k_class_name_by_atom(u32 atom, char *out, u32 cap)
     u32 i;
     w32k_user_init();
     for (i = 0; i < W32K_CLASS_MAX; i++) {
-        if (g_class[i].in_use && g_class[i].atom == atom) {
+        /* Round 29c: w32k_register_class 返回 1 起的类槽索引（Chromium 把它当
+         * lpClassName 原子传回，如 0xb）；同时兼容 0xC0xx 形式的 ATOM。 */
+        if (g_class[i].in_use && (g_class[i].atom == atom || atom == i + 1)) {
             u32 j = 0;
             if (out && cap) {
                 while (j + 1 < cap && g_class[i].name[j]) { out[j] = g_class[i].name[j]; j++; }

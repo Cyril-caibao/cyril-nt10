@@ -85,6 +85,24 @@ typedef struct {
     u32 left, top, right, bottom;
 } RECT32_R3;
 
+/* Win10 x64 CREATESTRUCTW（80 字节），WM_NCCREATE/WM_CREATE 的 lParam */
+typedef struct {
+    u64 lpCreateParams;   /* +0  */
+    u64 hInstance;        /* +8  */
+    u64 hMenu;            /* +16 */
+    u64 hwndParent;       /* +24 */
+    i32 cy;               /* +32 */
+    i32 cx;               /* +36 */
+    i32 y;                /* +40 */
+    i32 x;                /* +44 */
+    u32 style;            /* +48 */
+    u32 _pad;             /* +52 */
+    const u16 *lpszName;  /* +56 */
+    const u16 *lpszClass; /* +64 */
+    u32 dwExStyle;        /* +72 */
+    u32 _pad2;            /* +76 */
+} CREATESTRUCTW_R3;
+
 typedef i64 (*r3_wndproc_t)(u64 hwnd, u32 msg, u64 wparam, i64 lparam);
 
 #define R3_CLASS_MAX 32
@@ -92,7 +110,9 @@ typedef i64 (*r3_wndproc_t)(u64 hwnd, u32 msg, u64 wparam, i64 lparam);
 
 typedef struct {
     u32 used;
+    u32 atom;   /* Round 29d: kernel NtUserRegisterClassExWOW 返回的类原子（类槽索引 1 起） */
     u32 style;
+    u32 _pad;
     u64 proc;
     u64 hinst;
     u64 hicon;
@@ -168,7 +188,15 @@ static r3_class_entry_t *r3_find_class_ptr(const void *ptr)
 {
     u32 i;
     const u16 *name = (const u16 *)ptr;
-    if (!name) return 0;
+    if (!ptr) return 0;
+    /* Round 29d: 类原子（< 0x10000）不是字符串指针，按 RegisterClassExW
+     * 保存的原子匹配，避免 Chromium MessageWindow 里读地址 0xb 缺页。 */
+    if ((u64)ptr < 0x10000ULL) {
+        for (i = 0; i < R3_CLASS_MAX; i++)
+            if (g_r3_class[i].used && g_r3_class[i].atom == (u32)(u64)ptr)
+                return &g_r3_class[i];
+        return 0;
+    }
     for (i = 0; i < R3_CLASS_MAX; i++)
         if (g_r3_class[i].used && r3_weq_ci(g_r3_class[i].name, name))
             return &g_r3_class[i];
@@ -247,6 +275,7 @@ u32 __stdcall RegisterClassExW(const WNDCLASSEXW_R3 *wc)
         memset(e, 0, sizeof(*e));
         e->used = 1;
     }
+    e->atom = (u32)atom;
     r3_wcopy(e->name, name, 64);
     r3_wcopy(e->menu, (const u16 *)wc->lpszMenuName, 64);
     e->style = wc->style;
@@ -346,8 +375,18 @@ u64 __stdcall CreateWindowExW(u32 exstyle, const u16 *cls, const u16 *title,
     ce = r3_find_class_ptr(cls);
     if (ce && ce->proc) {
         r3_wndproc_t proc = (r3_wndproc_t)ce->proc;
+        CREATESTRUCTW_R3 cs;
         r3_set_hwnd_proc(hwnd, ce->proc);
-        (void)proc(hwnd, 0x0001u /* WM_CREATE */, 0, 0);
+        /* Round 29e: 按 Windows 顺序在 CreateWindowExW 内同步发 WM_NCCREATE
+         * (0x81) 与 WM_CREATE (0x01)，lParam 指向真实 CREATESTRUCTW。
+         * Chromium MessageWindow::WndProc 在 WM_NCCREATE/WM_CREATE 里从
+         * lParam->lpCreateParams 取 this，之前传 0 导致空指针缺页。 */
+        cs.lpCreateParams = param; cs.hInstance = instance; cs.hMenu = menu;
+        cs.hwndParent = parent; cs.cy = h; cs.cx = w; cs.y = y; cs.x = x;
+        cs.style = style; cs._pad = 0; cs.lpszName = title; cs.lpszClass = cls;
+        cs.dwExStyle = exstyle; cs._pad2 = 0;
+        (void)proc(hwnd, 0x0081u /* WM_NCCREATE */, 0, (i64)&cs);
+        (void)proc(hwnd, 0x0001u /* WM_CREATE */, 0, (i64)&cs);
         if (style & 0x10000000u /* WS_VISIBLE */) {
             RECT32_R3 rc;
             (void)proc(hwnd, 0x0018u /* WM_SHOWWINDOW */, 1, 0);

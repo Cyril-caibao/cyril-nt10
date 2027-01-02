@@ -381,6 +381,17 @@ void isr_dispatch(void *frame_ptr) {
             }
             kprintf("\n");
             {
+                u64 a2;
+                kprintf("  stack-ascii:");
+                for (a2 = f->rsp; a2 + 8 <= f->rsp + 0x700ULL && a2 + 8 <= 0x70020000ULL; a2 += 8) {
+                    u64 v = *(volatile u64 *)a2;
+                    char b8[9]; int k2, ok2 = 1;
+                    for (k2 = 0; k2 < 8; k2++) { char c2 = (char)((v >> (k2 * 8)) & 0xff); if (c2 < 32 || c2 > 126) { ok2 = 0; break; } b8[k2] = c2; }
+                    if (ok2) { b8[8] = 0; kprintf(" [%llx]\"%s\"", a2 - f->rsp, b8); }
+                }
+                kprintf("\n");
+            }
+            {
                 u64 a; int cnt = 0; u32 mi2;
                 kprintf("  stackmods:");
                 for (a = f->rsp; a + 8 <= f->rsp + 0x1400ULL && a + 8 <= 0x70020000ULL; a += 8) {

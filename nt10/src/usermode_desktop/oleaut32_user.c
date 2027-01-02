@@ -374,3 +374,110 @@ i32 __stdcall LoadRegTypeLib(const void *guid, u16 maj, u16 min, u32 lcid, void 
     (void)guid; (void)maj; (void)min; (void)lcid; if (ptlib) *ptlib = 0;
     return OA_TYPE_E_CANTLOADLIBRARY;
 }
+
+/* Round 29k: oleaut32 ordinal 35 (ReactOS spec: GetActiveObject) */
+i32 __stdcall GetActiveObject(const void *clsid, void *reserved, void **obj)
+{
+    (void)clsid; (void)reserved;
+    if (obj) *obj = 0;
+    return (i32)0x800401E3u; /* MK_E_UNAVAILABLE */
+}
+
+/* Round 29n: Chromium 按 ordinal 取的一批 SafeArray/Variant 导出 */
+void *__stdcall SafeArrayCreate(u16 vt, u32 cDims, void *rgsabound)
+{
+    OA_BOUND *b = (OA_BOUND *)rgsabound;
+    if (cDims != 1 || !b) return 0;
+    return SafeArrayCreateVector(vt, b[0].lLbound, b[0].cElements);
+}
+i32 __stdcall SafeArrayLock(void *psa) { OA_SAFEARRAY *sa = (OA_SAFEARRAY *)psa; if (!sa) return OA_E_POINTER; sa->cLocks++; return OA_S_OK; }
+i32 __stdcall SafeArrayUnlock(void *psa) { OA_SAFEARRAY *sa = (OA_SAFEARRAY *)psa; if (!sa) return OA_E_POINTER; if (sa->cLocks) sa->cLocks--; return OA_S_OK; }
+i32 __stdcall SafeArrayAccessData(void *psa, void **ppv)
+{
+    OA_SAFEARRAY *sa = (OA_SAFEARRAY *)psa;
+    if (!sa || !ppv) return OA_E_POINTER;
+    *ppv = sa->pvData;
+    sa->cLocks++;
+    return OA_S_OK;
+}
+i32 __stdcall SafeArrayUnaccessData(void *psa) { OA_SAFEARRAY *sa = (OA_SAFEARRAY *)psa; if (!sa) return OA_E_POINTER; if (sa->cLocks) sa->cLocks--; return OA_S_OK; }
+i32 __stdcall SafeArrayGetElement(void *psa, i32 *idx, void *pv)
+{
+    OA_SAFEARRAY *sa = (OA_SAFEARRAY *)psa;
+    i64 off; u32 i;
+    if (!sa || !idx || !pv) return OA_E_POINTER;
+    if (sa->cDims != 1 || !sa->pvData) return OA_DISP_E_BADINDEX;
+    off = (i64)idx[0] - sa->rgsabound[0].lLbound;
+    if (off < 0 || off >= (i64)sa->rgsabound[0].cElements) return OA_DISP_E_BADINDEX;
+    { const u8 *src = (const u8 *)sa->pvData + (u64)off * sa->cbElements; u8 *dst = (u8 *)pv;
+      for (i = 0; i < sa->cbElements; i++) dst[i] = src[i]; }
+    return OA_S_OK;
+}
+i32 __stdcall SafeArrayCopy(void *psa, void **ppsa)
+{
+    OA_SAFEARRAY *sa = (OA_SAFEARRAY *)psa; OA_SAFEARRAY *n; u32 i, nbytes;
+    if (!sa || !ppsa) return OA_E_POINTER;
+    *ppsa = 0;
+    n = (OA_SAFEARRAY *)SafeArrayCreateVectorEx(0, sa->rgsabound[0].lLbound, sa->rgsabound[0].cElements, 0);
+    if (!n) return OA_E_INVALIDARG;
+    n->cbElements = sa->cbElements;
+    nbytes = sa->cbElements * sa->rgsabound[0].cElements;
+    if (sa->pvData && n->pvData) for (i = 0; i < nbytes; i++) ((u8 *)n->pvData)[i] = ((const u8 *)sa->pvData)[i];
+    *ppsa = n;
+    return OA_S_OK;
+}
+i32 __stdcall SafeArrayDestroyDescriptor(void *psa) { (void)psa; return OA_S_OK; }
+i32 __stdcall SafeArrayDestroyData(void *psa) { OA_SAFEARRAY *sa = (OA_SAFEARRAY *)psa; if (!sa) return OA_E_POINTER; sa->pvData = 0; return OA_S_OK; }
+i32 __stdcall SafeArrayRedim(void *psa, void *pb) { (void)psa; (void)pb; return OA_E_NOTIMPL; }
+i32 __stdcall VariantCopy(void *dst, void *src)
+{
+    u8 *d = (u8 *)dst; const u8 *s2 = (const u8 *)src; u32 i;
+    if (!d || !s2) return OA_E_POINTER;
+    VariantClear(d);
+    for (i = 0; i < 24; i++) d[i] = s2[i];
+    if (*(const u16 *)s2 == 8 && *(u16 *const *)(s2 + 8)) {
+        u16 *b = *(u16 *const *)(s2 + 8);
+        u16 *nb = SysAllocStringLen(b, SysStringLen(b));
+        if (!nb) return OA_E_POINTER;
+        *(u16 **)(d + 8) = nb;
+    }
+    return OA_S_OK;
+}
+i32 __stdcall VariantCopyInd(void *dst, void *src)
+{
+    if (!src) return OA_E_POINTER;
+    if (*(const u16 *)src != 0x4009u /* VT_BYREF|VT_VARIANT */) return VariantCopy(dst, src);
+    return VariantCopy(dst, *(void *const *)((const u8 *)src + 8));
+}
+i32 __stdcall VariantTimeToDosDateTime(u64 t, u16 *d, u16 *tm) { (void)t; if (d) *d = 0; if (tm) *tm = 0; return 0; }
+i32 __stdcall DosDateTimeToVariantTime(u16 d, u16 t, u64 *out) { (void)d; (void)t; if (out) *out = 0; return 0; }
+
+i32 __stdcall VarBstrCmp(const u16 *a, const u16 *b, u32 lcid, u32 flags)
+{
+    u32 i = 0; int ci = (flags & 1u) != 0; /* NORM_IGNORECASE */
+    (void)lcid;
+    if (!a || !b) return 3; /* VARCMP_NULL */
+    while (a[i] && b[i]) {
+        u16 ca = a[i], cb = b[i];
+        if (ci) { if (ca >= 'A' && ca <= 'Z') ca += 32; if (cb >= 'A' && cb <= 'Z') cb += 32; }
+        if (ca != cb) return ca < cb ? 0 : 2;
+        i++;
+    }
+    if (a[i] == b[i]) return 1;
+    return a[i] ? 2 : 0;
+}
+i32 __stdcall VarBstrCat(const u16 *a, const u16 *b, u16 **out)
+{
+    u32 la, lb, i; u16 *r;
+    if (!out) return OA_E_POINTER;
+    *out = 0;
+    la = SysStringLen(a); lb = SysStringLen(b);
+    r = SysAllocStringLen(0, la + lb);
+    if (!r) return OA_E_POINTER;
+    for (i = 0; i < la; i++) r[i] = a[i];
+    for (i = 0; i < lb; i++) r[la + i] = b[i];
+    r[la + lb] = 0;
+    *out = r;
+    return OA_S_OK;
+}
+i32 __stdcall VarCat(void *a, void *b, void *out) { (void)a; (void)b; (void)out; return OA_E_NOTIMPL; }
