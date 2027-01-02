@@ -501,7 +501,7 @@ int win32k_input_selftest(void)
     {
         i32 l, t, r, b;
         w32k_window_get_rect(top, &l, &t, &r, &b); /* 100,100,400,300 */
-        win32k_input_inject_click(r - 4 - 16, t + 14);
+        win32k_input_inject_click(r - 1 - 23, t + 15); /* Win10 46x30 close button center */
         it_drain();
         if (w32k_window_info(top, NULL, NULL, NULL, NULL)) ok = 0;
         if (w32k_window_info(child, NULL, NULL, NULL, NULL)) ok = 0;
@@ -512,7 +512,7 @@ int win32k_input_selftest(void)
                                  0, 200, 150, 320, 220, 0, 1);
     w32k_window_show(top2, 5);
     it_syscmd = 0;
-    win32k_input_inject_click(200 + 320 - 4 - 64 - 16, 150 + 14); /* minimize button center */
+    win32k_input_inject_click(200 + 320 - 1 - 92 - 23, 150 + 15); /* Win10 46px minimize button center */
     it_drain();
     {
         u32 vis = 0, mini = 0, maxi = 0;

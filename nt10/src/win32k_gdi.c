@@ -678,6 +678,17 @@ int gdi_object_is_brush(u64 h)
     u32 i;
     return gdi_idx(h, GDI_BRUSH_BASE, GDI_BRUSH_MAX, &i) && g_brush[i].in_use;
 }
+/* Query solid brush color for DefWindowProc WM_ERASEBKGND class brush fill
+ * (ReactOS ntuser/defwnd.c uses pcls->hbrBackground + FillRect). */
+int gdi_brush_color(u64 h, u32 *color)
+{
+    u32 i;
+    gdi_core_init();
+    if (!gdi_idx(h, GDI_BRUSH_BASE, GDI_BRUSH_MAX, &i) || !g_brush[i].in_use ||
+        g_brush[i].hollow) return 0;
+    if (color) *color = g_brush[i].color;
+    return 1;
+}
 int gdi_object_is_pen(u64 h)
 {
     u32 i;
@@ -1030,7 +1041,7 @@ static void gdi_draw_text_clip(u64 hdc, i32 x, i32 y, const char *text, u32 coun
     bk_mode = g_dc[di].bk_mode;
     pen_x += g_dc[di].org_x;
     pen_y += g_dc[di].org_y;
-    if (g_dc[di].text_align & TA_CENTER) {
+    if ((g_dc[di].text_align & TA_CENTER) == TA_CENTER) {
         i32 tw = 0;
         for (ci = 0; ci < n; ci++) {
             u8 ch = (u8)text[ci];
@@ -1222,6 +1233,9 @@ int win32k_gdi_selftest(void)
         if (!gdi_dc_fill_rect_brush(dc, 0, 0, 4, 4)) ok = 0;
         if (gdi_get_pixel(bmp, 0, 0) != px_before) ok = 0; /* hollow brush leaves old pixel */
     }
+    { u32 bc = 0;
+      if (!gdi_brush_color(brush, &bc) || bc != 0x000000ffu) ok = 0;
+      if (gdi_brush_color(gdi_get_stock_object(5), &bc)) ok = 0; /* NULL/hollow */ }
     if (!gdi_delete_object(pen) || !gdi_delete_object(brush) || !gdi_delete_object(font)) ok = 0;
     if (gdi_delete_dc(dc) != 1 || gdi_delete_dc(sdc) != 1) ok = 0;
     if (gdi_delete_bitmap(bmp) != 1 || gdi_delete_bitmap(sbmp) != 1) ok = 0;

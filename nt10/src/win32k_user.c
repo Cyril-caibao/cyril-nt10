@@ -104,12 +104,26 @@ extern void win32k_display_set_origin(u64 hdc, i32 ox, i32 oy);
 extern void win32k_display_reset_dc(u64 hdc);
 extern int gdi_set_clip_rect(u64 hdc, i32 l, i32 t, i32 r, i32 b);
 extern int gdi_reset_clip(u64 hdc);
+extern int gdi_dc_fill_rect(u64 hdc, i32 x, i32 y, i32 w, i32 h, u32 color);
+extern int gdi_brush_color(u64 h, u32 *color);
+extern int w32k_window_hit_test(u64 hwnd, i32 sx, i32 sy);
 extern i32 win32k_font_default_extent(const char *s);
 
 typedef struct {
     u32 in_use;
     char name[64];
     w32k_wndproc_t proc;
+    /* WNDCLASSEXW metadata (round 27: NtUserRegisterClassExWOW 0x10A8). */
+    u32 style;
+    u32 cb_cls_extra;
+    u32 cb_wnd_extra;
+    u32 reserved;
+    u64 hinstance;
+    u64 hicon;
+    u64 hcursor;
+    u64 hbr_background;
+    u64 hicon_sm;
+    char menu[64];
 } w32k_class_t;
 
 typedef struct {
@@ -167,6 +181,22 @@ static int wu_streq(const char *a, const char *b)
     return *a == *b;
 }
 
+/* Win32 window class names are case-insensitive (ntuser/class.c uses
+ * RtlEqualUnicodeString(..., TRUE)).  ASCII input is what the NT10 bridge
+ * stores, so lower-case comparison is sufficient here. */
+static int wu_ieq(const char *a, const char *b)
+{
+    char ca, cb;
+    if (!a || !b) return 0;
+    for (;;) {
+        ca = *a++; cb = *b++;
+        if (ca >= 'A' && ca <= 'Z') ca = (char)(ca + 32);
+        if (cb >= 'A' && cb <= 'Z') cb = (char)(cb + 32);
+        if (ca != cb) return 0;
+        if (!ca) return 1;
+    }
+}
+
 void w32k_user_init(void)
 {
     if (g_user_inited) return;
@@ -195,28 +225,72 @@ u32 w32k_set_current_tid(u32 tid)
 }
 
 /* ---------- window class registry (ntuser/class.c semantics) ---------- */
-u32 w32k_register_class(const char *name, w32k_wndproc_t proc)
+int w32k_register_class_ex(const char *name, w32k_wndproc_t proc, u32 style,
+                           u64 hinstance, u64 hicon, u64 hcursor, u64 hbr_background,
+                           const char *menu, u64 hicon_sm)
 {
-    u32 i;
+    u32 i, j = 0;
     w32k_user_init();
     if (!name || !name[0] || !proc) return 0;
     for (i = 0; i < W32K_CLASS_MAX; i++) {
-        if (g_class[i].in_use && wu_streq(g_class[i].name, name)) {
-            g_class[i].proc = proc;
-            return i + 1;
-        }
+        if (g_class[i].in_use && wu_ieq(g_class[i].name, name)) break;
     }
-    for (i = 0; i < W32K_CLASS_MAX; i++) {
-        if (!g_class[i].in_use) {
-            u32 j = 0;
-            g_class[i].in_use = 1;
-            while (name[j] && j + 1 < sizeof(g_class[i].name)) {
-                g_class[i].name[j] = name[j]; j++;
-            }
-            g_class[i].name[j] = 0;
-            g_class[i].proc = proc;
-            return i + 1;
+    if (i == W32K_CLASS_MAX) {
+        for (i = 0; i < W32K_CLASS_MAX; i++)
+            if (!g_class[i].in_use) break;
+        if (i == W32K_CLASS_MAX) return 0;
+        memset(&g_class[i], 0, sizeof(g_class[i]));
+        g_class[i].in_use = 1;
+        while (name[j] && j + 1 < sizeof(g_class[i].name)) {
+            g_class[i].name[j] = name[j]; j++;
         }
+        g_class[i].name[j] = 0;
+    }
+    g_class[i].proc = proc;
+    g_class[i].style = style;
+    g_class[i].hinstance = hinstance;
+    g_class[i].hicon = hicon;
+    g_class[i].hcursor = hcursor;
+    g_class[i].hbr_background = hbr_background;
+    g_class[i].hicon_sm = hicon_sm;
+    if (menu) {
+        j = 0;
+        while (menu[j] && j + 1 < sizeof(g_class[i].menu)) {
+            g_class[i].menu[j] = menu[j]; j++;
+        }
+        g_class[i].menu[j] = 0;
+    } else {
+        g_class[i].menu[0] = 0;
+    }
+    return (int)(i + 1);
+}
+
+u32 w32k_register_class(const char *name, w32k_wndproc_t proc)
+{
+    return (u32)w32k_register_class_ex(name, proc, 0, 0, 0, 0, 0, NULL, 0);
+}
+
+int w32k_class_query(const char *name, u32 *style, u64 *hinstance, u64 *hicon,
+                     u64 *hcursor, u64 *hbr_background, char *menu, u32 menucap,
+                     u64 *hicon_sm)
+{
+    u32 i, j;
+    w32k_user_init();
+    if (!name || !name[0]) return 0;
+    for (i = 0; i < W32K_CLASS_MAX; i++) {
+        if (!g_class[i].in_use || !wu_ieq(g_class[i].name, name)) continue;
+        if (style) *style = g_class[i].style;
+        if (hinstance) *hinstance = g_class[i].hinstance;
+        if (hicon) *hicon = g_class[i].hicon;
+        if (hcursor) *hcursor = g_class[i].hcursor;
+        if (hbr_background) *hbr_background = g_class[i].hbr_background;
+        if (hicon_sm) *hicon_sm = g_class[i].hicon_sm;
+        if (menu && menucap) {
+            for (j = 0; j + 1 < menucap && g_class[i].menu[j]; j++)
+                menu[j] = g_class[i].menu[j];
+            menu[j] = 0;
+        }
+        return 1;
     }
     return 0;
 }
@@ -224,9 +298,10 @@ u32 w32k_register_class(const char *name, w32k_wndproc_t proc)
 int w32k_unregister_class(const char *name)
 {
     u32 i;
+    w32k_user_init();
     if (!name) return 0;
     for (i = 0; i < W32K_CLASS_MAX; i++) {
-        if (g_class[i].in_use && wu_streq(g_class[i].name, name)) {
+        if (g_class[i].in_use && wu_ieq(g_class[i].name, name)) {
             memset(&g_class[i], 0, sizeof(g_class[i]));
             return 1;
         }
@@ -239,7 +314,7 @@ static w32k_wndproc_t w32k_find_proc(const char *cls)
     u32 i;
     if (!cls) return NULL;
     for (i = 0; i < W32K_CLASS_MAX; i++)
-        if (g_class[i].in_use && wu_streq(g_class[i].name, cls))
+        if (g_class[i].in_use && wu_ieq(g_class[i].name, cls))
             return g_class[i].proc;
     return NULL;
 }
@@ -250,7 +325,33 @@ i64 w32k_def_window_proc(u64 hwnd, u32 msg, u64 wparam, i64 lparam)
     (void)cls;
     switch (msg) {
     case WM_ERASEBKGND:
-        return 1;
+        /* ReactOS ntuser/defwnd.c: fill the paint clip box with the window
+         * class background brush; return 0 when the class has none/invalid. */
+        if (wparam && w32k_window_info(hwnd, &cls, NULL, NULL, NULL) && cls) {
+            u64 hbr = 0;
+            u32 color = 0;
+            i32 cl, ct, cr, cb;
+            if (w32k_class_query(cls, NULL, NULL, NULL, NULL, &hbr, NULL, 0, NULL) &&
+                hbr && gdi_brush_color(hbr, &color) &&
+                w32k_window_client_rect(hwnd, &cl, &ct, &cr, &cb) &&
+                cr > cl && cb > ct) {
+                gdi_dc_fill_rect(wparam, 0, 0, cr - cl, cb - ct, color);
+                return 1;
+            }
+        }
+        return 0;
+    case 0x0084: /* WM_NCHITTEST: ReactOS DefWindowProc -> GetNCHitEx */
+        {
+            i32 sx = (i32)(short)(lparam & 0xffff);
+            i32 sy = (i32)(short)((lparam >> 16) & 0xffff);
+            return (i64)w32k_window_hit_test(hwnd, sx, sy);
+        }
+    case 0x0021: /* WM_MOUSEACTIVATE: ReactOS defwnd.c returns MA_NOACTIVATE
+                  * for caption left-button clicks, otherwise MA_ACTIVATE. */
+        if ((u32)((lparam >> 16) & 0xffff) == 0x0201u /* WM_LBUTTONDOWN */ &&
+            (u32)(lparam & 0xffff) == 2u /* HTCAPTION */)
+            return 3; /* MA_NOACTIVATE */
+        return 1; /* MA_ACTIVATE */
     case WM_SETTEXT:
         if (lparam)
             w32k_set_window_title(hwnd, (const char *)(u64)lparam);
@@ -910,6 +1011,28 @@ int win32k_user_selftest(void)
 
     if (!w32k_register_class("Chrome_WidgetWin_1", ut_wndproc)) ok = 0;
     if (!w32k_register_class("Chrome_RenderWidgetHostHWND", ut_wndproc)) ok = 0;
+    /* round 27: WNDCLASSEXW metadata + case-insensitive class lookup */
+    {
+        u32 cstyle = 0; u64 chinst = 0, chicon = 0, chcur = 0, chbr = 0, chsm = 0;
+        char cmenu[32];
+        if (!w32k_register_class_ex("NT10MetaCls", ut_wndproc, 0x0023u,
+                                    0x1111222233334444ull, 0xaa, 0xbb, 0xcc,
+                                    "NT10Menu", 0xdd)) ok = 0;
+        memset(cmenu, 0, sizeof(cmenu));
+        if (!w32k_class_query("nt10metacls", &cstyle, &chinst, &chicon, &chcur,
+                              &chbr, cmenu, sizeof(cmenu), &chsm)) ok = 0;
+        if (cstyle != 0x0023u || chinst != 0x1111222233334444ull ||
+            chicon != 0xaa || chcur != 0xbb || chbr != 0xcc || chsm != 0xdd ||
+            !wu_streq(cmenu, "NT10Menu")) ok = 0;
+        /* re-registering updates proc/metadata, keeping one entry */
+        if (!w32k_register_class_ex("NT10METACLS", ut_wndproc, 0x0040u,
+                                    0, 0, 0, 0, NULL, 0)) ok = 0;
+        if (!w32k_class_query("NT10MetaCls", &cstyle, NULL, NULL, NULL, NULL,
+                              NULL, 0, NULL) || cstyle != 0x0040u) ok = 0;
+        if (w32k_unregister_class("nt10METACls") != 1) ok = 0;
+        if (w32k_class_query("NT10MetaCls", NULL, NULL, NULL, NULL, NULL,
+                             NULL, 0, NULL)) ok = 0;
+    }
 
     if (!w32k_send_message(top, WM_CREATE, 0x1234, 0x5678, &r) || r != 42) ok = 0;
     if (ut_create_cnt != 1 || ut_last_wparam != 0x1234 || ut_last_lparam != 0x5678) ok = 0;
@@ -990,7 +1113,7 @@ int win32k_user_selftest(void)
         {
             u64 hdc = 0; i32 pl = 0, pt = 0, pr = 0, pb = 0; u32 er = 0;
             if (!w32k_user_begin_paint(lw, &hdc, &pl, &pt, &pr, &pb, &er) || !hdc || !er) ok = 0;
-            if (pl != 0 || pt != 0 || pr != 192 || pb != 118) ok = 0;
+            if (pl != 0 || pt != 0 || pr != 198 || pb != 118) ok = 0;
             if (!w32k_user_end_paint(lw)) ok = 0;
             if (w32k_window_dirty_rect(lw, NULL, NULL, NULL, NULL, NULL)) ok = 0;
         }

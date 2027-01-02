@@ -1,0 +1,62 @@
+QEMU exit=1
+[sys-trace] nr=0x100f stage=0
+[sys-trace] nr=0x1432 stage=0
+[sys-trace] nr=0x1001 stage=0
+[sys-trace] nr=0x1036 stage=0
+[sys-trace] nr=0x1001 stage=0
+[sys-trace] nr=0x100f stage=0
+[sys-trace] nr=0x1006 stage=0
+[sys-trace] nr=0x100d stage=0
+[sys-trace] nr=0x1036 stage=0
+[sys-trace] nr=0x100a stage=0
+[sys-trace] nr=0x10b0 stage=0
+[sys-trace] nr=0x1f06 stage=0
+[sys-trace] nr=0x108d stage=0
+[sys-trace] nr=0x10a7 stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x10b7 stage=0
+[sys-trace] nr=0x1108 stage=0
+[sys-trace] nr=0x100a stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x14ac stage=0
+[sys-trace] nr=0x1023 stage=0
+[sys-trace] nr=0x109a stage=0
+[sys-trace] nr=0x1f25 stage=0
+[sys-trace] nr=0x10a8 stage=0
+[sys-trace] nr=0x1f3a stage=0
+[sys-trace] nr=0x1f21 stage=0
+[sys-trace] nr=0x100f stage=0
+[sys-trace] nr=0x1001 stage=0
+[sys-trace] nr=0x1f36 stage=0
+[sys-trace] nr=0x1017 stage=0
+[sys-trace] nr=0x10b0 stage=0
+[sys-trace] nr=0x1f06 stage=0
+[sys-trace] nr=0x108d stage=0
+[sys-trace] nr=0x10a7 stage=0
+[sys-trace] nr=0x1023 stage=0
+[sys-trace] nr=0x1019 stage=0
+[sys-trace] nr=0x1f31 stage=0
+[sys-trace] nr=0x1053 stage=0
+[sys-trace] nr=0x100a stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x1f0d stage=0
+[sys-trace] nr=0x109a stage=0
+[sys-trace] nr=0x1f25 stage=0
+[sys-trace] nr=0x10b3 stage=0
+[sys-trace] nr=0x10b3 stage=0
+[sys-trace] nr=0xdc stage=0
+[r3] WIN32U_R3_PASS
+[syscall] NtDisplayString (#0xDC) handled: ustr=0x7001fd00 len=30
+[sys-trace] nr=0x2c stage=0
+[python] original python.exe called NtTerminateProcess: handle=0xffffffffffffffff exit_status=0, ticks_while_CPL3=3
+  dllmain ret: kb=0 ucrt=0 bcrypt=0 vcrt=0 vcrt1=0 py=0
+  user stack trace (from rsp=0x7001fd18):
+    [rsp+0x0] python.exe+0x1c26 (0x180001c26)
+    [rsp+0x100] python.exe+0x1ce0 (0x180001ce0)
+    [rsp+0x138] python.exe+0x3040 (0x180003040)
+    [rsp+0x1a0] python.exe+0x1000 (0x180001000)
+    [rsp+0x1b0] python.exe+0x1009 (0x180001009)
+PYTHON_ATTEMPT_EXIT status=0
+R3_USER32_PASS

@@ -5,6 +5,10 @@
  * PostMessage/GetQueueStatus/PeekMessage/GetMessage/DispatchMessage ->
  * GetDC + CreateSolidBrush/SelectObject/Rectangle/SetPixel/GetPixel ->
  * NtUserPaintDesktop composite -> primary-DC GetPixel -> DestroyWindow.
+ * Round 27 adds: WNDCLASSEXW RegisterClassExW/GetClassInfoExW/UnregisterClassW,
+ * ring3 WNDPROC callback via DispatchMessageW/SendMessageW/DefWindowProcW,
+ * GWLP_WNDPROC Get/SetWindowLongPtrW, UpdateWindow WM_PAINT -> BeginPaint ->
+ * GDI drawing -> EndPaint -> primary surface pixel check.
  */
 typedef unsigned char u8;
 typedef unsigned int u32;
@@ -37,6 +41,16 @@ extern u64 GetWindowTextLengthW(u64 hwnd);
 extern u64 SetWindowTextW(u64 hwnd, const u16 *text);
 extern u64 GetUpdateRect(u64 hwnd, i32 *rect, u32 erase);
 extern u64 GetDoubleClickTime(void);
+extern u32 RegisterClassExW(const void *wc);
+extern u64 UnregisterClassW(const u16 *name, u64 hinst);
+extern u64 GetClassInfoExW(u64 hinst, const u16 *name, void *out);
+extern u64 SendMessageW(u64 hwnd, u32 msg, u64 wp, i64 lp);
+extern i64 DefWindowProcW(u64 hwnd, u32 msg, u64 wp, i64 lp);
+extern u64 UpdateWindow(u64 hwnd);
+extern u64 GetWindowLongPtrW(u64 hwnd, i32 index);
+extern u64 SetWindowLongPtrW(u64 hwnd, i32 index, u64 value);
+extern u64 BeginPaint(u64 hwnd, void *ps);
+extern u64 EndPaint(u64 hwnd, const void *ps);
 /* nt10_gdi32.dll */
 extern u64 CreateSolidBrush(u32 color);
 extern u64 SelectObject(u64 hdc, u64 obj);
@@ -44,6 +58,23 @@ extern u64 DeleteObject(u64 obj);
 extern i32 Rectangle(u64 hdc, i32 l, i32 t, i32 r, i32 b);
 extern u32 SetPixel(u64 hdc, i32 x, i32 y, u32 color);
 extern u32 GetPixel(u64 hdc, i32 x, i32 y);
+/* round 29 compatibility APIs */
+extern u64 CreateCompatibleDC(u64 hdc);
+extern u64 CreateCompatibleBitmap(u64 hdc, i32 w, i32 h);
+extern u32 SetTextColor(u64 hdc, u32 color);
+extern u32 SetBkColor(u64 hdc, u32 color);
+extern u64 GetDeviceCaps(u64 hdc, i32 index);
+extern i32 TextOutW(u64 hdc, i32 x, i32 y, const u16 *str, i32 count);
+extern i32 ExtTextOutW(u64 hdc, i32 x, i32 y, u32 opts, const void *rect,
+                       const u16 *str, u32 count, const i32 *dx);
+extern i32 GetTextExtentPoint32W(u64 hdc, const u16 *str, i32 count, void *size);
+extern int FillRect(u64 hdc, const void *rc, u64 hbr);
+extern i32 DrawTextW(u64 hdc, const u16 *str, i32 count, void *rc, u32 fmt);
+extern i32 GetSystemMetrics(i32 index);
+extern u64 LoadCursorW(u64 hinst, const u16 *name);
+extern u64 LoadIconW(u64 hinst, const u16 *name);
+extern i32 GetWindowLongW(u64 hwnd, i32 index);
+extern u64 SetWindowLongW(u64 hwnd, i32 index, u64 value);
 /* nt10_win32u.dll (direct real Win10 win32u stubs) */
 extern u64 NtUserGetDoubleClickTime(void);
 extern u64 NtUserPaintDesktop(u64 hdc);
@@ -55,7 +86,103 @@ static const u16 s_fail[] = u"WIN32U_R3_FAIL\n";
 static const u16 cls_name[] = u"R3TestCls";
 static const u16 win_title[] = u"R3 Win";
 static const u16 win_title2[] = u"R3 Done";
-static const u16 text_buf[16];
+static const u16 cls_wnd[] = u"R3WndCls";
+static const u16 cls_wnd2[] = u"R3WndCls2";
+static const u16 wnd_title[] = u"R3 Callback";
+static const u16 s_hello[] = u"Hello";
+static const u16 s_hello_world[] = u"Hello World";
+
+/* round 27: ring3 WNDPROC state (proves callbacks execute at CPL3) */
+typedef struct {
+    u32 cbSize;
+    u32 style;
+    u64 lpfnWndProc;
+    i32 cbClsExtra;
+    i32 cbWndExtra;
+    u64 hInstance;
+    u64 hIcon;
+    u64 hCursor;
+    u64 hbrBackground;
+    u64 lpszMenuName;
+    u64 lpszClassName;
+    u64 hIconSm;
+} WNDCLASSEXW_R3;
+typedef struct {
+    u64 hwnd;
+    u32 message;
+    u32 _pad;
+    u64 wParam;
+    i64 lParam;
+    u32 time;
+    i32 x;
+    i32 y;
+    u32 lPrivate;
+} MSG48_R3;
+typedef struct {
+    u64 hdc;
+    u32 fErase;
+    i32 left, top, right, bottom;
+    u32 fRestore, fIncUpdate;
+    u8 rgb[32];
+} PAINTSTRUCT_R3;
+typedef struct { i32 left, top, right, bottom; } RECT_I32;
+typedef struct { i32 cx, cy; } SIZE_I32;
+
+static u32 wnd_create_cnt, wnd_show_cnt, wnd_size_cnt, wnd_paint_cnt;
+static u32 wnd_destroy_cnt, wnd_ncdestroy_cnt, wnd_user_cnt, wnd_user2_cnt;
+static u32 wnd_def_cnt, wnd_alt_cnt;
+static u64 wnd_seen_hwnd, wnd_last_wp, wnd_last_lp, wnd_paint_hdc;
+static i32 wnd_paint_rc[4];
+
+static u64 __stdcall r3_wndproc(u64 hwnd, u32 msg, u64 wp, i64 lp)
+{
+    switch (msg) {
+    case 0x0001u: /* WM_CREATE */
+        wnd_create_cnt++; wnd_seen_hwnd = hwnd; return 0;
+    case 0x0018u: /* WM_SHOWWINDOW */
+        wnd_show_cnt++; return 0;
+    case 0x0005u: /* WM_SIZE */
+        wnd_size_cnt++; return 0;
+    case 0x000Fu: { /* WM_PAINT */
+        PAINTSTRUCT_R3 ps;
+        u64 hdc, br;
+        u32 i;
+        for (i = 0; i < sizeof(ps); i++) ((u8 *)&ps)[i] = 0;
+        hdc = BeginPaint(hwnd, &ps);
+        wnd_paint_cnt++;
+        wnd_paint_hdc = hdc;
+        wnd_paint_rc[0] = ps.left; wnd_paint_rc[1] = ps.top;
+        wnd_paint_rc[2] = ps.right; wnd_paint_rc[3] = ps.bottom;
+        if (hdc) {
+            br = CreateSolidBrush(0x00445566u);
+            if (br) {
+                SelectObject(hdc, br);
+                Rectangle(hdc, 5, 5, 45, 35);
+                SetPixel(hdc, 12, 12, 0x00778899u);
+                DeleteObject(br);
+            }
+            EndPaint(hwnd, &ps);
+        }
+        return 1;
+    }
+    case 0x0002u: wnd_destroy_cnt++; return 0;
+    case 0x0082u: wnd_ncdestroy_cnt++; return 0;
+    case 0x0801u:
+        wnd_user_cnt++; wnd_last_wp = wp; wnd_last_lp = (u64)lp; return 0x55AAu;
+    case 0x0802u:
+        wnd_user2_cnt++; wnd_last_wp = wp; wnd_last_lp = (u64)lp; return 0x66BBu;
+    default:
+        wnd_def_cnt++;
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+}
+
+static u64 __stdcall r3_wndproc2(u64 hwnd, u32 msg, u64 wp, i64 lp)
+{
+    (void)hwnd; (void)wp; (void)lp;
+    if (msg == 0x0803u) { wnd_alt_cnt++; return 0x777u; }
+    return 0;
+}
 
 static void fail(u32 code) __attribute__((noreturn));
 static void fail(u32 code)
@@ -67,6 +194,19 @@ static void fail(u32 code)
 static u64 rd64(const u8 *p, u32 off)
 {
     return *(const u64 *)(p + off);
+}
+
+static int weq_ci(const u16 *a, const u16 *b)
+{
+    u16 ca, cb;
+    if (!a || !b) return 0;
+    for (;;) {
+        ca = *a++; cb = *b++;
+        if (ca >= 'A' && ca <= 'Z') ca = (u16)(ca + 32);
+        if (cb >= 'A' && cb <= 'Z') cb = (u16)(cb + 32);
+        if (ca != cb) return 0;
+        if (!ca) return 1;
+    }
 }
 
 int r3_main(void)
@@ -146,6 +286,207 @@ int r3_main(void)
     /* 7. teardown */
     if (DestroyWindow(hwnd) != 1) fail(39);
     if (IsWindow(hwnd)) fail(40);
+
+    /* 8. round 27: WNDCLASSEXW registration + ring3 WNDPROC callbacks */
+    {
+        WNDCLASSEXW_R3 wc, ci;
+        u64 hwnd2, oldproc, ret;
+        u32 k;
+        for (k = 0; k < sizeof(wc); k++) ((u8 *)&wc)[k] = 0;
+        wc.cbSize = 0x50u;
+        wc.style = 0x0023u; /* CS_VREDRAW|CS_HREDRAW|CS_DBLCLKS */
+        wc.lpfnWndProc = (u64)&r3_wndproc;
+        wc.hInstance = 0x11112222u;
+        wc.hIcon = 0x33334444u;
+        wc.hCursor = 0x55556666u;
+        wc.hbrBackground = 0x77778888u;
+        wc.lpszMenuName = 0;
+        wc.lpszClassName = (u64)cls_wnd;
+        wc.hIconSm = 0x9999AAAAu;
+        if (!RegisterClassExW(&wc)) fail(41);
+        for (k = 0; k < sizeof(ci); k++) ((u8 *)&ci)[k] = 0;
+        if (!GetClassInfoExW(0, cls_wnd, &ci)) fail(42);
+        if (ci.cbSize != 0x50u || ci.style != 0x0023u ||
+            ci.lpfnWndProc != (u64)&r3_wndproc ||
+            ci.hInstance != 0x11112222u || ci.hIcon != 0x33334444u ||
+            ci.hCursor != 0x55556666u || ci.hbrBackground != 0x77778888u ||
+            ci.hIconSm != 0x9999AAAAu ||
+            !weq_ci((const u16 *)ci.lpszClassName, cls_wnd)) fail(43);
+        if (RegisterClassExW((const void *)0)) fail(44); /* NULL class rejected */
+
+        hwnd2 = CreateWindowExW(0, cls_wnd, wnd_title,
+                                0x90000000u /* WS_POPUP|WS_VISIBLE */,
+                                320, 160, 160, 120, 0, 0, 0, 0);
+        if (!hwnd2) fail(45);
+        if (wnd_create_cnt != 1 || wnd_seen_hwnd != hwnd2) fail(46);
+        if (wnd_show_cnt != 1 || wnd_size_cnt != 1) fail(47);
+        if (GetWindowLongPtrW(hwnd2, -4) != (u64)&r3_wndproc) fail(48);
+
+        /* posted message dispatched by ring3 DispatchMessageW -> WNDPROC */
+        if (!PostMessageW(hwnd2, 0x0801u, 0xCAFEBABEULL, 0x12345678LL)) fail(49);
+        for (k = 0; k < 48; k++) msg[k] = 0;
+        if (PeekMessageW(msg, hwnd2, 0x0801u, 0x0801u, 1) != 1) fail(50);
+        if (((MSG48_R3 *)msg)->hwnd != hwnd2 ||
+            ((MSG48_R3 *)msg)->message != 0x0801u) fail(51);
+        if ((u64)DispatchMessageW(msg) != 0x55AAu) fail(52);
+        if (wnd_user_cnt != 1 || wnd_last_wp != 0xCAFEBABEULL ||
+            wnd_last_lp != 0x12345678ULL) fail(53);
+
+        /* synchronous SendMessageW calls ring3 WNDPROC directly */
+        if ((u64)SendMessageW(hwnd2, 0x0802u, 0x1111u, 0x2222LL) != 0x66BBu) fail(54);
+        if (wnd_user2_cnt != 1 || wnd_last_wp != 0x1111u ||
+            wnd_last_lp != 0x2222ULL) fail(55);
+
+        /* unhandled message reaches ring3 DefWindowProcW -> kernel default */
+        if ((u64)SendMessageW(hwnd2, 0x0084u /* WM_NCHITTEST */, 0, 0) != 0) fail(56);
+        /* ReactOS DefWindowProc WM_NCHITTEST -> GetNCHitEx: point (330,180)
+         * is inside hwnd2 (320,160,160x120), so HTCLIENT(1) is returned. */
+        if ((u64)SendMessageW(hwnd2, 0x0084u, 0, (180LL << 16) | 330LL) != 1) fail(77);
+        /* ReactOS defwnd.c WM_MOUSEACTIVATE: caption LButton -> MA_NOACTIVATE(3),
+         * otherwise MA_ACTIVATE(1). */
+        if ((u64)SendMessageW(hwnd2, 0x0021u, 0, (0x0201LL << 16) | 2LL) != 3) fail(78);
+        if ((u64)SendMessageW(hwnd2, 0x0021u, 0, 0) != 1) fail(79);
+        if (wnd_def_cnt == 0) fail(57);
+
+        /* UpdateWindow -> WM_PAINT -> BeginPaint -> GDI -> EndPaint -> composite */
+        if (!UpdateWindow(hwnd2)) fail(58);
+        if (wnd_paint_cnt != 1 || !wnd_paint_hdc) fail(59);
+        if (wnd_paint_rc[0] != 0 || wnd_paint_rc[1] != 0 ||
+            wnd_paint_rc[2] != 160 || wnd_paint_rc[3] != 120) fail(60);
+        if (GetUpdateRect(hwnd2, rc, 0) != 0) fail(61);
+        pdc = GetDC(0);
+        if (!pdc) fail(62);
+        if (GetPixel(pdc, 320 + 12, 160 + 12) != 0x00778899u) fail(63);
+        if (GetPixel(pdc, 320 + 20, 160 + 20) != 0x00445566u) fail(64);
+
+        /* Get/SetWindowLongPtrW(GWLP_WNDPROC) swaps ring3 callback */
+        oldproc = GetWindowLongPtrW(hwnd2, -4);
+        if (oldproc != (u64)&r3_wndproc) fail(65);
+        if (SetWindowLongPtrW(hwnd2, -4, (u64)&r3_wndproc2) != oldproc) fail(66);
+        if (GetWindowLongPtrW(hwnd2, -4) != (u64)&r3_wndproc2) fail(67);
+        ret = SendMessageW(hwnd2, 0x0803u, 0, 0);
+        if (ret != 0x777u || wnd_alt_cnt != 1) fail(68);
+        if (SetWindowLongPtrW(hwnd2, -4, oldproc) != (u64)&r3_wndproc2) fail(69);
+        if (GetWindowLongPtrW(hwnd2, -4) != (u64)&r3_wndproc) fail(70);
+
+        /* DestroyWindow invokes WM_DESTROY + WM_NCDESTROY on ring3 WNDPROC */
+        if (DestroyWindow(hwnd2) != 1) fail(71);
+        if (wnd_destroy_cnt != 1 || wnd_ncdestroy_cnt != 1) fail(72);
+        if (IsWindow(hwnd2)) fail(73);
+
+        /* UnregisterClassW removes ring3 + kernel class entry */
+        if (UnregisterClassW(cls_wnd, 0x11112222u) != 1) fail(74);
+        for (k = 0; k < sizeof(ci); k++) ((u8 *)&ci)[k] = 0;
+        if (GetClassInfoExW(0, cls_wnd, &ci)) fail(75);
+        if (UnregisterClassW(cls_wnd2, 0) != 0) fail(76);
+    }
+
+    /* 9. round 29: bottom-up GDI/USER compatibility APIs */
+    {
+        u64 mdc, mbmp, wbr, cur1, cur2;
+        SIZE_I32 sz;
+        RECT_I32 rct, calc;
+        i32 xx, yy, redcnt, bluecnt, ret;
+
+        pdc = GetDC(0);
+        if (!pdc) fail(100);
+        if ((i32)GetDeviceCaps(pdc, 8) != 1280) fail(101);
+        if ((i32)GetDeviceCaps(pdc, 10) != 720) fail(102);
+        if ((i32)GetDeviceCaps(pdc, 12) != 32) fail(103);
+        if ((i32)GetDeviceCaps(pdc, 14) != 1) fail(104);
+        if ((i32)GetDeviceCaps(pdc, 88) != 96) fail(105);
+        if ((i32)GetDeviceCaps(pdc, 90) != 96) fail(106);
+        if ((i32)GetDeviceCaps(pdc, 4) != 339) fail(107);
+        if ((i32)GetDeviceCaps(pdc, 6) != 191) fail(108);
+        if ((i32)GetDeviceCaps(pdc, 28) != 0x1ff) fail(109);
+        if ((i32)GetDeviceCaps(pdc, 30) != 0xfe) fail(110);
+        if ((i32)GetDeviceCaps(pdc, 32) != 0xff) fail(111);
+        if ((i32)GetDeviceCaps(pdc, 34) != 0x5800) fail(112);
+        if ((i32)GetDeviceCaps(pdc, 24) != -1) fail(113);
+        if ((i32)GetDeviceCaps(pdc, 36) != 1) fail(114);
+        if ((i32)GetDeviceCaps(pdc, 106) != 20) fail(115);
+        if ((i32)GetDeviceCaps(pdc, 108) != 24) fail(116);
+        if ((i32)GetDeviceCaps(pdc, 38) != 1) fail(117);
+        if ((i32)GetDeviceCaps(pdc, 116) != 60) fail(118);
+        if ((i32)GetDeviceCaps(pdc, 118) != 1280) fail(119);
+        if ((i32)GetDeviceCaps(pdc, 117) != 720) fail(120);
+        if ((i32)GetDeviceCaps(pdc, 999) != 0) fail(121);
+        if ((i32)GetDeviceCaps(0, 8) != 0) fail(122);
+
+        if (GetSystemMetrics(0) != 1280 || GetSystemMetrics(1) != 720) fail(123);
+        if (GetSystemMetrics(4) != 31 || GetSystemMetrics(5) != 1) fail(124);
+        if (GetSystemMetrics(49) != 16 || GetSystemMetrics(80) != 1 ||
+            GetSystemMetrics(75) != 1) fail(125);
+        if (GetSystemMetrics(78) != 1280 || GetSystemMetrics(79) != 720) fail(126);
+        if (GetSystemMetrics(0x2000) != 0 || GetSystemMetrics(12345) != 0) fail(127);
+
+        cur1 = LoadCursorW(0, (const u16 *)(u64)32512u); /* IDC_ARROW */
+        cur2 = LoadCursorW(0, (const u16 *)(u64)32649u); /* IDC_HAND */
+        if (!cur1 || !cur2 || cur1 == cur2) fail(128);
+        if (LoadCursorW(0, 0) != 0) fail(129);
+        if (!LoadIconW(0, (const u16 *)(u64)32512u)) fail(130);
+        if (LoadIconW(0, 0) != 0) fail(131);
+
+        mdc = CreateCompatibleDC(0);
+        if (!mdc) fail(132);
+        mbmp = CreateCompatibleBitmap(pdc, 120, 64);
+        if (!mbmp) fail(133);
+        if (!SelectObject(mdc, mbmp)) fail(134);
+        wbr = CreateSolidBrush(0x00ffffffu);
+        if (!wbr) fail(135);
+        rct.left = 0; rct.top = 0; rct.right = 120; rct.bottom = 64;
+        if (FillRect(mdc, &rct, wbr) != 1) fail(136);
+        if (GetPixel(mdc, 0, 0) != 0x00ffffffu) fail(137);
+        if (GetPixel(mdc, 119, 63) != 0x00ffffffu) fail(138);
+        DeleteObject(wbr);
+
+        SetTextColor(mdc, 0x00ff0000u);
+        SetBkColor(mdc, 0x00ffffffu);
+        if (TextOutW(mdc, 2, 2, s_hello, 5) != 1) fail(139);
+        redcnt = 0;
+        for (yy = 0; yy < 20; yy++)
+            for (xx = 0; xx < 80; xx++)
+                if (GetPixel(mdc, xx, yy) == 0x00ff0000u) redcnt++;
+        if (redcnt < 10) fail(140);
+        if (GetTextExtentPoint32W(mdc, s_hello, 5, &sz) != 1) fail(141);
+        if (sz.cx <= 0 || sz.cx > 100 || sz.cy <= 0) fail(142);
+
+        rct.left = 40; rct.top = 0; rct.right = 100; rct.bottom = 16;
+        SetBkColor(mdc, 0x0000ff00u);
+        SetTextColor(mdc, 0x000000ffu);
+        if (ExtTextOutW(mdc, 42, 2, 0x0002u /* ETO_OPAQUE */, &rct,
+                        s_hello, 5, 0) != 1) fail(143);
+        if (GetPixel(mdc, 40, 0) != 0x0000ff00u) fail(144);
+        if (GetPixel(mdc, 99, 15) != 0x0000ff00u) fail(145);
+        bluecnt = 0;
+        for (yy = 0; yy < 16; yy++)
+            for (xx = 40; xx < 100; xx++)
+                if (GetPixel(mdc, xx, yy) == 0x000000ffu) bluecnt++;
+        if (bluecnt < 5) fail(146);
+
+        SetBkColor(mdc, 0x00ffffffu);
+        SetTextColor(mdc, 0x00ff0000u);
+        calc.left = 0; calc.top = 0; calc.right = 200; calc.bottom = 100;
+        ret = DrawTextW(mdc, s_hello, 5, &calc, 0x0400u | 0x0020u);
+        if (ret <= 0) fail(147);
+        if (calc.right <= 0 || calc.bottom <= 0) fail(148);
+        if (calc.bottom != ret) fail(149);
+        rct.left = 4; rct.top = 24; rct.right = 110; rct.bottom = 56;
+        ret = DrawTextW(mdc, s_hello, 5, &rct, 0x0020u | 0x0001u | 0x0004u);
+        if (ret <= 0) fail(150);
+        redcnt = 0;
+        for (yy = 24; yy < 56; yy++)
+            for (xx = 4; xx < 110; xx++)
+                if (GetPixel(mdc, xx, yy) == 0x00ff0000u) redcnt++;
+        if (redcnt < 10) fail(151);
+        rct.left = 0; rct.top = 20; rct.right = 35; rct.bottom = 64;
+        ret = DrawTextW(mdc, s_hello_world, 11, &rct, 0x0010u /* DT_WORDBREAK */);
+        if (ret <= sz.cy) fail(152);
+        DeleteObject(mbmp);
+    }
+
+    r3_display(s_pass, (u32)(sizeof(s_pass) - 2));
+    r3_exit(0);
 
     r3_display(s_pass, (u32)(sizeof(s_pass) - 2));
     r3_exit(0);

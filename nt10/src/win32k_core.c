@@ -76,9 +76,9 @@
 #define W32K_SCREEN_W 1280
 #define W32K_SCREEN_H 720
 #define W32K_TASKBAR_H 40
-#define W32K_NC_BORDER 4
-#define W32K_NC_CAPTION 28
-#define W32K_BTN_W 32
+#define W32K_NC_BORDER 1
+#define W32K_NC_CAPTION 31
+#define W32K_BTN_W 46
 
 typedef struct {
     u32 in_use, id;
@@ -641,6 +641,8 @@ int w32k_window_dirty_rect(u64 hwnd, i32 *l, i32 *t, i32 *r, i32 *b, u32 *erase)
 
 /* Non-client/caption hit-test within one window (Win10 behaviour: caption
  * buttons are only active when the corresponding system-menu style bits exist). */
+/* ReactOS nonclient.c GetNCHitEx layout: check caption before client/child,
+ * with caption button strip from right to left (close/max/min). */
 int w32k_window_hit_test(u64 hwnd, i32 sx, i32 sy)
 {
     w32k_window_t *wn = w32k_win_ptr(hwnd);
@@ -875,10 +877,10 @@ int win32k_core_selftest(void)
     n = w32k_enum_desktop_windows(desk, hwnds, 4);
     if (n != 2 || hwnds[0] != top || hwnds[1] != child) ok = 0;
 
-    /* client metrics: thick frame 4 + caption 28 on the overlapped top level */
+    /* client metrics: Win10 1px visible frame + 31px caption on the overlapped top level */
     if (!w32k_window_client_rect(top, &l, &t, &r, &b) ||
-        l != 24 || t != 58 || r != 1296 || b != 746) ok = 0;
-    if (!w32k_window_screen_to_client(top, 30, 70, &cx, &cy) || cx != 6 || cy != 12) ok = 0;
+        l != 21 || t != 61 || r != 1299 || b != 749) ok = 0;
+    if (!w32k_window_screen_to_client(top, 30, 70, &cx, &cy) || cx != 9 || cy != 9) ok = 0;
 
     /* show state machine: hide/show/minimize/restore/maximize */
     if (w32k_window_show(top, SW_SHOW) != 1) ok = 0;
@@ -892,11 +894,11 @@ int win32k_core_selftest(void)
     if (w32k_window_show(top, SW_RESTORE) != 1) ok = 0;
     if (!w32k_window_get_rect(top, &l, &t, &r, &b) || l != 20 || t != 30 || r != 1300 || b != 750) ok = 0;
 
-    /* hit-test: close button, caption, client, child */
-    if (w32k_window_hit_test(top, 1296 - 16, 30 + 10) != HTCLOSE) ok = 0;
-    if (w32k_window_hit_test(top, 1296 - 48, 30 + 10) != HTMAXBUTTON) ok = 0;
-    if (w32k_window_hit_test(top, 1296 - 80, 30 + 10) != HTMINBUTTON) ok = 0;
-    if (w32k_window_hit_test(top, 600, 30 + 10) != HTCAPTION) ok = 0;
+    /* hit-test: Win10 46px caption buttons (right=1300, 1px border) */
+    if (w32k_window_hit_test(top, 1300 - 1 - 23, 30 + 15) != HTCLOSE) ok = 0;
+    if (w32k_window_hit_test(top, 1300 - 1 - 46 - 23, 30 + 15) != HTMAXBUTTON) ok = 0;
+    if (w32k_window_hit_test(top, 1300 - 1 - 92 - 23, 30 + 15) != HTMINBUTTON) ok = 0;
+    if (w32k_window_hit_test(top, 600, 30 + 15) != HTCAPTION) ok = 0;
     if (w32k_window_hit_test(top, 600, 300) != HTCLIENT) ok = 0;
     hit = w32k_window_at_point(600, 300, &ht);
     if (hit != child || ht != HTCLIENT) ok = 0;

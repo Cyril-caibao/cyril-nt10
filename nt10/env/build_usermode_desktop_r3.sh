@@ -17,6 +17,13 @@ lld-link /entry:mainCRTStartup /subsystem:console /nodefaultlib /machine:x64 \
   /base:0x180000000 /fixed:no "/out:$OUT/win32u_r3_test.exe" \
   "$OUT/win32u_r3_test_start.obj" "$OUT/win32u_r3_test.obj" \
   "$DIST/nt10_user32.lib" "$DIST/nt10_gdi32.lib" "$DIST/nt10_win32u.lib" >/dev/null
+$CLANG -target x86_64-pc-windows-msvc -std=c11 -O1 -ffreestanding -fno-builtin \
+  -fno-stack-protector -mno-red-zone -fno-asynchronous-unwind-tables \
+  -c src/usermode_desktop/desktop_shot.c -o "$OUT/desktop_shot.obj"
+lld-link /entry:mainCRTStartup /subsystem:console /nodefaultlib /machine:x64 \
+  /base:0x180000000 /fixed:no "/out:$OUT/desktop_shot.exe" \
+  "$OUT/win32u_r3_test_start.obj" "$OUT/desktop_shot.obj" \
+  "$DIST/nt10_user32.lib" "$DIST/nt10_gdi32.lib" "$DIST/nt10_win32u.lib" >/dev/null
 python3 - "$OUT/win32u_r3_test.exe" "$DIST" "$DIST/r3_user32_test.pak" <<'PY'
 import sys, struct, os
 exe, dist, pak = sys.argv[1:4]

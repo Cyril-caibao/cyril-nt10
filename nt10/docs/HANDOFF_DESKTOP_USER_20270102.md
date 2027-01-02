@@ -1,236 +1,311 @@
-# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round26）
+# NT10 桌面 / 部分用户态 交接文档（2027-01-02，round29 最终）
 
 > 接手对象：Agent-DesktopUser（桌面与部分用户态、Win32k USER/GDI 方向）
-> 仓库：`/home/user/Doubao/chats/38463205363599362/nt10`（分支 `cyril-nt10`，本轮在 `nt10/nt10/` 工作；已在本地 checkpoint 提交 round23-26 改动，并合并 `origin/cyril-nt10`（`c18cf190`，含其他 agent 的 47-bit 用户地址空间/OOM 修复与 AFD 层）后重新构建/回归，随后推送 GitHub）
-> 原则：保留自研 NT10 私有 PE10 内核，**严禁 Wine / ReactOS 整包替换 / 任何兼容层**；只做定向实现与按 ABI 适配；不越界改共享文件。
+> 仓库：`/home/user/Doubao/chats/38463205363599362/nt10`（分支 `cyril-nt10`，本轮在 `nt10/nt10/` 工作）
+> 原则：保留自研 NT10 私有 PE10 内核，**严禁 Wine / 任何兼容层 / ReactOS 整包替换**；只定向参考 ReactOS 源码并按 NT10 ABI 改造；不越界修改共享文件或他人文件。
+> 本轮 round29 已按用户“做完之后提交github”的明确授权提交并推送 GitHub `Cyril-caibao/cyril-nt10` 的 `cyril-nt10` 分支（提交信息：`NT10 desktop round29: Win10 RTM 24-bit LZSS hero wallpaper, 16x16 Start glyph, Win32k/GDI/USER compat APIs`，最终 SHA 见 `git log -1`）。本文件最前面的 round29 是最终状态，后面的 round28/27/26… 为历史留档。
 
 ---
 
-## 1. 本轮结论（一句话）
+## 0. round29 本轮增量（最终交付，2027-01-02）
 
-round23 已把 **Win32k 窗口核心 → GDI 对象/绘制 → 1280×720 软件显示合成 → 输入路由 → Explorer 外壳 → win32u 真实系统调用号调度 + 私有桥 ABI** 整条桌面链在内核内跑通；round24 补齐一批真实 win32u 编号、user32 扩到 72 导出并用 REA 定位 Edge OOM fastfail 根因；round25 增加软件箭头光标、`ShowCursor` 计数、`GetUpdateRect`、`GetSystemMenu`、`GetDoubleClickTime` 与首个 ring3 user32 探针。**round26 补完上一轮明确标出的边界：user32 新增 `CreateWindowExW`（Win32 12 参数超出 6 寄存器 syscall ABI，用户态栈上打包 96 字节描述符后走私有系统调用 `0x1F3A`）导出增至 75；新增 freestanding ring3 C 端到端测试 `win32u_r3_test.c`，在 ring3 真正导入并执行 `nt10_user32.dll`、`nt10_gdi32.dll`、`nt10_win32u.dll` 三份 DLL，端到端验证窗口创建 → `IsWindow`/标题读写 → `GetUpdateRect`/`ValidateRect` → 点命中 → `PostMessageW`/`GetQueueStatus`/`PeekMessageW`/`DispatchMessageW`/`GetMessageW`/`TranslateMessage` 消息循环 → `GetDC`/`CreateSolidBrush`/`SelectObject`/`Rectangle`/`SetPixel`/`GetPixel`/`NtGdiGetPixel`/`NtUserPaintDesktop` 回读主表面像素 → `ReleaseDC`/`DeleteObject`/`DestroyWindow`，输出 `WIN32U_R3_PASS`。** 同时合并了其他 agent 的远端提交（47-bit 用户地址空间/OOM 修复 `c18cf190`、AFD 端点层 `4ddbb126`），解决 9 个合并冲突后重建并重跑全部回归 PASS。
+用户对 round28 的反馈：① Windows 开始图标仍不像原版 Win10；② 壁纸与原版还有细微差距；③ 不但桌面，其他软件兼容方面也要逐步完善；④ 本轮工作满 40 分钟、持续打磨；⑤ 做完提交 GitHub。round29 全部落地并回归：
+
+### 0.1 壁纸原版化 + 24-bit 无损嵌入（解决内核 4MiB loader 限制）
+
+- 旧 round28 壁纸是 46KB 的 1920×1080 压缩图，再转 RGB565（丢色）；本轮从官方归档取得 Windows 10 RTM (OLD) hero 4K 原图 `assets/win10_img0_old_4k.jpg`（3840×2160，692,503 B，sha256 `f557b32e251e8726737edb88369c5d541bf2f102f657fdadd39b316837849124`），覆盖为 `assets/win10_wallpaper_src.jpg`（旧图备份 `assets/win10_wallpaper_src_round28.jpg`），用 Pillow LANCZOS 生成基准 `assets/win10_wallpaper_round29_1280x720.png`（1280×720，752KB）。
+- 壁纸改为**真实 24-bit RGB**（不再 RGB565 量化）：原始 1280×720×3 = 2,764,800 B，经 `env/gen_wallpaper_round29.py` 无损 LZSS 压缩（4096 字节窗口、匹配长度 3..18、控制字节 LSB-first 8 token、backref 为 16-bit `((len-3)<<12)|(offset-1)`）得到 1,561,109 B（56.5%），脚本内已做解压回环逐字节校验；生成 `src/desktop_wallpaper_win10.c`（`nt10_win10_wallpaper_lz[]`/`_lz_len`/`_raw_len`）。
+- `src/win32k_display.c` 启动首次使用时 `disp_wp_decode()` 解压到静态 BSS `g_wp_rgb[1280*720*3]`，`win32k_display_wallpaper_pixel()` 返回 `(r<<16)|(g<<8)|b`，`disp_init_wallpaper()` 直接把 24-bit 像素复制到 32bpp DIB 壁纸缓存；合成主表面像素与基准 PNG 在未被图标/窗口遮挡区域逐字节一致（本轮核对了 250×650 区域，仅 Recycle Bin 图标区域自然有差异）。
+- 这样 `dist/nt10krnl.exe` 从 4,935,824 B 降到 **2,811,024 B**，满足 UEFI loader 的 `<4 MiB` 限制（round29 第一次构建 4.94MB 时 QEMU 报 `loader: kernel file > 4 MiB`，已解决）。
+- 顺带按 Win10 22H2 参考图把任务栏搜索框改成原版浅色样式：白底 `0xffffff` + `0x0078d7` 蓝边 + 灰色放大镜/占位文字 `0x6b6b6b`/`0x404040`（外观对照 `assets/ref_win10_desktop_baike.png`、`assets/ref_win10_desktop_kdacg.png`）。
+
+### 0.2 Windows 10 开始图标按原版重画为 16×16
+
+- 重新量测 100% 参考图 `assets/ref_win10_desktop_baike.png`（40px 任务栏）：原版 glyph 实际为 x16..31、y12..27 的 **16×16px 纯白 `#ffffff`** 四窗格，左列宽约 6px、右列约 9px，中缝约 1.25px；左列高约 14px（上下各收缩 1px），右列满 16px，横缝约 1.25px；上下外缘向右张开；参考 `assets/ref_win10_desktop_kdacg.png`（150%）交叉核对。
+- `src/win32k_explorer.c` 的 `ex_draw_win10_start_logo()` 按上述几何重写：16×16 墨迹盒、8×8 定点超采样抗锯齿、左列 6.25px/右列 8.75px、竖缝 6.25..7.25px、横缝局部高度 44%..54%、右列高 16px/左列高 14px，前景纯白，在 48×40 Start 按钮内居中（x16..31, y12..27）；`ex_startbutton_proc` 仍按是否打开 Start 菜单切 `0x1f1f1f`/`0x333333` 背景。
+- 像素级核对：新截图 Start glyph 的 ASCII 掩码与原版参考一致（左 6 列 + 1 列缝 + 右 9 列、右列上下各多 1 行、右缘斜角）；截图见 `artifacts/nt10_desktop_round29b_1.png`/`_2.png`/`_3.png`。
+
+### 0.3 从底层补 Win32/GDI/USER 兼容 API（无任何兼容层、无桩）
+
+- **REA 反汇编原版**（串行执行，证据在 `analysis/`）：
+  - `analysis/rea_round29_win32kbase_NtGdiGetDeviceCaps.json`：`NtGdiGetDeviceCaps` 仅尾调 `GreGetDeviceCaps`；
+  - `analysis/rea_round29_win32kbase_GreGetDeviceCaps.json`：转发到内部 `FUN_1c00cf804`；
+  - `analysis/rea_round29_win32kbase_DispCapsImpl.json`：完整 `GetDeviceCaps` switch 语义与常量；
+  - `analysis/rea_round29_win32kfull_NtGdiExtTextOutW.json`：内部 9 参包装，param5 为 16B RECT*、param6 宽字符串、param7 count、param8 `lpDx`；
+  - `analysis/rea_round29_user32_GetSystemMetrics.json`：成功（7KB 反编译结果）；`analysis/rea_round29_user32_LoadCursorW.json`：REA 两次返回 cancelled（上游分析服务取消，非成功证据），该函数按 Win32 语义与 NT10 实际状态实现，已在文档诚实标注。
+- **`src/win32k_syscall.c`**：
+  - 新增 `ws_gdi_get_device_caps()` 与 `case 0x12b3`（先 `gdi_dc_get_bitmap()` 校验 DC）：返回与 NT10 1280×720 桌面一致的真实能力值——HORZRES/VERTRES 1280/720、DESKTOPHORZRES/DESKTOPVERTRES 1280/720、BITSPIXEL 32、PLANES 1、HORZSIZE 339/VERTSIZE 191、LOGPIXELS 96/96、NUMCOLORS -1、NUMPENS -1、NUMFONTS 2、CURVECAPS 0x1ff、LINECAPS 0xfe、POLYGONALCAPS 0xff、TEXTCAPS 0x5800、CLIPCAPS 1、RASTERCAPS 1、ASPECT 1/1/1、NUMRESERVED 20、COLORRES 24、PHYSICALWIDTH/HEIGHT 1280/720、SCALING 1/1、VREFRESH 60、DRIVERVERSION 0x000a0000、TECHNOLOGY 1，未知索引 0，无效 DC 返回 0；
+  - 新增 `case 0x1F3D` 接收 8 参 ExtTextOutW 的 56B 描述符（+0 hdc、+8 x、+12 y、+16 opts、+24 rect*、+32 wide*、+40 count、+48 lpDx），解包后调用真实 `gdi_dc_ext_text_out()`；同时把 `0x1F08` 从简化 text_out 升级为带 opts 的 `gdi_dc_ext_text_out()`；`0x1F3D` 已加入 GDI 路由 switch（此前落到 USER 路由会 NOT_IMPLEMENTED）。
+- **新增 `src/usermode_desktop/gdi32_extra.c`**：`TextOutW`、`ExtTextOutW` 通过 `0x1F3D` 描述符调用（规避 NT10 syscall ABI 仅 6 个寄存器参数的限制）；`GetTextExtentPoint32W` 调用 `0x1F09` 并返回正确 BOOL=1（旧 stub 返回宽度）；`env/build_usermode_desktop.sh` 去掉旧 stub 并给 gdi32 链接 `user32_syscall_asm.obj`。
+- **`src/usermode_desktop/user32_extra.c`** 新增：`GetSystemMetrics`（SM_CXSCREEN/YSCREEN 1280/720、SM_CYCAPTION 31、SM_CXBORDER 1、SM_CXSMICON/CYSMICON 16、SM_CMONITORS 1、SM_MOUSEWHEELPRESENT 1、SM_CXVIRTUALSCREEN/CYVIRTUALSCREEN 1280/720 等，未知索引 0）、`LoadCursorW`/`LoadIconW`（stock ID → 稳定非零伪句柄 `0x70000000|id` / `0x71000000|id`，NULL 返回 0，命名资源回退默认箭头/图标）、`FillRect`（0x1F06 切 brush + 0x1059 PatBlt + 还原）、`DrawTextW`（真实排版：单行/DT_WORDBREAK 多行换行、左/中/右、顶/垂直居中/底、DT_CALCRECT，内部调用 0x1F09/0x1F08）、`GetWindowLongW`/`SetWindowLongW` 转发 Ptr 版本。
+- **ring3 探针扩展** `src/usermode_desktop/win32u_r3_test.c` 第 9 组（fail codes 100–152，共 50+ 断言）：`GetDeviceCaps` 22 项（含水平/垂直分辨率、bpp、planes、LOGPIXELS、caps、NUMCOLORS/COLORRES、PHYSICALWIDTH/HEIGHT、VREFRESH、无效 DC=0）、`GetSystemMetrics`、`LoadCursorW`/`LoadIconW`、`CreateCompatibleDC`/`CreateCompatibleBitmap`、`FillRect` 白色填充、`TextOutW` 红字像素、`GetTextExtentPoint32W`、`ExtTextOutW(ETO_OPAQUE)` 绿底蓝字、`DrawTextW` CALCRECT/居中/DT_WORDBREAK。全部通过（`WIN32U_R3_PASS`，无 fail code）。
+- 构建后的用户态 DLL：`nt10_win32u.dll` 64,512 B / 1316 exports；`nt10_user32.dll` 12,288 B / 90 exports；`nt10_gdi32.dll` 3,072 B / 31 exports（均 `dist/usermode_desktop/`）。
+
+### 0.4 本轮构建与回归结果（最终版）
+
+| 项 | 结果 |
+|---|---|
+| `./env/build_usermode_desktop.sh` | rc=0；`logs/build_usermode_round29.log`；三份 DLL 如上 |
+| `./env/build_nt10.sh` | rc=0；`logs/build_round29_f.log`；33 节、exports 3332 names、reloc 10078→10270 blocks 63/67、exception 1621；`dist/nt10krnl.exe` 2,811,024 B sha256 `d6aff20e3d6bb8f0a41dfc53b8321c19759e7221d6d8aabd2c7c883c61a585f1`；`BOOTX64.EFI` `f9f76286…`；`nt10krnl-esp.img` `280de51b…` |
+| `./env/run_qemu_m1.sh` | `QEMU_M1_PASS`（`NT10_R3_SYSCALL_PASS` + `NT10_SELFTEST_PASS`，`logs/run_round29_m1_c.out`） |
+| `./src/usermode_desktop/run_win32u_r3.sh` | `R3_USER32_PASS`（kernel selftest failures=0；`WIN32U_R3_PASS`；`PYTHON_ATTEMPT_EXIT status=0`；`logs/run_round29_r3_c.out`/`logs/qemu_r3_user32_serial.log`）。注：曾有一次 r3 运行在共享 `reactos-port Ke DPC/timer queue` 50ms 定时用例偶发 FAIL（时序抖动，非桌面文件），同内核重跑即 PASS；未改共享文件。 |
+| `./src/usermode_desktop/run_desktop_shot.sh` | `DESKTOP_SHOT_PASS`（`logs/run_round29_shot_b.out`/`logs/qemu_desktop_shot_serial.log`，kernel selftest failures=0，3 幅 1280×720 快照） |
+| 截图 | `artifacts/nt10_desktop_round29b_1.png`（桌面+Notepad，hero 壁纸/新 16×16 Start 图标/白搜索框）、`_2.png`（Start 菜单）、`_3.png`（File Explorer）；sha256 分别 `451e6a97…`、`91eeed11…`、`03c6314c…` |
+| 新壁纸验证 | `src/desktop_wallpaper_win10.c` 生成源 7.5MB；内核最终 2.81MB < 4MiB；截图中未遮挡壁纸区域与 `assets/win10_wallpaper_round29_1280x720.png` 逐像素一致 |
+
+### 0.5 本轮诚实边界 / 下一轮建议
+
+- 视觉：桌面壁纸/Start 图标/搜索框已按原版参考校正；仍无真实 Segoe UI TTF/ClearType（仍为 16×16 点阵字体）、Start 磁贴图标为简化矢量、File Explorer 为演示列表、无 Acrylic/动画；窗口标题栏尺寸/按钮布局已对齐 Win10 浅色 31px/46px，但字体与非客户区按下态仍未像素级还原。
+- 兼容性：新增 API 均走内核真实 GDI/USER 路径、无兼容层、无假桩；`LoadCursorW` 命名资源解析、真实光标位图/图标资源加载、`MessageBoxW`/`GetSysColor` 等仍未实现；`GetDeviceCaps` 值来自 REA 常量与 NT10 实际窗面参数匹配，个别 caps 位（如 TEXTCAPS）是按当前点阵 GDI 能力填的，下一轮继续对照 `DispCapsImpl` 收紧。
+- 工具链：本轮环境曾两次重启导致 `/usr` 下 clang/lld/qemu/mtools/ovmf 丢失并一度构建中断；已用 `sudo` 将 `/etc/apt/sources.list` 切到 `https://mirrors.aliyun.com/ubuntu` 重装 `clang lld mingw-w64 qemu-system-x86 qemu-utils mtools dosfstools ovmf osslsigncode` 后完成全部构建与回归（重装包不随工作区持久化，接手若遇到命令缺失按同一方式重装即可）。
+- Git：本轮改动已按授权提交并推送 GitHub（分支 `cyril-nt10` 最新提交，提交信息见上，最终 SHA 见 `git log -1`）；`nt10/compat`、`nt10/extract` 为外部 symlink 未跟踪；`dist/*.img` 按 `.gitignore` 不提交。
 
 ---
 
-## 2. 已完成模块与文件
+## 1. 本轮结论（round28：按 Win10 22H2 视觉重做桌面与窗口）
 
-### 2.1 round23 新增（专用清单 `env/agent_sources_desktop.txt` 追加，不改 `build_nt10.sh`/`syscall.c`）
+round27 的旧视觉（自定义深蓝渐变 + 大字 NT10 壁纸、40px 纯黑任务栏、蓝底 Start 文字按钮、28px 蓝标题栏白字 + 4px 边框 Notepad）被用户否决，认为“和原版 Windows 10 桌面差距有亿点点大，而且窗口也和 Windows 10 不一样”。**round28 按用户要求对照 ReactOS 源码并参考原版 Windows 10 22H2 桌面/窗口外观完成视觉重做，重新构建、跑完回归并导出三幅真实桌面截图。**
 
-| 文件 | 作用 |
-|---|---|
-| `src/win32k_display.c` | 软件显示/合成层：1280×720 32bpp 主表面（桌面背景 `0x78d7`）；每顶层窗口 `disp_surf_t g_wsurf[128]` 独立表面；标题栏高 28、边框 4、按钮宽 32、active caption `0x2b5799`/inactive `0x787878`；`win32k_display_composite` 先铺桌面再按 Z 序（底→顶）blit 顶层窗口，再 blit 可见子窗口；`set_window_bg`/`paint_window`/`detach_window`/`window_pixel`/`pixel`/`primary_dc` 等 API；**round25 末尾按可见性绘制 12×19 软件光标**（见 2.2）。 |
-| `src/win32k_input.c` | 输入子系统：鼠标位置默认 (640,360)，`mouse_move`/`mouse_button`/`inject_click`/`inject_key`；NC 命中发 `WM_NCLBUTTONDOWN/UP`（wparam=hit test，lparam=屏幕坐标）；`HTCLOSE`→`SC_CLOSE`+destroy、`HTMINBUTTON`→`SC_MINIMIZE`+`show(6)`、`HTMAXBUTTON`→`SC_MAXIMIZE`+`show(3)`+`WM_SIZE`；客户区点击设置 foreground/focus；`WS_EX_NOACTIVATE` 不抢前台；键盘 `WM_KEYDOWN/UP`、Alt→`WM_SYSKEY*`、`WM_CHAR`；`get_key_state`=0x8000；capture 路由；**round25 增加 `ShowCursor` 显示计数**。 |
-| `src/win32k_explorer.c` | Explorer 外壳（类注册 `Progman`/`Shell_TrayWnd`/`StartButton`/`TrayTaskButton`/`StartMenu`/`Notepad`/`CabinetWClass`/`ConsoleWindowClass`/`ApplicationFrameWindow`）：全屏 Progman 桌面渐变（16 带）+ “NT10”大字；topmost 任务栏 (0,680,1280,720)；StartButton (4,684,64,32)；StartMenu (4,380,356×296) 4 项（File Explorer / Settings / Terminal / Notepad，每项 44px）；任务按钮 160×32、x=76+slot*164、最多 8 槽；Notepad 窗口 (260,120,500×400) 白底；Terminal 深色 (240,140,660×420)；`explorer_pump` 泵 timer/消息并刷新。 |
-| `src/win32k_syscall.c` | SYSTEMCALL 调度：真实 win32u 编号 0x1000..0x1523 的 USER/GDI 常用子集 + 私有桥 `0x1F00..0x1F3F`；6 寄存器 ABI `u64(u32 nr,u64 a1..a6)`；`win32k_syscall_install(enable)`/`installed()`/`call_count()`/`unhandled_count()`/`last_nr()`/`init()`；未实现编号返回 `STATUS_NOT_IMPLEMENTED (0xC0000002)`。含 `win32k_syscall_selftest`。 |
-| `src/desktop_font12.c` | 内核内嵌 12 号 ASCII 点阵字库（95 字形，16×16 1bpp，`nt10_font12_rows[95][16]` bit N=列 N，`nt10_font12_adv[95]` 字宽），由 Python PIL `ImageFont.load_default(size=12)` 生成。 |
-| `src/agent_selftest_desktop.c` | 调整入口顺序：先跑 legacy `rp_test_registry_desktop`，随后 `win32k_core/gdi/user/gdi_draw` 自测，最后 `nt10_agent_selftest_desktop()` 顺序跑 `display→input→explorer→syscall` 并验证 opt-in 在线钩子（`win32k_syscall_install(1)` 后经 `reactos_desktop_syscall` 调 0x1000/0x1001/0x10b0/0x1023/0x1F2D）。 |
-| `env/build_usermode_desktop.sh` | 由 `analysis/win32u_syscall_map.csv` 生成 win32u 1316 个 syscall stub 汇编与 `.def`，并链接三份用户态 DLL；pefile 校验导出数。round25 注释更新为“已由 ring3 探针实际执行 user32”。 |
-
-### 2.2 round25 增量（均在允许文件内）
-
-| 文件 | 增量内容 |
-|---|---|
-| `src/win32k_input.c` | 新增 `static int g_show_count`（初值 0）、`win32k_input_show_cursor(int bshow)`：TRUE 递增 / FALSE 递减，钳制在 ±0x7fff，返回新计数；`win32k_input_cursor_visible()` 返回 `g_show_count >= 0`；`win32k_input_show_count()`。与 Win32 `ShowCursor` 语义一致（显示计数 >=0 才可见）。 |
-| `src/win32k_display.c` | 新增 12×19 单色箭头光标 sprite `g_cursor_sprite[19]`（`'X'`=黑色描边 `0x000000`，`'.'`=白色填充 `0x00ffffff`，`' '`=透明；第 0 行 `"X           "`、第 1 行 `"XX          "`、第 2 行 `"X.X         "`、第 3 行 `"X..X        "`、第 4 行 `"X...X       "`、第 5 行 `"X....X      "`、第 6 行 `"X.....X     "`、第 7 行 `"X......X    "`、第 8 行 `"X.......X   "`、第 9 行 `"X........X  "`、第 10 行 `"X.........X "`、第 11 行 `"X.....XXXXXX"`、第 12 行 `"X..X..X     "`、第 13 行 `"X.X X..X    "`、第 14 行 `"XX  X..X    "`、第 15 行 `"X    X..X   "`、第 16 行 `"     X..X   "`、第 17 行 `"      X..X  "`、第 18 行 `"       XX   "`）；`disp_draw_cursor()` 在 `win32k_display_composite()` 所有窗口/子窗口 blit 之后按 `win32k_input_cursor_visible()` 叠加到主表面。 |
-| `src/win32k_syscall.c` | 新增真实编号：`0x1053 NtUserGetUpdateRect(hwnd, rect*, erase)`（调 `w32k_window_dirty_rect`，把 window-surface 脏矩形减去客户区偏移 `cl-wl`/`ct-wt` 转客户区坐标并裁剪到客户区，无脏区写 `(0,0,0,0)` 返回 0）；`0x1060 NtUserGetSystemMenu` 返回 `a1`；`0x10ae NtUserGetDoubleClickTime` 返回 500。`0x13ff GetCursorInfo` 的 flags 改为 `win32k_input_cursor_visible()?1:0`；`0x14fc NtUserShowCursor` 改为返回 `(i64)(i32)win32k_input_show_cursor((int)a1)`。 |
-| `src/win32k_syscall.c` selftest | 新增断言：创建 `WS_VISIBLE` 的 SysTest 窗口先 `ValidateRect(0x10c1)` 清初始脏区；`GetUpdateRect(0x1053)==0`；全屏 `InvalidateRect(0x1004)` 后 `GetUpdateRect==1` 且 `ur=(0,0,192,88)`；`ValidateRect` → 局部 `InvalidateRect(10,20,30,40)` → `GetUpdateRect==1` 且 `ur=(10,20,30,40)`；`ValidateRect` 后 `GetUpdateRect==0` 且 ur 清零；再全屏 invalidate 后走原 `BeginPaint(0x1017)`/`EndPaint(0x1019)` 断言；`0x1060(hwnd)==hwnd`、`0x10ae==500`。DestroyWindow 后 `SetCursorPos(600,500)==1` → `composite` → `display_pixel(600,500)==0x00000000`（描边）、`display_pixel(601,502)==0x00ffffff`（第 2 行 `"X.X"` 的白色填充）；`ShowCursor(0)` 返回 `-1` → `GetCursorInfo` flags==0 → composite 后 `display_pixel(600,500)==0x000078d7` 桌面背景；`ShowCursor(1)` 返回 `0` → flags==1 且坐标 (600,500) → composite 后像素重新为黑；最后 `SetCursorPos(640,360)` + composite 复位。 |
-| `env/build_usermode_desktop.sh` | user32 导出从 72 扩到 74：追加 `GetDoubleClickTime`(0x10ae)、`GetUpdateRect`(0x1053)。 |
-| `src/usermode_desktop/win32u_r3_test.S` | 新增极简 ring3 PE64 探针汇编：不依赖 CRT，`mainCRTStartup` 通过导入表调用 `nt10_user32.dll!GetDoubleClickTime`（期望 500）、`ShowCursor(0)`（期望 -1）、`ShowCursor(1)`（期望 0）、`GetProcessWindowStation`（期望非零）、`GetKeyboardLayoutList(1,&hkl)`（期望 1 且 HKL=0x04090409）；成功用 `syscall 0xDC NtDisplayString` 打印 `WIN32U_R3_PASS`，再用 `syscall 0x2C NtTerminateProcess(status=0)` 退出；失败打印 `WIN32U_R3_FAIL` 并退出 1。 |
-| `env/build_usermode_desktop_r3.sh` | 新增构建脚本：用 `clang -target x86_64-pc-windows-msvc` + `lld-link /entry:mainCRTStartup /subsystem:console /nodefaultlib /base:0x180000000` 链接 `win32u_r3_test.obj` 与 `dist/usermode_desktop/nt10_user32.lib` 生成 `build/usermode_desktop/win32u_r3_test.exe`（3072B），并打单模块 NT10PK01 包 `dist/usermode_desktop/r3_user32_test.pak`（含 `nt10_user32.dll`，4192B）。 |
-| `src/usermode_desktop/run_win32u_r3.sh` | 新增 ring3 回归 runner：复制 `dist/nt10krnl-esp.img` → 删 `\compat\python312.dll` 避免原版 Python 运行时 DllMain 干扰 → 把探针 exe 复制为 `\compat\python.exe`、把 `r3_user32_test.pak` 复制为 `\compat\modules.pak`、写 `\compat\python_mode.flag`，QEMU 启动；验收 grep 串口 `WIN32U_R3_PASS` 与 `PYTHON_ATTEMPT_EXIT status=0` 后打印 `R3_USER32_PASS`。 |
-
-### 2.6 round26 增量（均在允许文件内）
-
-| 文件 | 增量内容 |
-|---|---|
-| `env/build_usermode_desktop.sh` | `nt10_user32.dll` 增加自定义 `CreateWindowExW` thunk：Win32 的 12 个参数超出 NT10 6 寄存器 syscall ABI，用户态栈上打包 96 字节描述符（+0 exstyle u32、+8 class WCHAR*、+16 title WCHAR*、+24 style u32、+32 x、+40 y、+48 w、+56 h、+64 parent、+72 menu、+80 instance、+88 param），调用私有系统调用号 `0x1F3A`；user32 导出从 74 增至 **75**（PE `first: ChildWindowFromPointEx last: WindowFromPoint`）。 |
-| `src/win32k_syscall.c` | 新增 `ws_rd_u64` 与 `0x1F3A` 分支：解析描述符、宽字符串经 `ws_wcs_to_ascii` 转 ASCII，调用 `w32k_user_create_window(w32k_current_desktop(), parent, cls, title, style, exstyle, x, y, w, h, w32k_get_current_tid(), 1)`；类名为空或 w/h<=0 返回 0。 |
-| `src/usermode_desktop/win32u_r3_test.S` | 重写为无 CRT 启动/helper：`mainCRTStartup` 调 `r3_main`；`r3_display` 用 `NtDisplayString(0xDC)` 输出 UNICODE_STRING；`r3_exit` 用 `NtTerminateProcess(0x2C, status)`。 |
-| `src/usermode_desktop/win32u_r3_test.c` | 新增 freestanding C ring3 端到端测试（失败阶段码定位）：直接调 `nt10_win32u.dll!NtUserGetDoubleClickTime` 与 user32 `GetDoubleClickTime` 均=500；`CreateWindowExW(0,"R3TestCls","R3 Win",WS_POPUP\|WS_VISIBLE,200,120,120,80)` 得 hwnd；`IsWindow`、`GetWindowTextLengthW==6`、`GetWindowTextW==6`、`SetWindowTextW("R3 Done")==1`、长度==7；`GetUpdateRect==1` 且 rect=(0,0,120,80)，`ValidateRect` 后=0；`NtUserWindowFromPoint(230,150)==hwnd`；`PostMessageW(0x407,...,0x1111222233334444,0x5555666677778888)`→`GetQueueStatus(0xff)&8`→`PeekMessageW(PM_REMOVE)==1` 字段匹配→`DispatchMessageW==0`→空队列 `PeekMessageW==0`；第二轮 `PostMessageW(0x408,0xAAAA,0xBBBB)`→`GetMessageW==1`→`TranslateMessage`→`DispatchMessageW==0`；`GetDC(hwnd)`、`CreateSolidBrush(0x00112233)`、`SelectObject`、`Rectangle(dc,10,10,60,50)==1`、`SetPixel(dc,20,20,0x00AABBCC)`、`GetPixel` 与 `NtGdiGetPixel(dc,30,30)==0x00112233`；`NtUserPaintDesktop(0)==1` 后 `GetDC(0)` 主 DC 上 `GetPixel(pdc,230,150)==0x00112233`、`GetPixel(pdc,220,140)==0x00AABBCC`；`ReleaseDC==1`、`DeleteObject(brush)!=0`、`DestroyWindow==1`、`IsWindow==0`；全过输出 `WIN32U_R3_PASS` 退出 0，失败输出 `WIN32U_R3_FAIL` 并以阶段码退出。 |
-| `env/build_usermode_desktop_r3.sh` | 编译 startup asm + freestanding C 测试（`clang -target x86_64-pc-windows-msvc -std=c11 -O1 -ffreestanding -fno-builtin -fno-stack-protector -mno-red-zone -fno-asynchronous-unwind-tables`），`lld-link /entry:mainCRTStartup /subsystem:console /nodefaultlib /machine:x64 /base:0x180000000 /fixed:no` 链接 `nt10_user32.lib`/`nt10_gdi32.lib`/`nt10_win32u.lib`，生成 `build/usermode_desktop/win32u_r3_test.exe`（5120B），并打包三模块 NT10PK01 `dist/usermode_desktop/r3_user32_test.pak`（模块顺序 `nt10_user32.dll`、`nt10_gdi32.dll`、`nt10_win32u.dll`，71424B）。 |
-| `src/usermode_desktop/run_win32u_r3.sh` | 沿用 round25 runner，探针 exe 复制为 `\compat\python.exe`、三模块 pak 复制为 `\compat\modules.pak`、删 `\compat\python312.dll`；实测三 DLL 映射 @0x200000000/0x200100000/0x200200000，导入 `python.exe SUMMARY: dlls=3 present=3 missing=0 | funcs=27 resolved=27 missing=0`，串口有 `[r3] WIN32U_R3_PASS`、`PYTHON_ATTEMPT_EXIT status=0`、`R3_USER32_PASS`。 |
-
-> 合并 `origin/cyril-nt10` 时的处理：`src/win32k_display.c` 保留本地 474 行完整实现（远端 `nt10_display_*` API 无外部引用）；`src/win32k_core.c` 保留本地 `w32k_window_set_style` 与唯一 `w32k_destroy_window`@840，并加入远端 `w32k_window_rect`/`w32k_set_window_rect`（转调本地 `w32k_window_get_rect`/`w32k_window_set_rect`）；`env/agent_sources_desktop.txt` 移除 `win32k_display` 避免与远端 `env/build_nt10.sh` 主列表重复；`src/agent_selftest_desktop.c` 移除重复的 `win32k_display_selftest()` 调用（远端 `reactos_port_selftest.c` 已调用）。共享文件 `src/mm.c`/`src/syscall.c`/`src/nt10krnl.c`/`src/reactos_port_selftest.c`/`env/build_nt10.sh` 采用远端新版本，未手工回退。
-
-### 2.3 round24 增量（保留记录，均在允许文件内）
-
-| 文件 | 增量内容 |
-|---|---|
-| `src/win32k_core.c` | 新增 `w32k_current_winsta()`（返回当前 winsta 句柄/指针，非零）；`w32k_window_set_parent(hwnd,new_parent,old_parent_out)`（拒绝自环/亲缘成环，返回 1/0 并输出旧父）；`w32k_child_window_from_point_ex(parent,x,y,flags)`（点按父客户区坐标，支持 `CWP_SKIPINVISIBLE=1`/`CWP_SKIPDISABLED=2`，跳过最小化窗口，返回 Z 序最高命中子窗口）。 |
-| `src/win32k_syscall.c` | 新增真实编号：`0x1007 NtUserMessageCall(hwnd,msg,wp,lp,resultOut,type)`；`0x1014 NtUserWindowFromPoint(x,y)`；`0x1022 NtUserGetProcessWindowStation()`；`0x1055 GetClipboardSequenceNumber()` 返回静态 0；`0x1058 GetKeyboardLayoutList` 写 HKL `0x04090409` 返回 1；`0x1075 NtUserSetParent` 返回旧父；`0x13b1 NtUserChildWindowFromPointEx`；`0x13fe NtUserGetCursor()` 返回 1；`0x1108 NtUserPaintDesktop` 触发 `win32k_display_composite()` 返回 1；GDI `0x1009 NtGdiGetCharSet` 返回 1。私有桥新增 `0x1F36 SendMessageW(hwnd,msg,wp,lp)`、`0x1F37 WindowFromPoint(POINT packed x\|y<<32)`、`0x1F38 ChildWindowFromPointEx(hwnd, POINT packed, flags)`、`0x1F39 GetSystemMenu` 返回 a1。 |
-| `env/build_usermode_desktop.sh` | 注释更正（`arch.S` 已转发 a5/a6）；user32 导出从 60 扩到 72（`GetProcessWindowStation`/`WindowFromPoint`/`ChildWindowFromPointEx`/`SetParent`/`GetCursor`/`GetClipboardSequenceNumber`/`GetKeyboardLayoutList`/`PaintDesktop`/`SendMessageW`/`GetMessageW`/`PeekMessageW`/`GetSystemMenu`）。 |
-
-### 2.4 round23 改造（允许范围内）
-
-| 文件 | 改造内容 |
-|---|---|
-| `src/win32k_core.c` | 重写/补齐 winsta/desktop/window 核心：容量 128 窗口；`w32k_create_window` 按 `WS_VISIBLE` 初始化 `visible`；`w32k_window_show` 返回旧 visible；`w32k_window_client_rect`；NC hit test（CLOSE 20/MAX 9/MIN 8/CAPTION 2/SYSMENU 3/CLIENT 1）；`w32k_enum_top_windows_z` 升序（底→顶，非 topmost 在前）；`w32k_window_at_point` 逆序命中顶层并递归子窗口；全套 selftest。 |
-| `src/win32k_gdi.c` | 重写 GDI：RGN 32/BMP 64/DC 64/PEN 32/BRUSH 32/FONT 16；句柄基址 `0x40100`(RGN)/`0x40200`(DC)/`0x40300`(BMP)/`0x40400`(PEN)/`0x40500`(BRUSH)/`0x40600`(FONT)，步长 4；**大 DIB（bytes ≥ 64KB）改用 `pmm_alloc_pages` 连续物理页并直接当指针用，`gdi_delete_bitmap` 用 `pmm_free_pages` 释放**（共享 `src/mm.c` 的 kmalloc 堆只有 4MiB，放不下第二个 1280×720 窗口表面）；小 DIB 仍走 kmalloc。 |
-| `src/win32k_user.c` | 重写 USER 消息/窗口过程/线程队列/焦点/激活/绘制状态/定时器/WM_QUIT；`BeginPaint` 返回客户区坐标并裁剪到客户区。 |
-| `src/win32k_gdi_draw.c` | 未改（基线已存在并通过）。 |
-| `src/reactos_desktop.c` | **仅新增 opt-in 在线钩子**：`reactos_desktop_syscall()` 开头当 `win32k_syscall_installed()` 为真时转调 `win32k_syscall_dispatch((u32)nr, a1..a6)`；默认关闭以保持旧断言不变，自测末尾才 `win32k_syscall_install(1)` 并保持 installed（这也是 ring3 探针能直接走真实 win32u 编号的前提）。 |
-| `env/agent_sources_desktop.txt` | 追加 `win32k_display`、`win32k_input`、`win32k_explorer`、`win32k_syscall`、`desktop_font12`。 |
-
-> 未修改共享文件：`src/syscall.c`、`src/arch.S`、`src/arch.c`、`src/mm.c`、`src/nt10krnl.c`、`src/pe.c`、`src/reactos_port_selftest.c`、`env/build_nt10.sh` 等均未动。
-
-### 2.5 实际修复过的 bug（勿重蹈）
-
-1. `win32k_core.c`：`w32k_window_at_point` 中 `tops[i]` 越界 → 改 `tops[i-1]`；`w32k_enum_top_windows_z` 插入排序方向反了 → 改升序；`w32k_create_window` 原来 `visible=0` 忽略 `WS_VISIBLE` → 按 style 初始化；selftest 中 `show(SW_SHOW)` 返回值改为旧值 1。
-2. `win32k_gdi.c`：4MiB 内核堆放不下第二个 1280×720 表面导致 `disp_ensure_surface` 失败、Explorer 全黑 → 大 DIB 改 `pmm_alloc_pages` 物理页；selftest 中 `gdi_select_bitmap(dc,0)` 后要重新选回 bitmap 才能继续画；SetTextColor 返回值断言/hollow brush 测试修正。
-3. `win32k_syscall.c`：路由表漏了 `0x108d`（NtGdiRectangle）→ 补进 GDI 路由 switch。
-4. selftest 自身断言修正：`win32k_user` 无效 tid 改 99、`w32k_tq_count(1) != 1`、BeginPaint 客户区 192×118；`win32k_input` 最小化按钮坐标 `rx-64-16`、WM_CHAR 计数记 wparam；调试打印已清理。
-5. **round25**：`win32k_syscall` selftest 两处自身错误导致 FAIL：① 新建 `WS_VISIBLE` 窗口在 `w32k_user_create_window` 里已 `w32k_window_invalidate` 全屏，初始 `GetUpdateRect` 必为 1（不是 0）→ 在初始断言前加一次 `ValidateRect(0x10c1)`；② 光标 sprite 第 2 行是 `"X.X"`，`(602,502)` 是黑描边不是白色填充，白色在 `(601,502)` → 断言坐标改 601。修复后 `win32k-syscall` PASS。
-6. **round25 环境**：工具链在本轮开始时丢失（`clang` 不存在），已执行 `./env/setup_env.sh > logs/setup_env_round25.log 2>&1` 恢复 clang/lld-link/qemu/OVMF/mtools/pefile 等。
-7. **round26**：`win32u_r3_test.c` 初版漏 `typedef long long i64;` 导致编译失败，已补；`run_qemu_m1.sh` 合并回归时 `Ke DPC/timer queue` 偶发失败在 round26 前出现过一次，重跑通过，合并后最终回归 failures=0。
+1. **真实 Win10 默认壁纸**：下载 1920×1080 Win10 默认发光窗徽标壁纸，Pillow LANCZOS 缩到 1280×720，转 RGB565 嵌入新文件 `src/desktop_wallpaper_win10.c`（`nt10_win10_wallpaper_rgb565[1280*720]`）；`win32k_display.c` 启动时展开为 32bpp DIB 壁纸缓存，`win32k_display_composite()` 用它铺底；Progman 直接用 `win32k_display_paint_wallpaper_dc()` 绘制；Recycle Bin 图标与文字阴影标签重新绘制（修掉旧的硬编码坐标偏移）。
+2. **窗口标题栏/边框全面改成 Win10 22H2 浅色样式**（`win32k_display.c`）：1px 可见外框、标题总高 31px（含顶部 1px 边框，标题区 30px）、46px 宽标题按钮、白色标题栏、活动边框 `0x0078d7`、非活动边框 `0x00a6a6a6`、活动标题黑字/非活动灰字 `0x006d6d6d`；应用图标（Notepad/文件夹/终端/设置齿轮/默认）、细线最小化/最大化/还原/关闭 X、标题按钮悬停浅灰、关闭按钮悬停红底 `0xe81123`。NC metrics 在 `win32k_core.c` 从 `4/28/32` 改为 `1/31/46`，selftest 的客户区/命中点全部同步为 `(21,61,1299,749)` 等新几何。
+3. **按 ReactOS `nonclient.c` 对齐标题按钮布局与命中**：`UserDrawCaptionBar` / `UserDrawCaptionButton` 的按钮顺序是从右到左 Close、Maximize、Minimize（tool window 不画 min/max），`GetNCHitEx` 先判断 caption 按钮条再判断 caption/client；NT10 的 `disp_paint_frame` 与 `w32k_window_hit_test` 按这个顺序和 Win10 46px 宽度实现，并在源码注释标明 ReactOS 参考位置。
+4. **按 Win10 22H2 重写内核内 Explorer 外壳**（`win32k_explorer.c`，约 1200 行）：
+   - **任务栏**：高 40、`EX_TASKBAR_Y 680`、底色 `0x1f1f1f`；Start 按钮 48×40（白色四格 Windows logo，打开/悬停 `0x333333`）；搜索框 `(52,4,228,32)` 底色 `0x303030`/边框 `0x555555` + 放大镜 + “Type here to search”；Task View 重叠框；4 个固定图标 Edge 蓝圆白 e / File Explorer 文件夹 / Microsoft Store 购物袋 / Mail 信封；托盘向上 chevron、网络地球、音量喇叭、ENG、两行时钟（12 小时制 `9:00 AM` + `1/2/2027`，右对齐锚点 x=1256）与通知气泡。
+   - **任务按钮**：`EX_TASK_BTN_X0 468`、步进 152、宽 148、高 36（y=682）；活动底色 `0x3c3c3c` + 底部 2px `0x76b9ed` 高亮线，非活动 `0x2a2a2a`，16×16 图标 + 标题；任务按钮在前后台切换/最小化状态变化时自动重绘（本轮修掉了两个任务按钮同时显示活动蓝线的问题）。
+   - **Start 菜单**：`(0,80,560,600)`，底色 `0x242424`，左侧栏 48px `0x1b1b1b`（汉堡菜单、用户/文档/图片/设置/电源图标），应用列表列 x=48..232，磁贴区 x=232..560 底色 `0x191919`、外框 `0x434343`。应用列表 Recently added 四项（File Explorer/Settings/Terminal/Notepad）+ All apps 12 项；磁贴三列 84×84：Life at a glance（Edge/Mail/Calendar、File Explorer/Settings/Notepad、Store/Photos/Calculator）、Play（Xbox/Groove Music/Movies & TV）、Explore（Weather/OneNote/Paint 3D），磁贴图标改为矢量绘制（Edge e、信封、Calendar 31、文件夹、齿轮、Notepad、购物袋、照片画框+山、计算器、交叉 X、音乐音符、播放三角、太阳、N、P），不再是旧 round28b 的字符占位。
+   - **Notepad**：窗口 `(260,100,640×480)`，客户区 638×448 白底；菜单栏 File/Edit/Format/View/Help + 分隔线；编辑区 20px 行距、末行行尾真实竖线光标；17px 竖直滚动条；24px 状态栏 `Ln 1, Col 1`、`100%`、`Windows (CRLF)`、`UTF-8`；WM_CHAR 支持退格/回车/可打印字符；演示 4 行约 70–75 字符长文本。
+   - **File Explorer** `(180,110,720×480)`：浅色 Ribbon 标签 File/Home/Share/View、地址栏 `> This PC > Local Disk (C:)`、左侧导航 Quick access/Desktop/Downloads/Documents/This PC/Network、文件列表 Local Disk (C:)/System Reserved/Users/Windows。
+   - **Settings** `(220,130,640×440)`：白/浅灰侧栏 + Display 信息；**Terminal** `(240,140,660×420)`：深底 `0x0c0c0c`（保持旧 selftest 像素期望）。
+5. **修掉 GDI 右对齐真 bug**（`src/win32k_gdi.c`）：`if (g_dc[di].text_align & TA_CENTER)` 原先会让 `TA_RIGHT(2)` 也命中 `TA_CENTER(6)`，导致任务栏时钟/Notepad 状态栏被右边缘裁掉；改为 `(text_align & TA_CENTER) == TA_CENTER` 后右对齐文字完整显示。
+6. **截图展示链路扩展为三幅**：`explorer_showcase(3)` 新增 File Explorer 场景（先最小化 Notepad 再打开 File Explorer，任务栏正确显示 Notepad 非活动、File Explorer 活动）；`desktop_shot.c` 循环 1..3 导出三幅 1280×720 主表面快照；`snap_to_png.py` 解码为 3 张 PNG。最终截图：`artifacts/nt10_desktop_round28f_1.png`、`_2.png`、`_3.png`。
+7. **回归全部 PASS**：内核构建、M1 selftest、用户态 DLL 构建、ring3 win32u/WindowProc 回归、桌面截图 QEMU 全部通过（数据见第 4 节）。
 
 ---
 
-## 3. 构建与 QEMU 实测结果（round26 合并后最新）
+## 2. round28 新增/修改文件
 
-环境：`/usr/bin/clang`、`lld-link`、`qemu-system-x86_64`、`/usr/share/OVMF/OVMF_CODE_4M.fd`、`/usr/bin/llvm-objdump`、`rea`（`/home/user/.npm-global/bin/rea`，Ghidra 12.2 + JDK 25）。缺工具先跑 `./env/setup_env.sh`。
+| 文件 | 本轮内容 |
+|---|---|
+| `assets/win10_wallpaper_src.jpg` | 下载的原版 Win10 默认壁纸原图（1920×1080）。 |
+| `assets/win10_wallpaper_1280x720.png`、`assets/win10_wallpaper_640_nearest.png` | 缩放预览/核对用壁纸资产。 |
+| `assets/ref_notepad.png` | Win10 Notepad 参考截图（309×232），用于量测标题栏约 30px、1px 蓝框、菜单栏约 21px。 |
+| `src/desktop_wallpaper_win10.c` | 新文件，嵌入 `nt10_win10_wallpaper_rgb565[1280*720]` RGB565 壁纸数组（约 6.3MB）；已加入 `env/agent_sources_desktop.txt`。 |
+| `env/agent_sources_desktop.txt` | 加入 `desktop_wallpaper_win10` 编译源。 |
+| `src/win32k_display.c` | 壁纸 32bpp DIB 缓存/合成、`win32k_display_wallpaper_pixel()`、`win32k_display_paint_wallpaper_dc()`；`disp_paint_frame` 重写为 Win10 浅色标题栏/1px 边框/31px 标题/46px 按钮/矢量图标与按钮 glyph/悬停色/关闭红底；新增 `disp_draw_icon`、`disp_point_in_screen_rect`；selftest 改为断言壁纸像素/白标题/灰标题文字/灰非活动边框。 |
+| `src/win32k_core.c` | NC metrics 改为 `W32K_NC_BORDER 1 / W32K_NC_CAPTION 31 / W32K_BTN_W 46`；selftest 客户区坐标、客户区尺寸、屏幕到客户区、按钮命中点同步更新；`w32k_window_hit_test` 补 ReactOS 顺序注释。 |
+| `src/win32k_gdi.c` | 修 `TA_CENTER` 位判断错误（`TA_RIGHT` 误命中居中）导致右对齐文字被裁切。 |
+| `src/win32k_input.c`、`src/win32k_user.c`、`src/win32k_syscall.c` | selftest 适配 Win10 46×30 标题按钮/198 宽客户区/子窗口新坐标/隐藏游标后壁纸像素比较；`win32k_syscall.c` 新增 `win32k_display_wallpaper_pixel` extern 引用。 |
+| `src/win32k_explorer.c` | 全量重写为 Win10 22H2 桌面/任务栏/Start 菜单/Notepad/File Explorer/Settings/Terminal；`explorer_init` 更新几何；`explorer_click_start` 点击 `(24,700)`，`explorer_click_task_slot` 用任务按钮几何；`explorer_showcase` 支持 mode 1/2/3（mode3 最小化 Notepad 后开 File Explorer）；`explorer_refresh` 在前台/最小化状态变化时让任务按钮失效重绘；`win32k_explorer_selftest` 全部按新几何/颜色/壁纸断言重写。 |
+| `src/usermode_desktop/desktop_shot.c` | 截图探针从两幅（mode 1..2）扩展为三幅（mode 1..3），提示串口文案同步。 |
+| `docs/HANDOFF_DESKTOP_USER_20270102.md` | 本文件，更新为 round28 中文交接。 |
+| `artifacts/nt10_desktop_round28f_1.png` / `_2.png` / `_3.png` | 最终三幅 1280×720 QEMU 实际桌面截图（见 4.3）。 |
+| `logs/build_round28_h.log`、`logs/run_round28_m1_h.out`、`logs/build_usermode_round28.log`、`logs/build_usermode_r3_round28.log`、`logs/run_round28_r3_user32_final.out`、`logs/run_round28_desktop_shot_h.out`、`logs/qemu_desktop_shot_serial.log`、`logs/qemu_m1_serial.log`、`logs/qemu_r3_user32_serial.log` | round28 最终构建/回归/截图日志。 |
 
-复现命令（在 `nt10/nt10/` 下）：
+> 仍在工作区未提交的 round27 文件（`src/win32k_user.c` 的 DefWindowProc 对齐、`src/usermode_desktop/user32_extra.c`/`user32_syscall_asm.S`、`env/build_usermode_desktop*.sh`、`src/usermode_desktop/win32u_r3_test.c`、`analysis/rea_round27_*` 等）与 round28 改动是叠加关系，提交时需一起处理；round27 旧截图 `artifacts/nt10_desktop_round27_*.png`、round28a/b/c/d/e 中间截图保留在本地作对比，不作为最终交付。
+>
+> 未修改共享/他人文件：`src/syscall.c`、`src/ntapi.c`、`src/mm.c`、`src/nt10krnl.c`、`src/nt10.h`、`compat_abi.h`、`src/ps.c`、`src/sched.c`、`src/arch.c`、`src/arch.S`、`src/pe.c`、`src/reactos_port_selftest.c`、`src/reactos_lwip.c`、`src/lwip/**`、`src/reactos_afd.c`、`src/reactos_iomgr.c`、`src/reactos_io_file.c`、`src/reactos_ramfs.c`、`src/reactos_registry.c`、`src/reactos_hive.c`、`src/reactos_virtio_net.c`、`src/reactos_wow64.c`、`src/reactos_msi.c`、`src/agent_selftest_kernel.c`、`env/agent_sources_kernel.txt`、`env/build_nt10.sh`、`env/run_qemu_m1.sh`、`env/run_qemu_python.sh`、`env/build_stub_dlls.py`、`env/make_compat_pak.py`、`env/make_rootfs_pak.py`、`env/run_qemu_sqlmap.sh`、`env/run_qemu_nmap.sh`、`env/pe10_post.py` 等均未手工改动。`nt10/compat`、`nt10/extract` 是外部符号链接，保持未跟踪、不提交。
 
-```bash
-./env/build_usermode_desktop.sh > logs/build_usermode_round26.log 2>&1
-./env/build_usermode_desktop_r3.sh
-./env/build_nt10.sh > logs/build_round26_merged.log 2>&1
-./env/run_qemu_m1.sh > logs/run_round26_merged_m1.out 2>&1
-./src/usermode_desktop/run_win32u_r3.sh > logs/run_round26_merged_r3_user32.out 2>&1
-tr -d '\r' < logs/qemu_m1_serial.log | grep -E "win32k-|agent-desktop|kernel selftest|NT10_SELFTEST|QEMU_M1_PASS"
-tr -d '\r' < logs/qemu_r3_user32_serial.log | grep -E "WIN32U_R3|PYTHON_ATTEMPT_EXIT|R3_USER32_PASS|mapped nt10_|SUMMARY"
+---
+
+## 3. ReactOS 源码对照与 REA 证据
+
+### 3.1 round28 对照 ReactOS `win32ss/user/ntuser/nonclient.c`
+
+- `UserDrawCaptionBar`（约 L965）：先画外框/`NC_DrawFrame`，再按 `SM_CYCAPTION` 画标题条，`WS_SYSMENU` 下画关闭按钮，`WS_MAXIMIZEBOX|WS_MINIMIZEBOX` 且非 `WS_EX_TOOLWINDOW` 时画最小化/最大化；`UserDrawCaptionButton`（约 L818）从右向左排布——Close 最右，Maximize 中间，Minimize 靠左，tool window 不画 min/max。
+- `GetNCHitEx`（约 L1994）：先判窗口外→`HTNOWHERE`、最小化→`HTCAPTION`、客户区→`HTCLIENT`，再判边框/标题栏和标题按钮（系统菜单/最小化/最大化/关闭）。
+- NT10 落地：`src/win32k_display.c` `disp_paint_frame()` 画 1px 边框 + 31px 白标题栏 + 从右向左 Close/Max/Min 46×30 按钮区，带应用图标、悬停/关闭红底；`src/win32k_core.c` `w32k_window_hit_test()` 按标题按钮→标题栏→客户区/边框返回真实命中码，并保留 `WS_EX_TOOLWINDOW` 不画 min/max 的规则。源码注释标明 ReactOS 参考位置。
+- round27 已落地的 ReactOS 对照继续保留：`ntuser/class.c` 的 `NtUserRegisterClassExWOW` 参数/校验（`src/win32k_syscall.c` 0x10A8）、`ntuser/defwnd.c` 的 `WM_ERASEBKGND` 类背景刷/`WM_NCHITTEST`/`WM_MOUSEACTIVATE`（`src/win32k_user.c`）、任务栏按钮生命周期清理（`src/win32k_explorer.c` `ex_sync_tasks()`）。
+
+### 3.2 Win10 外观参考与 REA 证据
+
+- 壁纸：原版 Win10 1920×1080 默认发光窗壁纸（`assets/win10_wallpaper_src.jpg`），缩放到 1280×720 作为主表面壁纸。
+- Notepad 外观：`assets/ref_notepad.png` 实测参考（309×232），标题栏约 30px、1px 蓝框、菜单栏约 21px；NT10 采用 Win10 22H2 浅色标题栏 31px 总高 + 白底内容 + 状态栏。
+- round27 REA 反编译证据保存在 `analysis/rea_round27_user32_*.json/.err`（`RegisterClassExW` cbSize=0x50 校验、`UnregisterClassW` UNICODE_STRING、`DispatchMessageW`、`BeginPaint`）；round28 视觉重做不改变 syscall 参数路径，故未新增 REA 文件。
+- 所有绘制均由 NT10 内核 Win32k/GDI 软件主表面真实渲染（非外部贴图合成），壁纸以 RGB565 嵌入内核二进制。
+
+---
+
+## 4. 构建与 QEMU 实测结果（round28 最终）
+
+环境：`/usr/bin/clang`、`lld-link`、`qemu-system-x86_64`、`/usr/share/OVMF/OVMF_CODE_4M.fd`、mtools、python3 + pefile + Pillow、`rea`（`/home/user/.npm-global/bin/rea`）。本环境当前工具链可用。
+
+### 4.1 构建产物与哈希
+
+```text
+./env/build_nt10.sh -> exit 0
+  sections: orig=33 ours=33
+  exports: orig=3091 ours=3332 (name ntoskrnl.exe vs nt10krnl.exe)
+  resources: orig=4 ours=3; debug: orig=3 ours=2
+  exception_functions: orig=35361 ours=1619
+  reloc: orig=10078 ours=10270 blocks=63/67
+  dist/nt10krnl.exe 3090576 B
 ```
 
-round26 合并后最终实测（全部 exit 0）：
+round28 最终 sha256：
 
+- `dist/nt10krnl.exe` `23d933838d19661d5e1b484961879b66ac7d1442e8f607903262fbd09782d3b6`（3090576 B）
+- `dist/nt10krnl.pdb` `ffea25f58e02ef4f1636f088dbf15f2ae8059abbed679b512c57f38c02765661`
+- `dist/BOOTX64.EFI` `52bad366b37622eca5e7413389dbf967042d41da16fec3b05ac966e1246412b9`
+- `dist/nt10krnl-esp.img` `92822bfee3732810c45b6febeb73c95049c1af4e61628c6be491f74d315e6c69`
+- `dist/usermode_desktop/nt10_win32u.dll` `393f428992bd748e039ff4c3d95138ace53804b6bf2c4f1beb8f8bd4627a730c`（1316 exports，64512 B）
+- `dist/usermode_desktop/nt10_user32.dll` `ffa6a031cecf2d399ae3d22148a61e52222da300ad3daab2aa13463f65ddc851`（83 exports，9728 B）
+- `dist/usermode_desktop/nt10_gdi32.dll` `d1280f87e723f3ad9ae33ee90040e5d1aafe46536137f33bed566cfaa2248e5b`（29 exports，2560 B）
+- `dist/usermode_desktop/r3_user32_test.pak` `71031b9a732386a9bf08a8022155e8c0f13d723935da3f382229693dcef1a8a0`（77056 B，3 模块）
+- `build/usermode_desktop/win32u_r3_test.exe` `eaa5049689908952e13218bba173ecc2099f0580e2161e00201ee0eed827f1a9`（8192 B）
+- `build/usermode_desktop/desktop_shot.exe` `23ee3fa0325787ae6aebd34f043f0ae1aab82ed55682d10aa272ca38465610a1`（2560 B）
+- `artifacts/nt10_desktop_round28f_1.png` `6161e5a763b1326a433c2767acfe07b33d6223922714250eb2e6c78cf05c9613`（73318 B）
+- `artifacts/nt10_desktop_round28f_2.png` `7a680b61b85a35eb881317efb45a1ceef0171d6930291651bae10a37c1ed5ee9`（74649 B）
+- `artifacts/nt10_desktop_round28f_3.png` `c1d2a6678653c6d4762e6e7565f897d5e5fe3260e0aba83dd1d4c7dd4eea6aec`（71583 B）
+
+`dist/SHA256SUMS.txt` 已由构建脚本刷新，首行为上述 `dist/nt10krnl.exe` 哈希（其余条目见文件）。
+
+### 4.2 QEMU 实测
+
+```text
+./env/run_qemu_m1.sh -> exit 0
+  [win32k-core] winsta/desktop/window + client metrics + show/Z-order + NC hit-test : PASS
+  [win32k-gdi] region algebra + DIB32/24 + DC fill/BitBlt + pen/brush/font + text/clip : PASS
+  [win32k-user] class/WndProc + post/get/peek/dispatch + SendMessage + timer + WM_QUIT + per-thread queue/focus/activation/paint : PASS (fail=0)
+  [win32k-gdi-draw] Bresenham line + rect + ellipse fill/frame + polygon + polyline : PASS (fail=0 first_step=0)
+  [win32k-display] 1280x720 Win10 wallpaper + Win10 caption(31px/46px btn)/frame/title/icon + Z composite : PASS
+  [win32k-input] cursor/button routing + caption NC close/minimize + WM_SYSCOMMAND + focus key/char + capture : PASS
+  [win32k-explorer] Win10 wallpaper/RecycleBin + taskbar/search/tray + StartMenu tiles + Win10 Notepad/caption + task buttons : PASS
+  [win32k-syscall] real win32u numbers dispatch (Peek/Post/GetDC/BeginPaint/SetWindowText/FindWindowEx/Rectangle/SetPixel/GetPixel) + private bridge 0x1Fxx + unhandled=1 : PASS
+  [result] kernel selftest failures=0 total_ticks=187
+  NT10_R3_SYSCALL_PASS / NT10_SELFTEST_PASS / QEMU_M1_PASS
 ```
-win32u 1316 exports / 64512B，user32 75 exports / 4096B，gdi32 29 exports / 2560B
-  user32 first: ChildWindowFromPointEx last: WindowFromPoint
-usermode desktop DLL build OK
-built build/usermode_desktop/win32u_r3_test.exe 5120 -> dist/usermode_desktop/r3_user32_test.pak 71424 (3 modules)
 
-[win32k-core] ... PASS
-[win32k-gdi] ... PASS
-[win32k-display] and other desktop selftests run via shared reactos_port_selftest / agent_selftest_desktop: fail=0
-[result] kernel selftest failures=0 total_ticks=187
-NT10_R3_SYSCALL_PASS
-NT10_SELFTEST_PASS
-QEMU_M1_PASS
+```text
+./env/build_usermode_desktop.sh -> exit 0
+  nt10_win32u.dll: exports=1316 size=64512
+  nt10_user32.dll: exports=83   size=9728
+  nt10_gdi32.dll:  exports=29   size=2560
+  usermode desktop DLL build OK
 
-[pack] mapped nt10_user32.dll @0x200000000 image=0x3000 relocs=0
-[pack] mapped nt10_gdi32.dll @0x200100000 image=0x3000 relocs=0
-[pack] mapped nt10_win32u.dll @0x200200000 image=0x11000 relocs=0
-[imports] python.exe SUMMARY: dlls=3 present=3 missing=0 | funcs=27 resolved=27 missing=0
-[result] kernel selftest failures=0 total_ticks=137
-[r3] WIN32U_R3_PASS
-[syscall] NtDisplayString (#0xDC) handled: ustr=0x7001fda0 len=30
-[syscall] NtTerminateProcess (#0x2C): ... exit_status=0, ticks_while_CPL3=1
-PYTHON_ATTEMPT_EXIT status=0
-R3_USER32_PASS
+./env/build_usermode_desktop_r3.sh -> exit 0
+  build/usermode_desktop/win32u_r3_test.exe 8192 B
+  build/usermode_desktop/desktop_shot.exe 2560 B
+  dist/usermode_desktop/r3_user32_test.pak 77056 B, modules 3
+
+./src/usermode_desktop/run_win32u_r3.sh -> exit 0
+  [r3] WIN32U_R3_PASS
+  PYTHON_ATTEMPT_EXIT status=0
+  R3_USER32_PASS
 ```
 
-构建产物（round26 合并后，`dist/nt10krnl.exe` 1222288B）：
+```text
+./src/usermode_desktop/run_desktop_shot.sh -> exit 0
+  tag=1 1280x720 pixels=921600
+  tag=2 1280x720 pixels=921600
+  tag=3 1280x720 pixels=921600
+  [r3] [shot] DESKTOP_SHOT_PASS
+  PYTHON_ATTEMPT_EXIT status=0
+  DESKTOP_SHOT_PASS
+  (runner 里 QEMU isa-debug-exit 原始退出码为 1，属于该设备约定；验收按串口标记判断)
+```
 
-- `dist/nt10krnl.exe` sha256 `dc24cebef00335559b68102cf87669dbfb65a9c6b69c0466f784f742cd63526f`
-- `dist/nt10krnl.pdb` sha256 `702d1a70d022ffa3e60efb002949eb7556e5417fcee2ec625835b8848fdbc049`
-- `dist/BOOTX64.EFI` sha256 `26d8bce5e4e2a88a88e19c94e0c722d32ba6f9ac6020f11592edd71c5c7e26b0`
-- `dist/usermode_desktop/nt10_win32u.dll` sha256 `8614f6ce5471203c7b1d8714e62ec452dcb1557ce6de4ad3fced9924e79feaf8`
-- `dist/usermode_desktop/nt10_user32.dll` sha256 `1e46dafa0d6c57e0b7c7f1d1740d4d8ac7022eedfaa0728421a48b9ed34f41ae`
-- `dist/usermode_desktop/nt10_gdi32.dll` sha256 `fbe06e8ff5da5c63fd30fd8d888e885869d95d5620dc122980aaac9e6bc477b4`
-- `dist/usermode_desktop/r3_user32_test.pak` sha256 `c2afeb3ba0e4924680f9f070812310aaae46b0f8e0e680b619fe3ea6274a0678`
-- `build/usermode_desktop/win32u_r3_test.exe` sha256 `2af41627acbad557c2b1a7a7ffc8b997fe30eb8868d625fb5dbc704e9ae1f946`
+### 4.3 最终截图内容（`artifacts/nt10_desktop_round28f_*.png`，均由内核主表面逐像素导出）
 
-（round25 旧内核 `b7d0013549573e328e5ccdb6af76292f8ae98718f70c0bea436cc86276eb5f31` 已被 round26 合并后产物替代；round24 旧内核 `f853b0c5977639adbd1d4fc07045a926dbc7febcd1ae0cc7e0ab42ee9ca46961`。）
-
----
-
-## 4. REA 逆向证据与 Edge 探针结论
-
-### 4.1 原版 win32u（round23 依据）
-
-- `analysis/rea_win32u_analyze.json`（**注意：实际内容是 REA 的 YAML 风格文本，不是标准 JSON**）：`subject.sha256: 0085c18154a0f16d65c52f87e563a2ca6c91db45b7b261c9377d56235920cd27`，`architecture: x86_64`，`segment_count: 8`，`procedure_count: 1319`，`string_count: 1345`；stderr/耗时见 `analysis/rea_win32u_analyze.err`。
-- `analysis/win32u_syscall_map.csv`：1316 条真实 win32u syscall 号映射（`0x1000` `NtUserGetThreadState` … `0x1523` `NtUserSetWindowLongPtr`），是 `win32k_syscall.c` 真实编号路由和 `nt10_win32u.dll` stub 生成的同一份依据。原版文件位于 `extract/win10_19045/System32/win32u.dll` 与交接包 `.../rea_original/desktop/`。
-
-### 4.2 round24 Edge 探针实验（`env/make_edge_pak.py` / `env/run_qemu_edge.sh`）
-
-- 在 paks 的 `USER32.dll` 之后加入 `win32u.dll`（`dist/usermode_desktop/nt10_win32u.dll`）与 `GDI32.dll`（`extract/win10_19045/System32/gdi32.dll`），重建 `build/compat/edge_modules.pak`（16208864B，28 modules），运行 `./env/run_qemu_edge.sh > logs/run_round23_edge.out`（串口 `logs/qemu_edge_serial.log`，旧日志备份 `logs/qemu_edge_serial_round22.log`）。
-- 结果：USER32 侧 dlls=41 present=41 missing=0、funcs=984 resolved=984 missing=0；win32u.dll 映射 @0x200b00000、GDI32.dll @0x200c00000，GDI32 201/201 解析。**崩溃偏移完全不变**（`msedge_elf` 基址 0x201300000，rip=0x201590b34，即 RVA 0x290b34 的 int3），崩溃前没有任何 `nr=0x1xxx` 真实 win32u 系统调用。结论：**缺 win32u/GDI32 导入不是崩溃原因**。
-- **round26 合并说明**：用户告知 OOM 已由其他 agent 修复；远端 `c18cf190` 提交“47-bit user address space + large MEM_RESERVE (fix Edge PartitionAlloc vector=13 OOM trap)”已修改共享 `src/mm.c`/`src/syscall.c`/`src/nt10krnl.c` 并进入合并结果。合并时 `logs/qemu_edge_serial.log` 保留远端版本（其日志末尾仍是 `PYTHON_ATTEMPT_EXIT status=13`，说明 Edge 尚未完整跑通）；本 Agent 未改共享文件，也未把 Edge 探针跑通列为 round26 验收项。
-
-### 4.3 `msedge_elf +0x290b34` 根因（REA + 静态反汇编）
-
-样本：`compat/tools/edge/extracted/msedge_elf.dll`，sha256 `d438da1ab7e8509fbfb98d00dc43031a7ccc10832b788303342bb0808723fc74`。
-
-1. `rea decompile compat/tools/edge/extracted/msedge_elf.dll 0x1800eb050 --format json`（rc=0）输出 `analysis/rea_edge_eb050.json`（5375B，`.err` 0B，旧 `analysis/rea_edge_fastfail.json/.err` 为空未产出）：`FUN_1800eb050` 只是转调 `FUN_1800eb080(0,param_1,param_2,0,param_3,param_4,param_5)` 的包装。
-2. 崩溃调用链（RVA）：`0xeb050 → 0xeb080 → 0xeb160 → 0xeae70(operator new 式分配) → 0xeae00(调 KERNEL32!VirtualAlloc) → 0x1e1f97/0x1e1e29 → 0x290ac0 → 0x1c31fd → 0x290b20 → int3 @0x290b34`。
-3. **关键点**：`0xeae70` 在 `0xeae00` 返回 NULL 后，于 `0xeaea1` 调 `KERNEL32!GetLastError`，`0xeaea7` 用 `xchg dword ptr [rip+0x29ae53], eax` 把它写入 RVA `0x385d00`（BSS dword，运行时为 `8`）；`0x2985a0` 就是 `mov eax,dword ptr [rip+0xed75a]; ret`（读该全局，唯一调用者 `0x290ad5`）。
-4. `0x290ac0`：先设 `[rsp+0x2c]=0x41`，拼 `"error"` 字符串，调 `0x2985a0` 得 esi；若 `esi==0x5af`（1455=ERROR_COMMITMENT_LIMIT）跳 `0x1c320f`，否则走 `0x1c31fd`；`0x1c31fd` 判断 `esi==8`（ERROR_NOT_ENOUGH_MEMORY）成立 → `call 0x290b20`；`0x290b20` 设 `code=0x36` 后 `call 0x9c290`（单字节 `ret`）并执行 `int3`，即崩溃点 `0x290b34`。`0x298500`/`0x298520`/`0x2985a0` 均为同一组 OOM 辅助函数。
-5. `0xeae00` 对失败处理：`VirtualAlloc` 返回 NULL 后 `0x1e1e29` 再取 LastError，若属于 `{0x5af,0x5b0,0x5b1,0x27b,8}` 则 `call 0x298500`、`Sleep(50)`、`dec r15d` 重试（`r15d=0x19` 即 25 次），最终返回 0 → `0xeb160`/`0xeb080` 再失败 → OOM handler。
-6. **syscall 日志对应**：`logs/qemu_edge_serial.log` 在 stage=29 末尾连续出现 **6 条 `[sys-trace] nr=0x18 stage=29`，但没有任何对应的 `[syscall] NtAllocateVirtualMemory ...` 行**，紧接着就是 `NT10_USER_EXCEPTION vector=13 err=0x32 rip=0x201590b34`，栈中可见 `rsi=8`、`"error"` 字符串（`0x202020726f727265`）、返回点 `0x1c320f`、`0xeb079`、`0x1c319f`。
-   - 共享 `src/syscall.c` 的 `sys_allocate_virtual_memory` 只在成功或 commit 失败时 `kprintf`；`aligned_size > 0x10000000ULL`（256MB）直接 `return STATUS_NO_MEMORY` **不打印**（L321）；`vmm_user_reserve(hint=0, size)` 只在 `0x50000000..0x5F000000`（240MB）范围内找空位，超出即返回 0（`src/mm.c` L341-371）；`vmm_user_alloc_pages` 也限制 `pages <= 0x10000`（256MB）、用户区上限 `0x5F000000`（L430-463）。
-   - 因此高度吻合：Edge/Chromium 初始化申请大块虚拟地址保留（或大块 `VirtualAlloc`）→ NT10 直接返回 `STATUS_NO_MEMORY` → KernelBase 设 LastError=8 → `operator new` 记录 8 → OOM handler 打印 "error" 并走 `int3` fastfail。**实际请求 size 尚未直接打印确认**（需要 `syscall.c` 失败分支加一行参数日志或调高上限后复测；这属于共享内存/系统调用子系统，不在本 Agent 可写范围）。
-   - 另：抓到的是 `vector=13 err=0x32` 而不是 `vector=3`，是因为共享 `src/arch.c` 的 IDT 所有向量 `type_attr=0x8E`（DPL0），ring3 执行 `int3` 被门权限拦截成 #GP；这是**次生现象/共享侧缺口**，不是 OOM 触发原因，但后续若 Edge 正常走到用户态断点仍会暴露，需内核侧把 3 号门设为 DPL3。
-
-**建议内核/共享侧修法（本轮未改）**：在 `src/syscall.c`/`src/mm.c` 放开大额 `MEM_RESERVE`（如允许保留区跨 64 位用户 VA、不按 240MB 窗口限制、不要求预留即映射物理页；`MAX_USER_RESV` 128 槽也需视需要扩容），并在 `sys_allocate_virtual_memory` 所有 `return NT_STATUS_NO_MEMORY` 前打印 `base/size/alloc_type/protect/失败点`；修完后再跑 `./env/run_qemu_edge.sh` 观察 Edge 是否继续前进到真实 win32u 调用。
+- **`nt10_desktop_round28f_1.png`（桌面 + Notepad）**：真实 Win10 蓝色发光窗壁纸、左上 Recycle Bin 图标与白字阴影标签；中央 `Untitled - Notepad` 窗口，1px 活动蓝框、白色 31px 标题栏、Notepad 图标、最小化/最大化/关闭 46px 细线按钮；菜单栏 File/Edit/Format/View/Help + 分隔线；白色客户区四行示例文字（含 `Windows 10 shell: hero wallpaper, dark taskbar, Start tiles and light Notepad.`）及行尾竖线光标；右侧滚动条；底部状态栏 `Ln 1, Col 1`、`100%`、`Windows (CRLF)`、`UTF-8` 完整显示。底部任务栏：Windows logo Start、搜索框（放大镜 + `Type here to search`）、Task View、固定 Edge/File Explorer/Microsoft Store/Mail 图标、活动 Notepad 任务按钮（蓝底线）、托盘 chevron/网络地球/音量/ENG/两行时钟 `9:00 AM` 与 `1/2/2027`/通知气泡；鼠标箭头位于客户区 (620,300) 附近。
+- **`nt10_desktop_round28f_2.png`（Start 菜单打开）**：同一壁纸与 Notepad 窗口，左下 Win10 深色 Start 菜单 `(0,80,560×600)` 打开：左侧汉堡 + 用户/文档/图片/设置/电源图标栏；应用列表 Recently added（File Explorer/Settings/Terminal/Notepad）+ All apps 列表（Calculator/Calendar/Camera/Groove Music/Mail/Microsoft Edge/Microsoft Store/Movies & TV/OneNote/Paint/Photos 等）；右侧磁贴分组 Life at a glance / Play / Explore，含 Edge/Mail/Calendar、File Explorer/Settings/Notepad、Store/Photos/Calculator、Xbox/Groove Music/Movies & TV、Weather/OneNote/Paint 3D 的彩色磁贴与矢量图标；鼠标在 Start 按钮上（悬停高亮）；Notepad 在菜单右侧露出长文本与状态栏 `Windows (CRLF)`/`UTF-8`。
+- **`nt10_desktop_round28f_3.png`（File Explorer 窗口）**：壁纸 + 前台 `File Explorer` 窗口 `(180,110,720×480)`：黄色文件夹应用图标、白标题栏、最小化/最大化/关闭细线按钮；Ribbon 标签行 `File`（蓝底选中）/`Home`/`Share`/`View`；地址栏 `> This PC > Local Disk (C:)`；左侧导航 `Quick access`（选中浅蓝）/Desktop/Downloads/Documents/This PC/Network；文件列表 `Local Disk (C:)`（浅蓝选中）/System Reserved/Users/Windows；Notepad 已最小化；任务栏 Notepad 任务按钮非活动（深色、无蓝线），File Explorer 任务按钮活动（`0x3c3c3c` + 底部 2px 蓝线），鼠标在文件列表附近。
 
 ---
 
-## 5. Win32k 私有桥 ABI v1（合并点）
+## 5. 用户态 DLL 交付物（round28 最新）
 
-- 调度签名：`u64 win32k_syscall_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a6)`；入口开关 `win32k_syscall_install(bool)`。
-- **共享侧现状已核实（round25 ring3 实测确认）**：
-  - `src/arch.S` 的 `nt10_syscall_entry` 已经从用户栈 `0x28(%r11)`/`0x30(%r11)` 读取第 5/6 参数并放到内核 C 栈 `0x28/0x30` 槽，再 `call KiSystemService`；**a5/a6 不再缺失**。
-  - `src/syscall.c` `KiSystemService` 开头：`if (nr >= 0x1000 && nr < 0x2000) return reactos_desktop_syscall(nr, a1..a6);`；当 `win32k_syscall_install(1)` 已装时由 `reactos_desktop.c` 的 opt-in 钩子转 `win32k_syscall_dispatch`。round25 ring3 探针已从用户态真正发出 `0x10ae/0x14fc/0x1022/0x1058` 并正确返回（`[sys-trace] nr=...` + `WIN32U_R3_PASS`），证明该路径在 ring3 生效。本 Agent 未改这些共享文件。
-- 真实 win32u 编号 `0x1000..0x1523` 覆盖常用 USER/GDI 调用（Peek/GetMessage/PostMessage/MessageCall/DispatchMessage/TranslateMessage/WaitMessage、GetDC/GetWindowDC/BeginPaint/EndPaint/ShowWindow/DestroyWindow/SetWindowPos/MoveWindow/SetFocus/SetActiveWindow/GetForegroundWindow/SetCapture/SetTimer/GetKeyState/GetAsyncKeyState/GetCursorInfo/SendInput/SystemParametersInfo/FindWindowEx/GetWindowText/GetClassName/GetAncestor/SetWindowLong/桌面相关 SetWindowText/SetParent/WindowFromPoint/ChildWindowFromPointEx/PaintDesktop/GetProcessWindowStation/GetCursor/GetClipboardSequenceNumber/GetKeyboardLayoutList/**GetSystemMenu 0x1060/GetDoubleClickTime 0x10ae/GetUpdateRect 0x1053**、GDI Rectangle/CreateSolidBrush/CreatePen/CreateCompatibleDC/CreateCompatibleBitmap/CreateBitmap/CreateDIBSection/DeleteObject/BitBlt/SetPixel/GetPixel/Rectangle/GetCharSet …）；未列出的真实编号返回 `STATUS_NOT_IMPLEMENTED` 并计入 `unhandled_count()`。
-- **私有 GDI 桥 `0x1F00..0x1F1F`**：`0x1F00 SetTextColor`、`0x1F01 SetBkColor`、`0x1F02 SetBkMode`、`0x1F03 SetTextAlign`、`0x1F04 CreateFont`、`0x1F05 GetStockObject`、`0x1F06 SelectObject`、`0x1F08 ExtTextOutW`、`0x1F09 GetTextExtentWide`、`0x1F0A GetTextMetrics`、`0x1F0B SetClipRect`、`0x1F0C ResetClip`、`0x1F0D GetPixel`、`0x1F10 BitBlt`（打包参数）。
-- **私有 USER 桥 `0x1F20..0x1F39`**：`0x1F20 GetWindowRect`、0x1F21 GetClientRect、0x1F22 SetWindowTextW、0x1F23 GetWindowTextW、0x1F24 GetClassNameW、0x1F25 IsWindow、0x1F26 GetWindowThreadProcessId、0x1F27 GetCursorPos、0x1F28 GetCapture、0x1F29 ReleaseCapture、0x1F2A GetFocus、0x1F2B GetActiveWindow、0x1F2C GetDesktopWindow、0x1F2D GetShellWindow、0x1F2E SetWindowPosEx、0x1F2F EnableWindow、0x1F30 IsWindowVisible、0x1F31 UpdateWindow、0x1F32 GetWindowLongPtr、0x1F34 GetWindowTextLengthW、0x1F36 SendMessageW、0x1F37 WindowFromPoint（packed x|y<<32）、0x1F38 ChildWindowFromPointEx（packed POINT + flags）、**0x1F39 GetSystemMenu**。
-- **已知缺口**：
-  1. 桥 v1 直接解引用用户指针，**尚未做 ProbeForRead/ProbeForWrite 用户地址校验**（内核自测直接调 dispatch；round25 ring3 探针只用了小 `.data` 与栈指针，未覆盖恶意/越界指针）。
-  2. 未实现的真实 win32u 编号返回 `STATUS_NOT_IMPLEMENTED`；显示配置类（如 0x1404）未实现（selftest 验证 unhandled 计数 +1）。
-  3. `win32k_syscall.c` 只覆盖桌面常用子集，不是全部 1316 个 win32u API；round26 已补上私有 `0x1F3A CreateWindowExW`（打包描述符）并由 ring3 端到端实测窗口创建/消息循环/GDI 绘制/主表面像素回读。
-
----
-
-## 6. 用户态 DLL 交付物与 ring3 探针（round26 最新）
-
-`./env/build_usermode_desktop.sh` 已执行成功（`usermode desktop DLL build OK`），产物在 `dist/usermode_desktop/`（同时生成 `.lib`）：
+`./env/build_usermode_desktop.sh` 产物位于 `dist/usermode_desktop/`（同时生成 `.lib`）：
 
 | 文件 | 导出数 | 大小 | 说明 |
 |---|---|---|---|
-| `nt10_win32u.dll` | 1316 | 64512 bytes | 每个导出为机器码 `49 89 ca b8 <nr32> 00 00 00 0f 05 c3`（`mov %rcx,%r10; mov $nr,%eax; syscall; ret`），导出名与编号来自 `analysis/win32u_syscall_map.csv`；PE32+ x64。 |
-| `nt10_user32.dll` | **75** | 4096 bytes | bridge v1 子集，直接 syscall 到真实 win32u 编号或私有 `0x1Fxx`；round26 新增自定义 `CreateWindowExW` thunk（栈打包 96 字节描述符 → `0x1F3A`）；首导出 `ChildWindowFromPointEx`、末导出 `WindowFromPoint`。 |
-| `nt10_gdi32.dll` | 29 | 2560 bytes | bridge v1 子集（BitBlt..SetTextColor），首 `BitBlt`、末 `SetTextColor`。 |
-| `r3_user32_test.pak` | **3 模块** | 71424 bytes | NT10PK01 包，模块顺序 `nt10_user32.dll`、`nt10_gdi32.dll`、`nt10_win32u.dll`，供 ring3 探针作为 `\compat\modules.pak` 加载。 |
+| `nt10_win32u.dll` | 1316 | 64512 B | 每个导出为 `mov %rcx,%r10; mov $nr,%eax; syscall; ret` 机器码 stub；导出名/编号来自 `analysis/win32u_syscall_map.csv`。 |
+| `nt10_user32.dll` | 83 | 9728 B | bridge v1 子集 + freestanding C 扩展：类注册/查询/注销、`CreateWindowExW` 96B 描述符、ring3 WNDPROC 回调的 `DispatchMessageW`/`SendMessageW`/`DefWindowProcW`/`DestroyWindow`/`UpdateWindow`/`GetWindowLongPtrW`/`SetWindowLongPtrW`，以及 `BeginPaint`/`EndPaint` 等；另含截图探针辅助 `R3DesktopShowcase`/`R3DesktopSnapshot`（NT10 私有扩展，仅 `desktop_shot.exe` 使用）。首导出 `BeginPaint`，末导出 `WindowFromPoint`。 |
+| `nt10_gdi32.dll` | 29 | 2560 B | bridge v1 子集（BitBlt..SetTextColor）。 |
+| `r3_user32_test.pak` | 3 模块 | 77056 B | NT10PK01 包，模块顺序 `nt10_user32.dll`、`nt10_gdi32.dll`、`nt10_win32u.dll`，供 ring3 回归与截图探针作为 `\compat\modules.pak` 加载。 |
 
-三份 DLL 均已用 pefile 校验 PE32+ 结构与导出名/数量；round26 ring3 端到端测试 `build/usermode_desktop/win32u_r3_test.exe`（5120B，链接 `nt10_user32.lib`/`nt10_gdi32.lib`/`nt10_win32u.lib`，基址 0x180000000）被 UEFI/内核启动链当作 `\compat\python.exe` 映射并绑定导入（`python.exe SUMMARY: dlls=3 present=3 missing=0 | funcs=27 resolved=27 missing=0`），**三份 DLL 均在 ring3 实际加载并执行**，完成真实窗口创建、消息循环（Post/Get/Peek/Translate/Dispatch）、GDI 绘制（画刷/矩形/SetPixel/GetPixel/PaintDesktop 主表面像素校验）与销毁，输出 `WIN32U_R3_PASS` / `R3_USER32_PASS`（exit status 0）。
+三个 DLL 均经 pefile 校验 PE32+ 结构与导出名/数量；`win32u_r3_test.exe`（8192 B）与 `desktop_shot.exe`（2560 B）均为无 CRT freestanding PE64，链接三份 `.lib`，实际在 ring3 加载并执行三份 DLL。
+
+---
+
+## 6. 历史轮次摘要（保留接手上下文）
+
+### round27（本次工作区基线，未单独 commit）
+
+- ring3 真实 WNDPROC 回调端到端：`nt10_user32.dll` 新增 `user32_extra.c` + `user32_syscall_asm.S`（类表 32 槽 + hwnd→proc 64 槽），`CreateWindowExW` 回调 `WM_CREATE`/`WM_SHOWWINDOW`/`WM_SIZE`，`DispatchMessageW`/`SendMessageW` 回调 ring3 WndProc，`UpdateWindow→WM_PAINT→BeginPaint→GDI→EndPaint` 校验主表面像素。
+- 按 ReactOS `ntuser/class.c` 对齐 `NtUserRegisterClassExWOW(0x10A8)` 真实参数/校验与 `UnregisterClassW(0x10B3)`；按 `defwnd.c` 补 `WM_ERASEBKGND` 类背景刷、`WM_NCHITTEST` 真实命中码、`WM_MOUSEACTIVATE` 返回值；`ex_sync_tasks()` 清理失效任务按钮。
+- 首次新增 `win32k_display_dump_serial(tag)` 串口 RLE 截图链路与 `desktop_shot.exe`/`run_desktop_shot.sh`（两幅 round27 截图，旧视觉已被用户否决）。
+
+### round26（已推送 GitHub `cyril-nt10`，commit `f92a3cb3`）
+
+- 合并远端 `c18cf190`（其他 agent 的 47-bit 用户地址空间/大块 MEM_RESERVE 修复）与 `4ddbb126`（AFD 端点层），解决 9 个冲突；保留本地 `win32k_display.c` 完整实现、`win32k_core.c` 本地 `w32k_window_set_style`/`w32k_destroy_window` 并接纳远端窗口矩形转调；共享 `mm.c`/`syscall.c`/`nt10krnl.c` 用远端新版本。
+- `nt10_user32.dll` 自定义 `CreateWindowExW` 96B 描述符 → `0x1F3A`；`win32u_r3_test.c` 跑通 ring3 窗口/消息循环/GDI 主表面回读。
+
+### round25
+
+- `win32k_input.c` 增加 `ShowCursor` 计数 `g_show_count` 与 `win32k_input_show_cursor`；`win32k_display.c` 增加 12×19 软件光标 sprite 并叠到主表面；`win32k_syscall.c` 补 `GetUpdateRect(0x1053)`、`GetSystemMenu(0x1060)`、`GetDoubleClickTime(0x10ae)`、`GetCursorInfo(0x13ff)` flags、`ShowCursor(0x14fc)`。
+
+### round23–24（桌面基础）
+
+- `win32k_core.c`：128 窗口 winsta/desktop/window、客户区坐标、show/Z 序、NC hit-test、WindowFromPoint/ChildWindowFromPointEx。
+- `win32k_gdi.c`/`win32k_gdi_draw.c`/`desktop_font12.c`：RGN/BMP/DC/PEN/BRUSH/FONT 对象、DIB 连续物理页分配、线段/矩形/椭圆/多边形/折线、16×16 1bpp 95 字形点阵。
+- `win32k_display.c`：1280×720 32bpp 主表面 + 每窗口 DIB 表面、Z 序合成（round28 改为真实壁纸 + Win10 标题栏）。
+- `win32k_input.c`：鼠标/键盘注入、NC 按钮 → `WM_SYSCOMMAND`、客户区聚焦、Alt 系统键、WM_CHAR、capture。
+- `win32k_explorer.c`：内核内嵌外壳（round28 重做为 Win10 22H2 桌面/任务栏/Start 菜单/Notepad/File Explorer/Settings/Terminal）。
+- `win32k_syscall.c`：真实 win32u 编号 `0x1000..0x1523` 桌面常用子集 + 私有桥 `0x1F00..0x1F3F`；`win32k_syscall_install` opt-in 钩子接入共享 `reactos_desktop_syscall`。
 
 ---
 
 ## 7. 未完成 / 诚实边界（下一轮优先）
 
-1. **ring3 端到端边界已在 round26 补完**：窗口创建/消息循环/GDI 绘制与 `nt10_user32.dll`/`nt10_gdi32.dll`/`nt10_win32u.dll` 三 DLL ring3 实际执行均已由 `run_win32u_r3.sh` 实测 PASS。仍可继续扩展的覆盖面：注册真实 WNDCLASS/WndProc 回调（当前 CreateWindowExW 走默认 WndProc）、BeginPaint/EndPaint 在 ring3 的完整绘制流程、ShowCursor/GetSystemMenu/FindWindowExW 等更多真实编号由 ring3 调用。
-2. **Edge 探针**：OOM 根因已定位并已由其他 agent 在远端提交 `c18cf190` 修复（47-bit 用户地址空间 + large MEM_RESERVE），已随本轮合并进入内核；合并后未重跑 Edge，保留远端日志（末尾 `PYTHON_ATTEMPT_EXIT status=13`，Edge 尚未完整进入真实 win32u 调用链）。另外 `src/arch.c` IDT 全 DPL0 会让 ring3 `int3` 变成 vector=13（次生问题），需内核侧处理，不属本 Agent 范围。
-3. **Win32k 仍属软件级/子集实现**：没有真实内核态到用户态桌面窗口管理器进程（winsta 服务）的完整架构；未实现完整 Win10 win32u 全部 1316 个调用；显示为 CPU 软件合成、无真实显示驱动/GPU；光标为 12×19 固定箭头 sprite（非系统 `.cur` 资源、无热点/删除/动态加载）；Explorer 为内核内嵌外壳，不是独立 `explorer.exe` 进程。
-4. **git 状态**：本轮按用户“继续完善…然后提交至github”授权，已在本地完成 round23-26 checkpoint 提交、合并 `origin/cyril-nt10` 并推送 `cyril-nt10`；`nt10/compat`、`nt10/extract` 为指向其他会话主线的符号链接，保持未跟踪、不提交；共享文件 `src/mm.c`/`src/syscall.c`/`src/nt10krnl.c`/`src/reactos_port_selftest.c`/`env/build_nt10.sh` 采用远端新版本，未手工回退。
+1. **视觉还原不是像素级 Win10**：本轮已贴近 Win10 22H2 桌面/任务栏/Start/Notepad/File Explorer 外观，但仍是内核内自绘矢量/点阵风格——界面字体只有内嵌 16×16 1bpp 点阵字体（非 Segoe UI ClearType），Start 磁贴/应用列表图标为简化矢量，缺少亚克力/Acrylic 与动画过渡、最近文档/搜索联想、跳转列表/窗口缩略图预览、通知面板、真实 DPI 缩放、光标主题、Segoe 图标字体等；File Explorer 是静态演示列表，无真实文件枚举。继续提升可优先接入真实 TTF/Segoe UI 或更完整的图标位图。
+2. **ring3 WNDPROC 是 ring3 DLL 表驱动的回调，不是内核态直接调用用户过程**：`NtUserRegisterClassExWOW` 在核内只保存类元数据并把内核类过程登记为 `w32k_def_window_proc`，ring3 `WndProc` 存在 `nt10_user32.dll` 的 32 槽类表/64 槽 hwnd→proc 表里；跨进程/跨模块类表不共享，也没有 Windows 的 win32k 服务端用户过程调用/异常展开路径。下一步可补类表跨模块/共享句柄语义、`WNDPROC` 抛异常/WM_CREATE 返回 0 销毁等完整语义。
+3. **Explorer 仍是内核内嵌演示外壳**，不是独立 `explorer.exe` 进程；窗口、任务栏、开始菜单、Notepad/File Explorer 都跑在内核。截图是真实内核 `win32k_display_composite` 软件主表面，但**不是 QEMU 真实显示驱动/GPU 输出**：当前 QEMU 仍 `-display none`，截图通过串口 hex RLE 导出主表面再离线转 PNG。下一步若接 framebuffer/真实显示驱动可改为直接读前端 framebuffer。
+4. **Win32k 仅覆盖桌面常用子集**：真实 win32u 1316 个导出中很多返回 `STATUS_NOT_IMPLEMENTED`；`win32k_syscall.c` 私有桥仍直接解引用用户指针，**未做 ProbeForRead/ProbeForWrite 地址校验**；私有 `0x1F3B/0x1F3C` 与 user32 的 `R3DesktopShowcase`/`R3DesktopSnapshot` 是 NT10 测试辅助，不是 Win32 标准 API。
+5. **ReactOS 对齐本轮完成**：`nonclient.c` 标题按钮顺序/标题命中布局；`class.c` 类注册真实签名/校验、任务栏按钮生命周期、`DefWindowProc` 的 `WM_ERASEBKGND` 类背景刷填充与 `WM_NCHITTEST` 命中码。仍未补的 `defwnd.c` 语义包括 `WM_SYSCOMMAND` 完整系统菜单分支、`WM_NCLBUTTONDOWN` 移动/缩放循环、`WM_PRINT`/图标绘制、`WM_SYSCOLORCHANGE` 重绘广播等；`nonclient.c` 仅实现固定 Win10 46×30 按钮度量，未接完整 `SM_CX*`/toolwindow 小标题栏变体、未实现非客户区完整鼠标跟踪/按下态，可继续按 ReactOS 对应源码补。
+6. **Edge 探针**：OOM 根因已由其他 agent 在远端 `c18cf190` 修复并随 round26 合入，本轮未重跑 Edge；远端保留的 `logs/qemu_edge_serial.log` 尾部仍为 `PYTHON_ATTEMPT_EXIT status=13`（Edge 尚未完整进入真实 win32u 调用链）。共享 `src/arch.c` IDT 全 DPL0 导致 ring3 `int3` 变 vector=13 的次生问题属共享内核范围，本 Agent 未改。
+7. **Git 状态**：round27 + round28 工作区改动（源码、dist、logs、analysis、artifacts、assets、docs）均未 commit/push；`nt10/compat`、`nt10/extract` 为外部 symlink 未跟踪。按用户对外写审批偏好，本轮没有擅自推送 GitHub；待用户明确授权后按第 8 节命令提交并直推 GitHub `https://github.com/Cyril-caibao/cyril-nt10.git` 的 `cyril-nt10:cyril-nt10`（本地 `origin` 指向 `/home/user/Doubao/chats/38462684163848450/cyril-nt10` 且其 checkout `cyril-nt10` 停在 `c18cf190`，直接 `git push origin` 会被拒；`git ls-remote` 已确认 GitHub `cyril-nt10` 当前为 `f92a3cb3`，本地分支领先）。
 
 ---
 
-## 8. 复现/回归清单（接手先做）
+## 8. 复现 / 回归命令
 
 ```bash
 cd /home/user/Doubao/chats/38463205363599362/nt10/nt10
 [ -x /usr/bin/clang ] || ./env/setup_env.sh
-./env/build_usermode_desktop.sh > logs/build_usermode_round26.log 2>&1
-./env/build_usermode_desktop_r3.sh
-./env/build_nt10.sh > logs/build_round26_merged.log 2>&1 && ./env/run_qemu_m1.sh > logs/run_round26_merged_m1.out 2>&1; echo $?
+
+# 1) 用户态 DLL + ring3 端到端探针 + desktop shot 探针
+./env/build_usermode_desktop.sh > logs/build_usermode_round28.log 2>&1
+./env/build_usermode_desktop_r3.sh > logs/build_usermode_r3_round28.log 2>&1
+
+# 2) 内核构建 + M1 selftest
+./env/build_nt10.sh > logs/build_round28_h.log 2>&1
+./env/run_qemu_m1.sh > logs/run_round28_m1_h.out 2>&1; echo $?
 tr -d '\r' < logs/qemu_m1_serial.log | grep -E "win32k-|agent-desktop|kernel selftest|NT10_SELFTEST|QEMU_M1_PASS"
-sha256sum dist/nt10krnl.exe   # 期望 dc24cebef00335559b68102cf87669dbfb65a9c6b69c0466f784f742cd63526f（round26 合并后）
-./src/usermode_desktop/run_win32u_r3.sh > logs/run_round26_merged_r3_user32.out 2>&1; echo $?   # 期望 0 + WIN32U_R3_PASS + R3_USER32_PASS
-./env/make_edge_pak.py && ./env/run_qemu_edge.sh > logs/run_round23_edge.out 2>&1   # Edge 探针（round26 未重跑，远端 OOM 修复已进内核）
+
+# 3) ring3 回归（三份 DLL 实际加载执行 + WNDPROC/WM_PAINT）
+./src/usermode_desktop/run_win32u_r3.sh > logs/run_round28_r3_user32_final.out 2>&1; echo $?
+tr -d '\r' < logs/qemu_r3_user32_serial.log | grep -E "mapped nt10_|SUMMARY|WIN32U_R3_PASS|PYTHON_ATTEMPT_EXIT|R3_USER32_PASS"
+
+# 4) 桌面三幅截图导出
+./src/usermode_desktop/run_desktop_shot.sh > logs/run_round28_desktop_shot_h.out 2>&1; echo $?
+python3 src/usermode_desktop/snap_to_png.py logs/qemu_desktop_shot_serial.log artifacts/nt10_desktop_round28f
+sha256sum dist/nt10krnl.exe artifacts/nt10_desktop_round28f_*.png
+```
+
+待用户批准后的本地提交 / 推送计划（尚未执行）：
+
+```bash
+cd /home/user/Doubao/chats/38463205363599362/nt10
+git add -A -- . \
+  ':(exclude)nt10/compat' ':(exclude)nt10/extract' \
+  ':(exclude)nt10/logs/qemu_*_serial.log' ':(exclude)nt10/build'
+# 审核 git status 与 diff 后：
+git commit -m "NT10 desktop round27-28: ReactOS-aligned WNDPROC/DefWindowProc, Win10 22H2 wallpaper/taskbar/Start/Notepad/File Explorer visuals and 3-shot showcase"
+git push https://github.com/Cyril-caibao/cyril-nt10.git cyril-nt10:cyril-nt10
 ```
 
 接手优先顺序建议：
-1. 读本文件与 `HANDOFF_AGENT_DESKTOP_USER_CN.md`（round22 原交接）；
-2. round26 已完成 ring3 窗口/消息/GDI 端到端三 DLL 实测，后续继续扩展真实 WNDCLASS/WndProc 回调、BeginPaint/EndPaint ring3 流程与更多真实 win32u 编号；
-3. 继续用 REA 对原版 `win32kfull.sys`/`user32.dll`/`gdi32.dll` 真实函数补全未实现 win32u 编号与 GDI/字体/光标资源能力；
-4. 共享内存/OOM 修复已由其他 agent 合并；如需验证 Edge，先重跑 `serve_edge_pak` 后跑 `./env/run_qemu_edge.sh` 并检查是否越过原 fastfail。
+
+1. 先读本文件与 `HANDOFF_AGENT_DESKTOP_USER_CN.md`（round22 原交接）；round28 最终截图已生成，可直接用 `artifacts/nt10_desktop_round28f_1.png`/`_2.png`/`_3.png` 交付用户。
+2. 若用户批准 GitHub 写入，按第 8 节计划提交并直推 GitHub `cyril-nt10:cyril-nt10`；**不要把 round27 旧视觉截图当最终交付**。
+3. 继续提升视觉/内核方向：真实 TTF/Segoe UI 渲染、完整非客户区鼠标按下态与 `WM_SYSCOMMAND` 系统菜单、framebuffer 真实显示输出、独立 ring3 `explorer.exe`/窗口缩略图；继续用 REA 反编译原版 `win32kfull.sys`/`user32.dll`/`gdi32.dll` 补未实现 win32u 编号与 GDI 字体/光标资源。

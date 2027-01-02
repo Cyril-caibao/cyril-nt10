@@ -63,6 +63,14 @@ extern u64 w32k_create_winsta(const char *name);
 
 /* ---- user ---- */
 extern int w32k_register_class(const char *name, void *proc);
+extern int w32k_register_class_ex(const char *name, void *proc, u32 style,
+                                  u64 hinstance, u64 hicon, u64 hcursor,
+                                  u64 hbr_background, const char *menu, u64 hicon_sm);
+extern int w32k_class_query(const char *name, u32 *style, u64 *hinstance, u64 *hicon,
+                            u64 *hcursor, u64 *hbr_background, char *menu, u32 menucap,
+                            u64 *hicon_sm);
+extern int w32k_unregister_class(const char *name);
+extern i64 w32k_def_window_proc(u64 hwnd, u32 msg, u64 wparam, i64 lparam);
 extern u64 w32k_user_create_window(u64 desktop, u64 parent, const char *cls, const char *title,
                                    u32 style, u32 exstyle, i32 x, i32 y, i32 w, i32 h,
                                    u32 tid, u32 pid);
@@ -101,7 +109,10 @@ extern int win32k_display_init(void);
 extern int win32k_display_composite(void);
 extern u64 win32k_display_primary_dc(void);
 extern u64 win32k_display_window_dc(u64 hwnd);
+extern u32 win32k_display_window_pixel(u64 hwnd, i32 x, i32 y);
 extern u32 win32k_display_pixel(i32 x, i32 y);
+extern u32 win32k_display_wallpaper_pixel(i32 x, i32 y);
+extern int win32k_display_dump_serial(u32 tag);
 
 /* ---- input ---- */
 extern void win32k_input_init(void);
@@ -122,6 +133,7 @@ extern u64 win32k_input_set_capture(u64 hwnd);
 /* ---- explorer ---- */
 extern int explorer_init(void);
 extern int explorer_refresh(void);
+extern int explorer_showcase(u32 mode);
 extern u64 explorer_hwnd_progman(void);
 extern u64 explorer_hwnd_notepad(void);
 
@@ -145,6 +157,8 @@ extern int gdi_dc_ellipse(u64 hdc, i32 l, i32 t, i32 r, i32 b);
 extern int gdi_dc_move_to_ex(u64 hdc, i32 x, i32 y, i32 *ox, i32 *oy);
 extern int gdi_dc_line_to(u64 hdc, i32 x, i32 y);
 extern int gdi_dc_text_out(u64 hdc, i32 x, i32 y, const char *text, u32 count);
+extern int gdi_dc_ext_text_out(u64 hdc, i32 x, i32 y, u32 opts, const i32 *rect,
+                               const char *text, u32 count);
 extern i32 gdi_dc_text_extent(u64 hdc, const char *text, u32 count, i32 *h_out, i32 *cy_out);
 extern int gdi_dc_bitblt(u64 hdc, i32 dx, i32 dy, i32 w, i32 h, u64 src_dc, i32 sx, i32 sy);
 extern u32 gdi_set_text_color(u64 hdc, u32 color);
@@ -535,6 +549,65 @@ static u64 ws_user_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 
         return 0;
     case 0x106c: /* NtUserFindWindowEx(parent, after, cls, title, flags) */
         return ws_find_window(a1, a2, a3, a4);
+    case 0x10a8: { /* NtUserRegisterClassExWOW(WNDCLASSEXW*, PUNICODE_STRING ClassName,
+                    * PUNICODE_STRING ClsVersion, PCLSMENUNAME, fnID, Flags)
+                    * Real win32u syscall number; parameter validation and
+                    * UNICODE_STRING/CLSMENUNAME capture follow ReactOS
+                    * win32ss/user/ntuser/class.c NtUserRegisterClassExWOW. */
+        u32 cb, style, cls_extra, wnd_extra;
+        u64 hinst, hicon, hcursor, hbr, menuptr, nameptr, hiconsm;
+        u64 procptr;
+        char name[64], menu[64];
+        if (!a1) return 0;
+        cb = ws_rd_u32(a1 + 0);
+        if (cb != 0x50u) return 0;
+        procptr = ws_rd_u64(a1 + 8);
+        cls_extra = ws_rd_u32(a1 + 16);
+        wnd_extra = ws_rd_u32(a1 + 20);
+        hinst = ws_rd_u64(a1 + 24);
+        if (!procptr || !hinst || (i32)cls_extra < 0 || (i32)wnd_extra < 0) return 0;
+        /* ReactOS rejects unsupported registration flags (CSF_ANSIPROC=1). */
+        if (a6 & ~0x1u) return 0;
+        style = ws_rd_u32(a1 + 4);
+        hicon = ws_rd_u64(a1 + 32);
+        hcursor = ws_rd_u64(a1 + 40);
+        hbr = ws_rd_u64(a1 + 48);
+        menuptr = ws_rd_u64(a1 + 56);
+        nameptr = ws_rd_u64(a1 + 64);
+        hiconsm = ws_rd_u64(a1 + 72);
+        name[0] = 0; menu[0] = 0;
+        if (a2) { /* explicit UNICODE_STRING ClassName */
+            u32 len = ws_rd_u32(a2 + 0) & 0xffffu;
+            ws_wcs_to_ascii(ws_rd_u64(a2 + 8), name, sizeof(name), (i32)(len / 2));
+        } else {
+            ws_wcs_to_ascii(nameptr, name, sizeof(name), -1);
+        }
+        if (!name[0]) return 0;
+        if (a4) { /* CLSMENUNAME { PUNICODE_STRING pusMenuName; } */
+            u64 pus = ws_rd_u64(a4);
+            if (pus) {
+                u32 len = ws_rd_u32(pus + 0) & 0xffffu;
+                ws_wcs_to_ascii(ws_rd_u64(pus + 8), menu, sizeof(menu), (i32)(len / 2));
+            }
+        } else {
+            ws_wcs_to_ascii(menuptr, menu, sizeof(menu), -1);
+        }
+        (void)a3; /* ClsVersion (ReactOS captures it for class versioning) */
+        (void)a5; /* fnID (CallProc handle flag; not used by NT10 bridge) */
+        return (u64)w32k_register_class_ex(name, (void *)w32k_def_window_proc, style,
+                                           hinst, hicon, hcursor, hbr, menu, hiconsm);
+    }
+    case 0x10b3: { /* NtUserUnregisterClass(UNICODE_STRING*, HINSTANCE, out) */
+        char name[64];
+        u32 len;
+        int ok;
+        if (!a1) return 0;
+        len = ws_rd_u32(a1 + 0) & 0xffffu; /* USHORT Length (bytes) */
+        ws_wcs_to_ascii(ws_rd_u64(a1 + 8), name, sizeof(name), (i32)(len / 2));
+        ok = w32k_unregister_class(name);
+        if (a3) ws_wr_u64(a3, 0);
+        return ok ? 1 : 0;
+    }
     case 0x1062: { /* NtUserInternalGetWindowText(hwnd, WCHAR*, cch) */
         char buf[128];
         if (!w32k_user_get_window_text(a1, buf, sizeof(buf))) return 0;
@@ -773,8 +846,65 @@ static u64 ws_user_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 
                                        style, exstyle, x, y, w, h,
                                        w32k_get_current_tid(), 1);
     }
+    case 0x1F3B: /* Desktop screenshot showcase scene (1=Notepad, 2=Start menu) */
+        return (u64)explorer_showcase((u32)a1);
+    case 0x1F3C: /* Serial RLE dump of primary software surface (tag) */
+        return (u64)win32k_display_dump_serial((u32)a1);
     default:
         return STATUS_NOT_IMPLEMENTED;
+    }
+}
+
+/* NtGdiGetDeviceCaps(HDC, int index) — indices and return formulas follow
+ * REA decompilation of Win10 19045 win32kbase!NtGdiGetDeviceCaps ->
+ * GreGetDeviceCaps -> FUN_1c00cf804 (analysis/rea_round29_win32kbase_*.json).
+ * Values describe the real NT10 1280x720 32bpp display GDI device. */
+static u64 ws_gdi_get_device_caps(u64 hdc, i32 idx)
+{
+    u64 bmp = 0;
+    if (!hdc || !gdi_dc_get_bitmap(hdc, &bmp)) return 0;
+    switch (idx) {
+    case 0:   return 0x000a0000u; /* DRIVERVERSION */
+    case 2:   return 1u;          /* TECHNOLOGY = DT_RASDISPLAY */
+    case 4:   return 339u;        /* HORZSIZE mm = round(1280*25.4/96) */
+    case 6:   return 191u;        /* VERTSIZE mm = round(720*25.4/96) */
+    case 8:   return 1280u;       /* HORZRES */
+    case 10:  return 720u;        /* VERTRES */
+    case 12:  return 32u;         /* BITSPIXEL */
+    case 14:  return 1u;          /* PLANES */
+    case 16:  return 0u;          /* NUMBRUSHES: no device brushes */
+    case 18:  return 0xffffffffu; /* NUMPENS: -1 (no device color table) */
+    case 20:  return 0u;          /* NUMMARKERS */
+    case 22:  return 2u;          /* NUMFONTS: NT10 stock UI fonts */
+    case 24:  return 0xffffffffu; /* NUMCOLORS: -1 for >8bpp (REA path) */
+    case 26:  return 0u;          /* PDEVICESIZE reserved */
+    case 28:  return 0x1ffu;      /* CURVECAPS (REA constant) */
+    case 30:  return 0xfeu;       /* LINECAPS (REA constant) */
+    case 32:  return 0xffu;       /* POLYGONALCAPS (REA constant) */
+    case 34:  return 0x5800u;     /* TEXTCAPS (REA 0x1800 | 0x4000) */
+    case 36:  return 1u;          /* CLIPCAPS = CP_RECTANGLE */
+    case 38:  return 0x00000001u; /* RASTERCAPS = RC_BITBLT (honest subset) */
+    case 40:  return 1u;          /* ASPECTX */
+    case 42:  return 1u;          /* ASPECTY */
+    case 44:  return 1u;          /* ASPECTXY */
+    case 88:  return 96u;         /* LOGPIXELSX */
+    case 90:  return 96u;         /* LOGPIXELSY */
+    case 104: return 0u;          /* SIZEPALETTE: no palette */
+    case 106: return 20u;         /* NUMRESERVED (REA 0x14) */
+    case 108: return 24u;         /* COLORRES */
+    case 110: return 1280u;       /* PHYSICALWIDTH */
+    case 111: return 720u;        /* PHYSICALHEIGHT */
+    case 112: return 0u;          /* PHYSICALOFFSETX */
+    case 113: return 0u;          /* PHYSICALOFFSETY */
+    case 114: return 1u;          /* SCALINGFACTORX */
+    case 115: return 1u;          /* SCALINGFACTORY */
+    case 116: return 60u;         /* VREFRESH */
+    case 117: return 720u;        /* DESKTOPVERTRES */
+    case 118: return 1280u;       /* DESKTOPHORZRES */
+    case 119: return 0u;          /* BLTALIGNMENT */
+    case 120: return 0u;          /* SHADEBLENDCAPS: none implemented yet */
+    case 121: return 0u;          /* COLORMGMTCAPS */
+    default:  return 0u;
     }
 }
 
@@ -899,10 +1029,34 @@ static u64 ws_gdi_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 a
         return gdi_get_stock_object((int)a1);
     case 0x1F06: /* SelectObject(any GDI object by handle) */
         return gdi_select_object(a1, a2);
+    case 0x12b3: /* NtGdiGetDeviceCaps(hdc, index) */
+        return ws_gdi_get_device_caps(a1, (i32)a2);
+    case 0x1F3D: { /* ExtTextOutW full descriptor (8 Win32 args packed):
+                    * +0 hdc, +8 x i32, +12 y i32, +16 opts u32, +24 rect*,
+                    * +32 wide*, +40 count i32, +48 lpDx* (ignored for now). */
+        char buf[512];
+        i32 cnt, n;
+        u32 opts;
+        u64 rect, wide;
+        i32 r4[4];
+        if (!a1) return 0;
+        opts = ws_rd_u32(a1 + 16);
+        rect = ws_rd_u64(a1 + 24);
+        wide = ws_rd_u64(a1 + 32);
+        cnt = ws_rd_i32(a1 + 40);
+        if (!ws_rd_u64(a1 + 0) || !wide) return 0;
+        if (cnt < 0) cnt = -1; /* NUL-terminated */
+        n = (i32)ws_wcs_to_ascii(wide, buf, sizeof(buf), cnt);
+        if (rect) ws_rd_rect(rect, &r4[0], &r4[1], &r4[2], &r4[3]);
+        return (u64)gdi_dc_ext_text_out(ws_rd_u64(a1 + 0), ws_rd_i32(a1 + 8),
+                                        ws_rd_i32(a1 + 12), opts,
+                                        rect ? r4 : 0, buf, (u32)n);
+    }
     case 0x1F08: { /* ExtTextOutW simplified: (hdc,x,y,opts,wide,count) */
-        char buf[256];
-        ws_wcs_to_ascii(a5, buf, sizeof(buf), (i32)a6);
-        return (u64)gdi_dc_text_out(a1, (i32)a2, (i32)a3, buf, 0xffffffffu);
+        char buf[512];
+        i32 n = (i32)ws_wcs_to_ascii(a5, buf, sizeof(buf), (i32)a6);
+        return (u64)gdi_dc_ext_text_out(a1, (i32)a2, (i32)a3, (u32)a4, 0,
+                                        buf, (u32)n);
     }
     case 0x1F09: { /* GetTextExtentWide(hdc, wide, count, int out[2]) */
         char buf[256];
@@ -946,7 +1100,7 @@ i64 win32k_syscall_dispatch(u32 nr, u64 a1, u64 a2, u64 a3, u64 a4, u64 a5, u64 
         case 0x1059: case 0x106b: case 0x1073: case 0x1081: case 0x1082: case 0x1091:
         case 0x1097: case 0x10a7: case 0x10b0: case 0x10b7: case 0x1270: case 0x12b3:
         case 0x12d9: case 0x12ea: case 0x1306: case 0x1308: case 0x1039: case 0x100b:
-        case 0x1020: case 0x108d:
+        case 0x1020: case 0x108d: case 0x1F3D:
             r = ws_gdi_dispatch(nr, a1, a2, a3, a4, a5, a6);
             break;
         default:
@@ -1033,7 +1187,7 @@ int win32k_syscall_selftest(void)
         if (!win32k_syscall_dispatch(0x1F20, hwnd, (u64)rc, 0, 0, 0, 0) ||
             rc[0] != 50 || rc[1] != 60 || rc[2] != 250 || rc[3] != 180) ok = 0;
         if (!win32k_syscall_dispatch(0x1F21, hwnd, (u64)cr, 0, 0, 0, 0) ||
-            cr[0] != 0 || cr[2] != 192 || cr[3] != 88) ok = 0;
+            cr[0] != 0 || cr[2] != 198 || cr[3] != 88) ok = 0;
     }
     /* NtUserGetProcessWindowStation 0x1022, MessageCall 0x1007, GetCharSet 0x1009 */
     if (!win32k_syscall_dispatch(0x1022, 0, 0, 0, 0, 0, 0)) ok = 0;
@@ -1070,12 +1224,12 @@ int win32k_syscall_selftest(void)
     if (!win32k_syscall_dispatch(0x1108, 0, 0, 0, 0, 0, 0)) ok = 0;
     {
         u64 child = w32k_user_create_window(desk, hwnd, "SysChild", "Child",
-                                            0x40000000u | 0x10000000u, 0, 60, 88, 40, 30, 0, 0);
+                                            0x40000000u | 0x10000000u, 0, 57, 91, 40, 30, 0, 0);
         if (!child) ok = 0;
         /* SetParent returns old parent: first call hwnd, restore returns 0 */
         if ((u64)win32k_syscall_dispatch(0x1075, child, 0, 0, 0, 0, 0) != hwnd) ok = 0;
         if ((u64)win32k_syscall_dispatch(0x1075, child, hwnd, 0, 0, 0, 0) != 0) ok = 0;
-        /* parent client origin = (54,88); child at screen (60,88) => client (6,0) */
+        /* Win10 parent client origin = (51,91); child at screen (57,91) => client (6,0) */
         if ((u64)win32k_syscall_dispatch(0x13b1, hwnd, 6, 0, 1 /* CWP_SKIPINVISIBLE */, 0, 0) != child) ok = 0;
         /* private packed bridge: WindowFromPoint 0x1F37 / ChildWindowFromPointEx 0x1F38 */
         {
@@ -1101,7 +1255,7 @@ int win32k_syscall_selftest(void)
     if (!win32k_syscall_dispatch(0x1004, hwnd, 0, 1, 0, 0, 0)) ok = 0;
     ur[0] = ur[1] = ur[2] = ur[3] = -1;
     if (win32k_syscall_dispatch(0x1053, hwnd, (u64)ur, 0, 0, 0, 0) != 1) ok = 0;
-    if (ur[0] != 0 || ur[1] != 0 || ur[2] != 192 || ur[3] != 88) ok = 0;
+    if (ur[0] != 0 || ur[1] != 0 || ur[2] != 198 || ur[3] != 88) ok = 0;
     /* partial client invalidate -> GetUpdateRect reports client coords */
     if (!win32k_syscall_dispatch(0x10c1, hwnd, 0, 0, 0, 0, 0)) ok = 0;
     ir[0] = 10; ir[1] = 20; ir[2] = 30; ir[3] = 40;
@@ -1118,7 +1272,7 @@ int win32k_syscall_selftest(void)
     if (!r) ok = 0;
     if (*(u64 *)(ps + 0) != (u64)r) ok = 0;
     if (*(u32 *)(ps + 8) != 1) ok = 0;
-    if (*(i32 *)(ps + 12) != 0 || *(i32 *)(ps + 20) != 192) ok = 0;
+    if (*(i32 *)(ps + 12) != 0 || *(i32 *)(ps + 20) != 198) ok = 0;
     if (!win32k_syscall_dispatch(0x1019, hwnd, (u64)ps, 0, 0, 0, 0)) ok = 0;
     /* GetQueueStatus 0x1432 / PostMessage 0x100f / PeekMessage 0x1001 (remove) / Dispatch */
     if (win32k_syscall_dispatch(0x100f, hwnd, 0x0400u + 1u, 0x1111, 0x2222, 0, 0) != 1) ok = 0;
@@ -1135,6 +1289,126 @@ int win32k_syscall_selftest(void)
     /* GetSystemMenu 0x1060 / GetDoubleClickTime 0x10ae */
     if ((u64)win32k_syscall_dispatch(0x1060, hwnd, 0, 0, 0, 0, 0) != hwnd) ok = 0;
     if (win32k_syscall_dispatch(0x10ae, 0, 0, 0, 0, 0, 0) != 500) ok = 0;
+    /* round 27: real 0x10A8 NtUserRegisterClassExWOW + 0x10B3
+     * NtUserUnregisterClass with WNDCLASSEXW metadata / UNICODE_STRING */
+    {
+        u8 wc[0x50];
+        u32 cstyle = 0; u64 chinst = 0, chbr = 0, hsm = 0;
+        char cmenu[32];
+        u16 cname_w[] = { 'S','y','s','R','e','g','C','l','s',0 };
+        u16 cmenu_w[] = { 'S','y','s','M','e','n','u',0 };
+        u8 ustr[16];
+        memset(wc, 0, sizeof(wc));
+        *(u32 *)(wc + 0) = 0x50;
+        *(u32 *)(wc + 4) = 0x0020u;
+        *(u64 *)(wc + 8) = 0x12345678ull; /* lpfnWndProc */
+        *(u64 *)(wc + 24) = 0x1111ull;    /* hInstance */
+        *(u64 *)(wc + 32) = 0x2222ull;    /* hIcon */
+        *(u64 *)(wc + 40) = 0x3333ull;    /* hCursor */
+        *(u64 *)(wc + 48) = 0x4444ull;    /* hbrBackground */
+        *(u64 *)(wc + 56) = (u64)cmenu_w; /* lpszMenuName */
+        *(u64 *)(wc + 64) = (u64)cname_w; /* lpszClassName */
+        *(u64 *)(wc + 72) = 0x5555ull;    /* hIconSm */
+        if (!win32k_syscall_dispatch(0x10a8, (u64)wc, 0, 0, 0, 0, 0)) ok = 0;
+        memset(cmenu, 0, sizeof(cmenu));
+        if (!w32k_class_query("sysregcls", &cstyle, &chinst, NULL, NULL, &chbr,
+                              cmenu, sizeof(cmenu), &hsm)) ok = 0;
+        if (cstyle != 0x0020u || chinst != 0x1111ull || chbr != 0x4444ull ||
+            hsm != 0x5555ull || cmenu[0] != 'S' || cmenu[3] != 'M') ok = 0;
+        /* ReactOS NtUserRegisterClassExWOW real signature: class/menu names
+         * come from a2 UNICODE_STRING and a4 CLSMENUNAME with lpwcx string
+         * fields NULL; invalid hInstance/flags/cbClsExtra are rejected. */
+        {
+            u16 altname_w[] = { 'A','l','t','C','l','s',0 };
+            u16 altmenu_w[] = { 'A','l','t','M','e','n','u',0 };
+            u8 nus[16], mus[16], cm[8];
+            char qmenu[32];
+            memset(nus, 0, sizeof(nus)); memset(mus, 0, sizeof(mus));
+            *(u16 *)(nus + 0) = (u16)(sizeof(altname_w) - 2);
+            *(u16 *)(nus + 2) = (u16)sizeof(altname_w);
+            *(u64 *)(nus + 8) = (u64)altname_w;
+            *(u16 *)(mus + 0) = (u16)(sizeof(altmenu_w) - 2);
+            *(u16 *)(mus + 2) = (u16)sizeof(altmenu_w);
+            *(u64 *)(mus + 8) = (u64)altmenu_w;
+            *(u64 *)(cm + 0) = (u64)mus;
+            *(u64 *)(wc + 56) = 0; /* lpszMenuName NULL -> a4 CLSMENUNAME */
+            *(u64 *)(wc + 64) = 0; /* lpszClassName NULL -> a2 UNICODE_STRING */
+            *(u32 *)(wc + 4) = 0x0030u;
+            /* invalid registration flags (only CSF_ANSIPROC=1 allowed) */
+            if (win32k_syscall_dispatch(0x10a8, (u64)wc, (u64)nus, 0, (u64)cm, 0, 2)) ok = 0;
+            /* NULL hInstance rejected */
+            *(u64 *)(wc + 24) = 0;
+            if (win32k_syscall_dispatch(0x10a8, (u64)wc, (u64)nus, 0, (u64)cm, 0, 0)) ok = 0;
+            *(u64 *)(wc + 24) = 0x1111ull;
+            /* negative cbClsExtra rejected */
+            *(i32 *)(wc + 16) = -1;
+            if (win32k_syscall_dispatch(0x10a8, (u64)wc, (u64)nus, 0, (u64)cm, 0, 0)) ok = 0;
+            *(i32 *)(wc + 16) = 0;
+            if (!win32k_syscall_dispatch(0x10a8, (u64)wc, (u64)nus, 0, (u64)cm, 0, 0)) ok = 0;
+            memset(qmenu, 0, sizeof(qmenu));
+            if (!w32k_class_query("altcls", &cstyle, NULL, NULL, NULL, NULL,
+                                  qmenu, sizeof(qmenu), NULL) ||
+                qmenu[0] != 'A' || qmenu[3] != 'M') ok = 0;
+            if (win32k_syscall_dispatch(0x10b3, (u64)nus, 0, 0, 0, 0, 0) != 1) ok = 0;
+            /* restore lpwcx fields for the remaining lpwcx-path checks */
+            *(u64 *)(wc + 56) = (u64)cmenu_w;
+            *(u64 *)(wc + 64) = (u64)cname_w;
+            *(u32 *)(wc + 4) = 0x0020u;
+            if (win32k_syscall_dispatch(0x10a8, (u64)wc, 0, 0, 0, 0, 0) == 0) ok = 0;
+        }
+        /* invalid cbSize must be rejected */
+        *(u32 *)(wc + 0) = 0x40;
+        if (win32k_syscall_dispatch(0x10a8, (u64)wc, 0, 0, 0, 0, 0)) ok = 0;
+        memset(ustr, 0, sizeof(ustr));
+        *(u16 *)(ustr + 0) = (u16)(sizeof(cname_w) - 2);
+        *(u16 *)(ustr + 2) = (u16)sizeof(cname_w);
+        *(u64 *)(ustr + 8) = (u64)cname_w;
+        if (win32k_syscall_dispatch(0x10b3, (u64)ustr, 0, (u64)&ustr[0], 0, 0, 0) != 1) ok = 0;
+        if (w32k_class_query("SysRegCls", NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL)) ok = 0;
+        if (win32k_syscall_dispatch(0x10b3, (u64)ustr, 0, 0, 0, 0, 0) != 0) ok = 0;
+    }
+    /* round 27: DefWindowProc WM_ERASEBKGND class hbrBackground fill
+     * (ReactOS defwnd.c): real solid brush handle stored in WNDCLASSEXW,
+     * real window DC, WM_ERASEBKGND -> surface pixel equals brush color. */
+    {
+        u16 bcls_w[] = { 'S','y','s','B','r','u','s','h','C','l','s',0 };
+        u16 btitle_w[] = { 'B',0 };
+        u16 bmenu_w[] = { 0 };
+        u8 wc2[0x50], desc[96], ustr2[16];
+        u64 br = gdi_create_solid_brush(0x00123456u);
+        u64 winhwnd = 0;
+        if (!br) ok = 0;
+        memset(wc2, 0, sizeof(wc2));
+        *(u32 *)(wc2 + 0) = 0x50;
+        *(u64 *)(wc2 + 8) = 0x1234ull;
+        *(u64 *)(wc2 + 24) = 0x1111ull;
+        *(u64 *)(wc2 + 48) = br;
+        *(u64 *)(wc2 + 64) = (u64)bcls_w;
+        if (win32k_syscall_dispatch(0x10a8, (u64)wc2, 0, 0, 0, 0, 0) == 0) ok = 0;
+        memset(desc, 0, sizeof(desc));
+        *(u64 *)(desc + 8) = (u64)bcls_w;
+        *(u64 *)(desc + 16) = (u64)btitle_w;
+        *(u32 *)(desc + 24) = 0x90000000u; /* WS_POPUP|WS_VISIBLE */
+        *(i32 *)(desc + 48) = 50;
+        *(i32 *)(desc + 56) = 40;
+        winhwnd = (u64)win32k_syscall_dispatch(0x1F3A, (u64)desc, 0, 0, 0, 0, 0);
+        if (!winhwnd) ok = 0;
+        if (winhwnd) {
+            u64 wdc = win32k_display_window_dc(winhwnd);
+            if (!wdc) ok = 0;
+            if ((i64)win32k_syscall_dispatch(0x1F36, winhwnd, 0x0014u,
+                                             wdc, 0, 0, 0) != 1) ok = 0;
+            if (win32k_display_window_pixel(winhwnd, 5, 5) != 0x00123456u) ok = 0;
+            win32k_syscall_dispatch(0x109a, winhwnd, 0, 0, 0, 0, 0);
+        }
+        memset(ustr2, 0, sizeof(ustr2));
+        *(u16 *)(ustr2 + 0) = (u16)(sizeof(bcls_w) - 2);
+        *(u16 *)(ustr2 + 2) = (u16)sizeof(bcls_w);
+        *(u64 *)(ustr2 + 8) = (u64)bcls_w;
+        win32k_syscall_dispatch(0x10b3, (u64)ustr2, 0, 0, 0, 0, 0);
+        if (br) gdi_delete_object(br);
+        (void)bmenu_w;
+    }
     /* DestroyWindow 0x109a */
     if (win32k_syscall_dispatch(0x109a, hwnd, 0, 0, 0, 0, 0) != 1) ok = 0;
     if (win32k_syscall_dispatch(0x1F25, hwnd, 0, 0, 0, 0, 0) != 0) ok = 0;
@@ -1149,7 +1423,7 @@ int win32k_syscall_selftest(void)
     if (!win32k_syscall_dispatch(0x13ff, (u64)ci, 0, 0, 0, 0, 0)) ok = 0;
     if (*(u32 *)(ci + 4) != 0) ok = 0;
     win32k_display_composite();
-    if (win32k_display_pixel(600, 500) != 0x000078d7u) ok = 0; /* backdrop restored */
+    if (win32k_display_pixel(600, 500) != win32k_display_wallpaper_pixel(600, 500)) ok = 0; /* Win10 wallpaper restored */
     if ((i64)win32k_syscall_dispatch(0x14fc, 1 /* TRUE */, 0, 0, 0, 0, 0) != 0) ok = 0;
     memset(ci, 0, sizeof(ci));
     if (!win32k_syscall_dispatch(0x13ff, (u64)ci, 0, 0, 0, 0, 0)) ok = 0;

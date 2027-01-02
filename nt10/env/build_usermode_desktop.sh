@@ -86,43 +86,23 @@ user32 = [
     ('PeekMessageW', 0x1001), ('GetSystemMenu', 0x1F39),
     ('GetDoubleClickTime', 0x10ae), ('GetUpdateRect', 0x1053),
 ]
+# Round 27: class/message/paint APIs live in src/usermode_desktop/user32_extra.c
+# (C, freestanding) + user32_syscall_asm.S (nt_syscall6 helper).  They are
+# removed from the register-only stub list to avoid duplicate symbols and
+# exported through the same .def.  CreateWindowExW still packs its 12 Win32
+# arguments into the 96-byte 0x1F3A descriptor, now from C.
+for _n in ('DestroyWindow', 'DispatchMessageW', 'SendMessageW',
+           'UpdateWindow', 'GetWindowLongPtrW', 'SetWindowLongPtrW'):
+    user32 = [(n, nr) for (n, nr) in user32 if n != _n]
+user32 += [('BeginPaint', 0x1017), ('EndPaint', 0x1019)]
+user32_extra = ['RegisterClassExW', 'UnregisterClassW', 'GetClassInfoExW',
+                'CreateWindowExW', 'DispatchMessageW', 'SendMessageW',
+                'DefWindowProcW', 'DestroyWindow', 'UpdateWindow',
+                'GetWindowLongPtrW', 'SetWindowLongPtrW',
+                'GetSystemMetrics', 'LoadCursorW', 'LoadIconW',
+                'FillRect', 'DrawTextW', 'GetWindowLongW', 'SetWindowLongW',
+                'R3DesktopShowcase', 'R3DesktopSnapshot']
 gen_s('user32', user32, 'user32_stubs.S')
-# Custom CreateWindowExW thunk: Win32 takes 12 arguments, while the NT10
-# syscall ABI forwards only the first 6.  Pack all 12 into a 96-byte descriptor
-# on the stack and call the private USER bridge number 0x1F3A.
-user32_extra = ['CreateWindowExW']
-with open(os.path.join(out, 'user32_stubs.S'), 'a') as f:
-    f.write('''
-.text
-.globl CreateWindowExW
-CreateWindowExW:
-    sub $0x68, %rsp
-    mov %rcx, 0x00(%rsp)
-    mov %rdx, 0x08(%rsp)
-    mov %r8,  0x10(%rsp)
-    mov %r9,  0x18(%rsp)
-    mov 0x90(%rsp), %rax
-    mov %rax, 0x20(%rsp)
-    mov 0x98(%rsp), %rax
-    mov %rax, 0x28(%rsp)
-    mov 0xa0(%rsp), %rax
-    mov %rax, 0x30(%rsp)
-    mov 0xa8(%rsp), %rax
-    mov %rax, 0x38(%rsp)
-    mov 0xb0(%rsp), %rax
-    mov %rax, 0x40(%rsp)
-    mov 0xb8(%rsp), %rax
-    mov %rax, 0x48(%rsp)
-    mov 0xc0(%rsp), %rax
-    mov %rax, 0x50(%rsp)
-    mov 0xc8(%rsp), %rax
-    mov %rax, 0x58(%rsp)
-    mov %rsp, %r10
-    mov $0x1F3A, %eax
-    syscall
-    add $0x68, %rsp
-    ret
-''')
 gen_def('nt10_user32.dll', user32, 'user32.def', user32_extra)
 
 # 3) gdi32 bridge v1 subset
@@ -135,21 +115,40 @@ gdi32 = [
     ('Rectangle', 0x108d), ('Ellipse', 0x1270), ('LineTo', 0x1041), ('MoveToEx', 0x12ea),
     ('SetPixel', 0x10a7), ('GetPixel', 0x1F0d), ('PatBlt', 0x1059),
     ('CreateRectRgn', 0x1081), ('CombineRgn', 0x1034),
-    ('GetTextExtentPoint32W', 0x1F09), ('GetTextMetricsW', 0x1F0a),
+    ('GetTextMetricsW', 0x1F0a),
     ('SetClipRect', 0x1F0b), ('ResetClip', 0x1F0c), ('BitBlt', 0x1F10),
     ('SaveDC', 0x103b), ('RestoreDC', 0x103a), ('GetDeviceCaps', 0x12b3),
 ]
+# Round 29: gdi32_extra.c provides TextOutW / ExtTextOutW (packed 0x1F3D
+# descriptor for the real 8-arg ExtTextOutW) and BOOL-correct
+# GetTextExtentPoint32W.  Removed from the register-only stub list.
+gdi32_extra = ['TextOutW', 'ExtTextOutW', 'GetTextExtentPoint32W']
 gen_s('gdi32', gdi32, 'gdi32_stubs.S')
-gen_def('nt10_gdi32.dll', gdi32, 'gdi32.def')
+gen_def('nt10_gdi32.dll', gdi32, 'gdi32.def', gdi32_extra)
 PY
 
 CLANG=clang
 TARGET=x86_64-pc-windows-msvc
+CFLAGS_UM="-target $TARGET -std=c11 -O1 -ffreestanding -fno-builtin -fno-stack-protector -mno-red-zone -fno-asynchronous-unwind-tables -fno-ident"
 build_dll() {
   local base="$1" dll="$2"
   $CLANG -target "$TARGET" -c "$OUT/${base}_stubs.S" -o "$OUT/${base}_stubs.obj"
-  lld-link /dll /noentry /nodefaultlib /machine:x64 \
-    "/def:$OUT/${base}.def" "/out:$DIST/$dll" "$OUT/${base}_stubs.obj" >/dev/null
+  if [ "$base" = user32 ]; then
+    $CLANG $CFLAGS_UM -c src/usermode_desktop/user32_extra.c -o "$OUT/user32_extra.obj"
+    $CLANG -target "$TARGET" -c src/usermode_desktop/user32_syscall_asm.S -o "$OUT/user32_syscall_asm.obj"
+    lld-link /dll /noentry /nodefaultlib /machine:x64 \
+      "/def:$OUT/${base}.def" "/out:$DIST/$dll" \
+      "$OUT/${base}_stubs.obj" "$OUT/user32_extra.obj" "$OUT/user32_syscall_asm.obj" >/dev/null
+  elif [ "$base" = gdi32 ]; then
+    $CLANG $CFLAGS_UM -c src/usermode_desktop/gdi32_extra.c -o "$OUT/gdi32_extra.obj"
+    $CLANG -target "$TARGET" -c src/usermode_desktop/user32_syscall_asm.S -o "$OUT/gdi32_syscall_asm.obj"
+    lld-link /dll /noentry /nodefaultlib /machine:x64 \
+      "/def:$OUT/${base}.def" "/out:$DIST/$dll" \
+      "$OUT/${base}_stubs.obj" "$OUT/gdi32_extra.obj" "$OUT/gdi32_syscall_asm.obj" >/dev/null
+  else
+    lld-link /dll /noentry /nodefaultlib /machine:x64 \
+      "/def:$OUT/${base}.def" "/out:$DIST/$dll" "$OUT/${base}_stubs.obj" >/dev/null
+  fi
   echo "built $DIST/$dll"
 }
 build_dll win32u nt10_win32u.dll
