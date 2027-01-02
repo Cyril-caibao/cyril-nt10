@@ -207,18 +207,29 @@ void vmm_init(NT10_BOOT_INFO *bi) {
 }
 
 
-/* Map a 4 KiB user-accessible page at va (must have PML4 index 0, i.e. below 512 GiB).
- * flags e.g. 0x7 = Present|Writable|User. Returns 1 on success. */
+/* Map a 4 KiB user-accessible page at va in the low canonical 128 TiB user
+ * space (PML4 entries 0..255).  PML4[0] shares the boot PDPT; higher PML4
+ * entries get a PDPT on demand.  flags e.g. 0x7 = Present|Writable|User. */
 int vmm_map_user_page(u64 va, u64 pa, u64 flags) {
     u64 pml4i, pdpti, pdi, pti;
-    u64 *pdpt, *pd, *pt;
-    if (!g_pdpt_low_pa || (va & 0xFFF) || (pa & 0xFFF)) return 0;
+    u64 *p4, *pdpt, *pd, *pt;
+    u64 e;
+    if (!g_pml4_pa || !g_pdpt_low_pa || (va & 0xFFF) || (pa & 0xFFF)) return 0;
+    if (va >= (1ULL << 47)) return 0;
     pml4i = (va >> 39) & 0x1FF;
-    if (pml4i != 0) return 0;
     pdpti = (va >> 30) & 0x1FF;
     pdi = (va >> 21) & 0x1FF;
     pti = (va >> 12) & 0x1FF;
-    pdpt = (u64 *)g_pdpt_low_pa;
+    p4 = (u64 *)g_pml4_pa;
+    e = p4[pml4i];
+    if (!(e & 1ULL)) {
+        u64 pdptpa = pmm_alloc_page();
+        if (!pdptpa) return 0;
+        p4[pml4i] = pdptpa | 0x7ULL;
+        e = p4[pml4i];
+    }
+    pdpt = (u64 *)(e & ~0xFFFULL);
+    if ((pdpt[pdpti] & 0x80ULL) != 0) return 0; /* 1 GiB huge page */
     if (!(pdpt[pdpti] & 1ULL)) {
         u64 pdpa = pmm_alloc_page();
         if (!pdpa) return 0;
@@ -241,19 +252,22 @@ u64 vmm_get_cr3(void) { return g_pml4_pa; }
 u64 vmm_direct_base(void) { return DIRECT_MAP_BASE; }
 
 
-/* Walk the 4 KiB user page-table chain for va. Returns NULL if any level is
- * absent, the mapping is a supervisor huge page, or va is outside PML4[0]. */
+/* Walk the 4 KiB user page-table chain for va in the low canonical user half
+ * (0..128 TiB, PML4 entries 0..255).  Returns NULL if any level is absent, the
+ * mapping is a supervisor huge page, or va is outside the user half. */
 static u64 *vmm_user_pte(u64 va) {
     u64 pml4i, pdpti, pdi, pti;
-    u64 *pdpt, *pd, *pt;
+    u64 *p4, *pdpt, *pd, *pt;
     u64 e;
-    if (!g_pdpt_low_pa || va >= (1ULL << 39)) return 0;
+    if (!g_pml4_pa || va >= (1ULL << 47)) return 0;
     pml4i = (va >> 39) & 0x1FF;
-    if (pml4i != 0) return 0;
     pdpti = (va >> 30) & 0x1FF;
     pdi = (va >> 21) & 0x1FF;
     pti = (va >> 12) & 0x1FF;
-    pdpt = (u64 *)g_pdpt_low_pa;
+    p4 = (u64 *)g_pml4_pa;
+    e = p4[pml4i];
+    if (!(e & 1ULL) || (e & 0x80ULL)) return 0;
+    pdpt = (u64 *)(e & ~0xFFFULL);
     e = pdpt[pdpti];
     if (!(e & 1ULL) || (e & 0x80ULL)) return 0;
     pd = (u64 *)(e & ~0xFFFULL);
@@ -307,10 +321,49 @@ static int resv_overlap(u64 a, u64 asz, u64 b, u64 bsz) {
     return (a < b + bsz) && (b < a + asz);
 }
 
+/* Walk present page-table levels only; skips absent 1 GiB/2 MiB regions so a
+ * 32 GiB VirtualAlloc(MEM_RESERVE) probe does not iterate 8 million pages. */
 static int range_has_mapped_user(u64 base, u64 size) {
-    u64 va;
-    for (va = base; va < base + size; va += 0x1000ULL)
-        if (vmm_user_is_mapped(va)) return 1;
+    u64 va = base & ~0xFFFULL;
+    u64 end = base + size;
+    if (end < base) return 1;
+    while (va < end) {
+        u64 pml4i = (va >> 39) & 0x1FF;
+        u64 pdpti = (va >> 30) & 0x1FF;
+        u64 pdi = (va >> 21) & 0x1FF;
+        u64 e;
+        u64 *p4, *pdpt, *pd, *pt;
+        if (!g_pml4_pa) return 0;
+        p4 = (u64 *)g_pml4_pa;
+        e = p4[pml4i];
+        if (!(e & 1ULL) || (e & 0x80ULL)) {
+            va = ((va >> 39) + 1) << 39;
+            continue;
+        }
+        pdpt = (u64 *)(e & ~0xFFFULL);
+        e = pdpt[pdpti];
+        if (!(e & 1ULL)) {
+            va = ((va >> 30) + 1) << 30;
+            continue;
+        }
+        if (e & 0x80ULL) return 1;  /* present 1 GiB supervisor mapping */
+        pd = (u64 *)(e & ~0xFFFULL);
+        e = pd[pdi];
+        if (!(e & 1ULL)) {
+            va = ((va >> 21) + 1) << 21;
+            continue;
+        }
+        if (e & 0x80ULL) return 1;  /* present 2 MiB supervisor mapping */
+        pt = (u64 *)(e & ~0xFFFULL);
+        {
+            u64 chunk_end = ((va >> 21) + 1) << 21;
+            if (chunk_end > end) chunk_end = end;
+            while (va < chunk_end) {
+                if (pt[(va >> 12) & 0x1FF] & 1ULL) return 1;
+                va += 0x1000ULL;
+            }
+        }
+    }
     return 0;
 }
 
@@ -339,30 +392,42 @@ int vmm_user_range_reserved(u64 base, u64 size) {
 }
 
 u64 vmm_user_reserve(u64 hint, u64 size) {
-    u64 base, limit = 0x5F000000ULL;
+    u64 base, start, limit;
     int i, slot = -1;
+    if (size > (1ULL << 47)) return 0;
     size = (size + 0xFFFULL) & ~0xFFFULL;
     if (!size) return 0;
     for (i = 0; i < MAX_USER_RESV; i++) if (!g_user_resv[i].size) { slot = i; break; }
     if (slot < 0) return 0;
     if (hint) {
         base = hint & ~0xFFFULL;
-        if (base < 0x10000ULL || base + size > (1ULL << 47)) return 0;
+        if (base < 0x10000ULL || base + size < base || base + size > (1ULL << 47)) return 0;
         if (range_has_mapped_user(base, size)) return 0;
         for (i = 0; i < MAX_USER_RESV; i++)
             if (g_user_resv[i].size && resv_overlap(base, size, g_user_resv[i].base, g_user_resv[i].size))
                 return 0;
     } else {
-        base = 0x50000000ULL;
+        /* Small allocations keep the legacy 0x50000000..0x5F000000 bump
+         * window.  Large reservations (Edge PartitionAlloc asks for 32 GiB
+         * with a random 32 GiB-aligned hint) search the 4 GiB..512 GiB arena
+         * so they cannot exhaust the small-request window. */
+        if (size <= 0x0F000000ULL) {
+            start = 0x50000000ULL;
+            limit = 0x5F000000ULL;
+        } else {
+            start = 0x100000000ULL;
+            limit = 0x8000000000ULL;
+        }
+        base = start;
         for (;;) {
             int clash = 0;
-            if (base + size > limit) return 0;
+            if (base + size < base || base + size > limit) { g_user_resv[slot].size = 0; return 0; }
             if (range_has_mapped_user(base, size)) clash = 1;
             for (i = 0; !clash && i < MAX_USER_RESV; i++)
                 if (g_user_resv[i].size && resv_overlap(base, size, g_user_resv[i].base, g_user_resv[i].size))
                     clash = 1;
             if (!clash) break;
-            base = (base + 0x10000ULL) & ~0xFFFFULL;
+            base = (base + 0x100000ULL) & ~0xFFFFFULL;
         }
     }
     g_user_resv[slot].base = base;
@@ -400,12 +465,52 @@ u64 vmm_user_commit(u64 base, u64 size, u64 flags) {
     return base;
 }
 
-void vmm_user_release(u64 base, u64 size) {
-    u64 va, end = base + size;
-    int i;
-    for (va = base; va < end; va += 0x1000ULL) {
-        if (vmm_user_is_mapped(va)) vmm_user_unmap_page(va);
+/* Unmap present PTEs in [base, base+size) by walking page-table levels;
+ * absent 1 GiB/2 MiB regions are skipped, so releasing a 32 GiB reservation
+ * does not walk 8 million absent pages. */
+static void vmm_user_unmap_range(u64 base, u64 size) {
+    u64 va = base & ~0xFFFULL;
+    u64 end = base + size;
+    if (!g_pml4_pa || end < va) return;
+    while (va < end) {
+        u64 pml4i = (va >> 39) & 0x1FF;
+        u64 pdpti = (va >> 30) & 0x1FF;
+        u64 pdi = (va >> 21) & 0x1FF;
+        u64 e;
+        u64 *p4, *pdpt, *pd, *pt;
+        if (pml4i >= 256) { va = ((va >> 39) + 1) << 39; continue; }
+        p4 = (u64 *)g_pml4_pa;
+        e = p4[pml4i];
+        if (!(e & 1ULL)) { va = ((va >> 39) + 1) << 39; continue; }
+        pdpt = (u64 *)(e & ~0xFFFULL);
+        e = pdpt[pdpti];
+        if (!(e & 1ULL) || (e & 0x80ULL)) { va = ((va >> 30) + 1) << 30; continue; }
+        pd = (u64 *)(e & ~0xFFFULL);
+        e = pd[pdi];
+        if (!(e & 1ULL) || (e & 0x80ULL)) { va = ((va >> 21) + 1) << 21; continue; }
+        pt = (u64 *)(e & ~0xFFFULL);
+        {
+            u64 chunk_end = ((va >> 21) + 1) << 21;
+            if (chunk_end > end) chunk_end = end;
+            while (va < chunk_end) {
+                u64 idx = (va >> 12) & 0x1FF;
+                u64 p = pt[idx];
+                if (p & 1ULL) {
+                    u64 pa = p & 0x000FFFFFFFFFF000ULL;
+                    pt[idx] = 0;
+                    invlpg(va);
+                    if (pa) pmm_free_page(pa);
+                }
+                va += 0x1000ULL;
+            }
+        }
     }
+}
+
+void vmm_user_release(u64 base, u64 size) {
+    u64 end = base + size;
+    int i;
+    vmm_user_unmap_range(base, size);
     for (i = 0; i < MAX_USER_RESV; i++) {
         u64 rb, re;
         if (!g_user_resv[i].size) continue;

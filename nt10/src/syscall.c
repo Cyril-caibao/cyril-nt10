@@ -311,6 +311,11 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
                                        u64 size_ptr, u64 alloc_type, u64 protect) {
     u64 base, size, aligned_size, flags, va;
     (void)zero_bits;
+    /* KernelBase forwards the DWORD AllocationType/Protect arguments without
+     * guaranteeing an upper-32-bit zero extension in our Win32 shim.  The
+     * native API treats them as ULONG, so mask here before logging/branching. */
+    alloc_type &= 0xFFFFFFFFULL;
+    protect &= 0xFFFFFFFFULL;
     if (process != ~0ULL && process != 0xFFFFFFFFULL) return NT_STATUS_INVALID_HANDLE;
     if (!user_ptr_ok(base_ptr, 8) || !user_ptr_ok(size_ptr, 8))
         return NT_STATUS_ACCESS_VIOLATION;
@@ -318,13 +323,26 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
     size = *(volatile u64 *)size_ptr;
     if (size == 0) return NT_STATUS_INVALID_PARAMETER;
     aligned_size = (size + 0xFFFULL) & ~0xFFFULL;
-    if (aligned_size < size || aligned_size > 0x10000000ULL) return NT_STATUS_NO_MEMORY;
+    if (aligned_size < size || aligned_size == 0) return NT_STATUS_NO_MEMORY;
     flags = protect_to_pte(protect);
     if (flags == 0) flags = 0x7ULL;
     if ((alloc_type & 0x2000ULL) && !(alloc_type & 0x1000ULL)) {
         u64 hint = base & ~0xFFFULL;
+        /* Edge/PartitionAlloc reserves a 32 GiB address-space cage with
+         * VirtualAlloc(hint, 32 GiB, MEM_RESERVE, PAGE_NOACCESS).  A pure
+         * reservation consumes no physical pages, so allow the full 47-bit
+         * user address space here; only MEM_COMMIT allocates physical pages. */
+        if (aligned_size > (1ULL << 47)) {
+            kprintf("[syscall] NtAllocateVirtualMemory reserve REJECT type=0x%llx prot=0x%llx base=0x%llx size=0x%llx\n",
+                    alloc_type, protect, hint, aligned_size);
+            return NT_STATUS_NO_MEMORY;
+        }
         va = vmm_user_reserve(hint, aligned_size);
-        if (!va) return base ? NT_STATUS_CONFLICTING_ADDRESSES : NT_STATUS_NO_MEMORY;
+        if (!va) {
+            kprintf("[syscall] NtAllocateVirtualMemory reserve FAIL type=0x%llx prot=0x%llx base=0x%llx size=0x%llx\n",
+                    alloc_type, protect, hint, aligned_size);
+            return base ? NT_STATUS_CONFLICTING_ADDRESSES : NT_STATUS_NO_MEMORY;
+        }
         *(volatile u64 *)base_ptr = va;
         *(volatile u64 *)size_ptr = aligned_size;
         vm_rec_add(va, aligned_size);
@@ -335,6 +353,7 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
     }
     if ((alloc_type & 0x1000ULL) && !(alloc_type & 0x2000ULL)) {
         u64 hint = base & ~0xFFFULL;
+        if (aligned_size > 0x10000000ULL) return NT_STATUS_NO_MEMORY;
         if (!hint) return NT_STATUS_INVALID_PARAMETER;
         if (!vmm_user_commit(hint, aligned_size, flags)) {
             kprintf("[syscall] NtAllocateVirtualMemory commit FAIL base=0x%llx size=0x%llx pte=0x%llx mapped=%d\n",
@@ -348,6 +367,7 @@ static u64 sys_allocate_virtual_memory(u64 process, u64 base_ptr, u64 zero_bits,
                 alloc_type, protect, hint, aligned_size);
         return NT_STATUS_SUCCESS;
     }
+    if (aligned_size > 0x10000000ULL) return NT_STATUS_NO_MEMORY;
     va = vmm_user_alloc_pages(base & ~0xFFFULL, aligned_size >> 12, flags);
     if (!va) return base ? NT_STATUS_CONFLICTING_ADDRESSES : NT_STATUS_NO_MEMORY;
     *(volatile u64 *)base_ptr = va;

@@ -3,7 +3,7 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 1128080
+loader: nt10krnl.exe bytes = 1128592
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
@@ -64,9 +64,10 @@ loader: jumping to entry 0x000000001d7e54fa
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
 [mm] VMM: direct-map alias check @0x1d7e3000: low=0x100785a4d high=0x100785a4d -> PASS
+[test] VMM 47-bit user cage reserve/commit/release : PASS - reserve 32GiB=yes commit2pages=yes release-unmaps=yes reserve16GiB=yes
 
 [heap] initializing kernel heap...
-[mm] HEAP: arena 0x10a000 size=4096 KiB
+[mm] HEAP: arena 0x10f000 size=4096 KiB
 [test] HEAP alloc/free/reuse : PASS - 256/1024/4096 blocks, reuse=yes, used=0
 [kd] INITKDBG debugger hooks ready
 [compat10] INITKDBG=0x4b443130 MINIEX-probe=0x4e54317f dispatch=9179
@@ -75,7 +76,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=3838719/2868446 main=5771520 stacks=1d90e6d0/1d9126d0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6339500/6427334 main=10269696 stacks=1d90e6d0/1d9126d0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -142,7 +143,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [reactos-port] I/O queues + device stacks + IRP builders : PASS
 
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=4009 base=0x1d7e3000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=4010 base=0x1d7e3000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 
@@ -364,7 +365,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 [ps] cmdline.txt absent -> built-in python command
 
-[result] kernel selftest failures=0 total_ticks=192
+[result] kernel selftest failures=0 total_ticks=164
 
 [python] boot flag set: attempting original python.exe entry
 [python] calling ntdll RtlCreateHeap @ 0x20000a8b0
@@ -648,65 +649,65 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0x18 stage=28
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501da000 size=0x5000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50010000 size=0x10000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50100000 size=0x10000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50010000 size=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50100000 size=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50014000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50104000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50015000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50105000 size=0x5000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5001a000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5010a000 size=0x5000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x100000004 -> base=0x50200000 size=0x100000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x50200000 size=0x100000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50020000 size=0x50000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50300000 size=0x50000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50020000 size=0x42000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50300000 size=0x42000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50070000 size=0x60000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50400000 size=0x60000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50070000 size=0x22000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50400000 size=0x22000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50062000 size=0xd000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50342000 size=0xd000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50092000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50422000 size=0x3000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50095000 size=0x11000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50425000 size=0x11000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500a6000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50436000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500a7000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50437000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500a8000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50438000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500a9000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50439000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500aa000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5043a000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500ab000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5043b000 size=0x2000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500ad000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5043d000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500ae000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5043e000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500af000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5043f000 size=0x3000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x50300000 size=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x50350000 size=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500b2000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50442000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500b3000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50443000 size=0x5000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500b8000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50448000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500b9000 size=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50449000 size=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500bd000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5044d000 size=0x2000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500bf000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5044f000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500c0000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50450000 size=0x2000
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0xc0 stage=28
@@ -727,7 +728,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0x10 stage=28
 [sys-trace] nr=0x5c stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500c2000 size=0xd000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50452000 size=0xd000
 [sys-trace] nr=0x6 stage=28
 [sys-trace] nr=0xf stage=28
 [fs/io] Close handle=0x50000 -> status=0x0
@@ -736,9 +737,9 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x500d0000 size=0xc0000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x4 -> reserve base=0x50500000 size=0xc0000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500d0000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50500000 size=0x2000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xc0 stage=28
@@ -748,15 +749,15 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x100000004 -> commit base=0x500d2000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50502000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500d3000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50503000 size=0x1000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500d4000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50504000 size=0x5000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500d9000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50509000 size=0x5000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xc0 stage=28
@@ -793,7 +794,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0x11 stage=28
 [sys-trace] nr=0x11 stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500de000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5050e000 size=0x3000
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0x11 stage=28
 [sys-trace] nr=0x27 stage=28
@@ -816,13 +817,13 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0x6 stage=28
 [fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e1000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50511000 size=0x2000
 [sys-trace] nr=0x6 stage=28
 [fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x100000004 -> base=0x50304000 size=0x100000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x50654000 size=0x100000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e3000 size=0x4000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50513000 size=0x4000
 [sys-trace] nr=0x6 stage=28
 [fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x6 stage=28
@@ -830,7 +831,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0x6 stage=28
 [fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e7000 size=0x7000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50517000 size=0x7000
 [sys-trace] nr=0x6 stage=28
 [fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x6 stage=28
@@ -895,9 +896,9 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500ee000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5051e000 size=0x5000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500f3000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50523000 size=0x5000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xc0 stage=28
@@ -933,9 +934,9 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0x12 stage=28
 [sys-trace] nr=0x12 stage=28
 [sys-trace] nr=0x23 stage=28
-[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200300000 cls=0x2 buf=0x500ddbc0 len=0x2be
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200300000 cls=0x2 buf=0x5050dbc0 len=0x2be
 [sys-trace] nr=0x23 stage=28
-[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200300000 cls=0x2 buf=0x500ddbc0 len=0x2be
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200300000 cls=0x2 buf=0x5050dbc0 len=0x2be
 [sys-trace] nr=0x55 stage=28
 [fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=28
@@ -967,9 +968,9 @@ loader: jumping to entry 0x000000001d7e54fa
 [fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500f8000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50528000 size=0x3000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x2b9900001000 prot=0x200000004 -> commit base=0x500fb000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5052b000 size=0x2000
 [sys-trace] nr=0x55 stage=28
 [fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=28
@@ -1053,7 +1054,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x500fd000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5052d000 size=0x5000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x49 stage=28
@@ -1083,7 +1084,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0x11 stage=28
 [sys-trace] nr=0x11 stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50102000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50532000 size=0x3000
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0x11 stage=28
 [sys-trace] nr=0x27 stage=28
@@ -1103,7 +1104,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50105000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50535000 size=0x5000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xc0 stage=28
@@ -1119,17 +1120,17 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5010a000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5053a000 size=0x1000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5010b000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5053b000 size=0x5000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50110000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50540000 size=0x5000
 [sys-trace] nr=0x55 stage=28
 [fs] CreateFile "\??\C:\Python312\pyvenv.cfg" -> NOT FOUND
 [sys-trace] nr=0x55 stage=28
@@ -1299,9 +1300,9 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50115000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50545000 size=0x3000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50118000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50548000 size=0x5000
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0x55 stage=28
@@ -1367,9 +1368,9 @@ loader: jumping to entry 0x000000001d7e54fa
 [fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5011d000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5054d000 size=0x3000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50120000 size=0xd000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50550000 size=0xd000
 [sys-trace] nr=0x55 stage=28
 [fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=28
@@ -1410,7 +1411,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0x6 stage=28
 [fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5012d000 size=0x12000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5055d000 size=0x12000
 [sys-trace] nr=0x6 stage=28
 [fs/io] ReadFile handle=0x50000 len=57344 -> status=0x0 done=57344
 [sys-trace] nr=0x6 stage=28
@@ -1419,29 +1420,29 @@ loader: jumping to entry 0x000000001d7e54fa
 [fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5013f000 size=0x12000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5056f000 size=0x12000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50151000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50581000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50152000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50582000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50153000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50583000 size=0x2000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013e000 size=0x10000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5056e000 size=0x10000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500e3000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50513000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5013e000 size=0x10000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5056e000 size=0x10000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5012c000 size=0x22000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5055c000 size=0x22000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50151000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50581000 size=0x3000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50151000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50581000 size=0x3000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5012c000 size=0x22000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5055c000 size=0x22000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e3000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50513000 size=0x1000
 [sys-trace] nr=0x55 stage=28
 [fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=28
@@ -1466,11 +1467,11 @@ loader: jumping to entry 0x000000001d7e54fa
 [fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5013e000 size=0x10000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5056e000 size=0x10000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50153000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50583000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5013e000 size=0x10000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5056e000 size=0x10000
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0x55 stage=28
@@ -1593,7 +1594,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x100000004 -> commit base=0x50153000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50583000 size=0x1000
 [sys-trace] nr=0x55 stage=28
 [fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=28
@@ -1643,15 +1644,15 @@ loader: jumping to entry 0x000000001d7e54fa
 [fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50155000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50585000 size=0x5000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5012e000 size=0x20000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5055e000 size=0x20000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50153000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50583000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5012e000 size=0x20000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5055e000 size=0x20000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50153000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50583000 size=0x1000
 [sys-trace] nr=0x55 stage=28
 [fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=28
@@ -1676,13 +1677,13 @@ loader: jumping to entry 0x000000001d7e54fa
 [fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5012e000 size=0x20000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5055e000 size=0x20000 type=0x4000
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5012e000 size=0x20000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5055e000 size=0x20000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x100000004 -> base=0x50404000 size=0x100000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x50754000 size=0x100000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xc0 stage=28
@@ -1831,7 +1832,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0x6 stage=28
 [fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5015a000 size=0x7000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5058a000 size=0x7000
 [sys-trace] nr=0x6 stage=28
 [fs/io] ReadFile handle=0x50000 len=16384 -> status=0x0 done=16384
 [sys-trace] nr=0x6 stage=28
@@ -1840,15 +1841,15 @@ loader: jumping to entry 0x000000001d7e54fa
 [fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50161000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50591000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50162000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50592000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x73006500000004 -> commit base=0x50163000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50593000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50164000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50594000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50165000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50595000 size=0x1000
 [sys-trace] nr=0x55 stage=28
 [fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=28
@@ -1873,7 +1874,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50166000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50596000 size=0x5000
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0xf stage=28
@@ -1897,7 +1898,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0x6 stage=28
 [fs/io] ReadFile handle=0x50000 len=8192 -> status=0x0 done=8192
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5016b000 size=0xb000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5059b000 size=0xb000
 [sys-trace] nr=0x6 stage=28
 [fs/io] ReadFile handle=0x50000 len=32768 -> status=0x0 done=32768
 [sys-trace] nr=0x6 stage=28
@@ -1906,21 +1907,21 @@ loader: jumping to entry 0x000000001d7e54fa
 [fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50176000 size=0xb000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x505a6000 size=0xb000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50181000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x505b1000 size=0x5000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50186000 size=0x9000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x505b6000 size=0x9000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50169000 size=0x16000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50599000 size=0x16000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5018b000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x505bb000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5014c000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5057c000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5014c000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5057c000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50169000 size=0x16000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50599000 size=0x16000
 [sys-trace] nr=0x55 stage=28
 [fs/io] CreateFile "\??\C:\Python312\python312.zip" -> io handle=0x50000 (create_info=1)
 [sys-trace] nr=0x49 stage=28
@@ -1945,11 +1946,11 @@ loader: jumping to entry 0x000000001d7e54fa
 [fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5018b000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x505bb000 size=0x3000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50169000 size=0x15000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50599000 size=0x15000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5018b000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x505bb000 size=0x3000 type=0x4000
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0x55 stage=28
@@ -1961,7 +1962,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [sys-trace] nr=0x11 stage=28
 [sys-trace] nr=0x11 stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5018b000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x505bb000 size=0x3000
 [sys-trace] nr=0xc0 stage=28
 [sys-trace] nr=0x11 stage=28
 [sys-trace] nr=0x27 stage=28
@@ -1993,7 +1994,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [fs/io] Close handle=0x50000 -> status=0x0
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50169000 size=0x15000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50599000 size=0x15000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
@@ -2141,227 +2142,229 @@ loader: jumping to entry 0x000000001d7e54fa
 stdlib-ok hello kernel [('a', 5), ('b', 2)] 55
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50175000 size=0x9000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x505a5000 size=0x9000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500f5000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50525000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50113000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50543000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50153000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50583000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5011a000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5054a000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50108000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50538000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50150000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50580000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x4 -> commit base=0x50108000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50538000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x5011a000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5054a000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50153000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50583000 size=0x1000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50103000 size=0x6000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50533000 size=0x6000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50118000 size=0x5000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50548000 size=0x5000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50130000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50560000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500fb000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5052b000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50152000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50582000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500e3000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50513000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50150000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50580000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50152000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50582000 size=0x2000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50175000 size=0x9000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x505a5000 size=0x9000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50113000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50543000 size=0x2000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50130000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50560000 size=0x3000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e3000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50513000 size=0x1000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50173000 size=0xd000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x505a3000 size=0xd000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50130000 size=0xb000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50560000 size=0xb000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5010f000 size=0x6000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5053f000 size=0x6000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5014f000 size=0x5000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5057f000 size=0x5000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5018b000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x505bb000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500e3000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50513000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50160000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50590000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015e000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5058e000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50103000 size=0x6000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50533000 size=0x6000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5010f000 size=0x6000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5053f000 size=0x6000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e3000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50513000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5014f000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5057f000 size=0x5000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5015e000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5058e000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50160000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50590000 size=0x2000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50173000 size=0xd000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x505a3000 size=0xd000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50118000 size=0x5000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50548000 size=0x5000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5018b000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x505bb000 size=0x2000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500fb000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5052b000 size=0x3000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500fb000 size=0x1a000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5052b000 size=0x1a000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50171000 size=0xf000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x505a1000 size=0xf000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50118000 size=0x6000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50548000 size=0x6000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5014e000 size=0x6000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5057e000 size=0x6000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5018b000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x505bb000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5015e000 size=0x4000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5058e000 size=0x4000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50148000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50578000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50140000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50570000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500e1000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50511000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500ba000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5044a000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500af000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5043f000 size=0x1000 type=0x4000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500ba000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5044a000 size=0x1000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500f5000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50525000 size=0x3000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500fb000 size=0x1a000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5052b000 size=0x1a000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e1000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50511000 size=0x3000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500f1000 size=0x24000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50521000 size=0x24000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500ba000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5044a000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500e1000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50511000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500a8000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50438000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500a6000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50436000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50140000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50570000 size=0x3000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50148000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50578000 size=0x3000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500f1000 size=0x24000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50521000 size=0x24000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500ed000 size=0x28000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5051d000 size=0x28000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50140000 size=0xb000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50570000 size=0xb000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500e5000 size=0x7000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50515000 size=0x7000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500d9000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50509000 size=0x3000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500d9000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50509000 size=0x3000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500af000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5043f000 size=0x1000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500d3000 size=0xa000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50503000 size=0xa000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500af000 size=0x9000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5043f000 size=0x9000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500cd000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5045d000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500bf000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5044f000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500ac000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5043c000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x200000004 -> commit base=0x500ac000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5043c000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x500a8000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50438000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500d3000 size=0xa000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50503000 size=0xa000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x100001000 prot=0x4 -> commit base=0x500a6000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50436000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50130000 size=0xb000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50560000 size=0xb000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x200000004 -> commit base=0x50118000 size=0x6000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50548000 size=0x6000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50118000 size=0x13000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50548000 size=0x13000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5012e000 size=0xd000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5055e000 size=0xd000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500d2000 size=0xb000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50502000 size=0xb000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500a8000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50438000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50064000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50344000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500ac000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5043c000 size=0x2000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500a6000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50436000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50017000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50107000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50017000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50436000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500a6000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50107000 size=0x1000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x500a4000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50103000 size=0x5000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50016000 size=0x2000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50434000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5006d000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501dd000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x501dc000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x5010d000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50011000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50101000 size=0x1000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50013000 size=0x1000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50349000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=28
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501db000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50016000 size=0x2000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5010d000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50011000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501db000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50013000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501dd000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501dc000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50101000 size=0x1000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x5006d000 size=0x1000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50103000 size=0x5000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500a4000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50349000 size=0x1000
+[sys-trace] nr=0x18 stage=28
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50434000 size=0x3000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50091000 size=0x16000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50424000 size=0x13000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50011000 size=0x7000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50101000 size=0x7000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5006b000 size=0x3000 type=0x4000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50349000 size=0x5000 type=0x4000
+[sys-trace] nr=0x1e stage=28
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50109000 size=0x5000 type=0x4000
 [sys-trace] nr=0x1e stage=28
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x501db000 size=0x3000 type=0x4000
 [sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50019000 size=0x2000 type=0x4000
-[sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x5001d000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=28
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x50300000 size=0x4000 type=0x8000
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x50350000 size=0x4000 type=0x8000
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xd stage=28
 [syscall] NtSetInformationThread(ThreadHideFromDebugger) -> ok
@@ -2377,9 +2380,9 @@ stdlib-ok hello kernel [('a', 5), ('b', 2)] 55
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0xf stage=28
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e1000 size=0x3000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50511000 size=0x3000
 [sys-trace] nr=0x18 stage=28
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x500e5000 size=0x7000
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x50515000 size=0x7000
 [sys-trace] nr=0x1f5 stage=28
 [sys-trace] nr=0x1f5 stage=28
 [sys-trace] nr=0x1f0 stage=28
@@ -2389,7 +2392,7 @@ stdlib-ok hello kernel [('a', 5), ('b', 2)] 55
 [sys-trace] nr=0x1f8 stage=28
 [dynload] GetModuleHandleExW(flags=0x0, "mscoree.dll") -> 0x0 MISS
 [sys-trace] nr=0x2c stage=28
-[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=0, ticks_while_CPL3=122
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=0, ticks_while_CPL3=118
   dllmain ret: kb=c0000000 ucrt=1 bcrypt=1 vcrt=1 vcrt1=1 py=1
   user stack trace (from rsp=0x7001fe08):
     [rsp+0x0] ntdll.dll+0x5da24 (0x20005da24)

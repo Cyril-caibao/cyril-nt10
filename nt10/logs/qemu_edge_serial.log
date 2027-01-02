@@ -3,7 +3,7 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 1128080
+loader: nt10krnl.exe bytes = 1128592
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
@@ -61,9 +61,10 @@ loader: jumping to entry 0x000000002d7e54fa
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
 [mm] VMM: direct-map alias check @0x2d7e3000: low=0x100785a4d high=0x100785a4d -> PASS
+[test] VMM 47-bit user cage reserve/commit/release : PASS - reserve 32GiB=yes commit2pages=yes release-unmaps=yes reserve16GiB=yes
 
 [heap] initializing kernel heap...
-[mm] HEAP: arena 0x10a000 size=4096 KiB
+[mm] HEAP: arena 0x10f000 size=4096 KiB
 [test] HEAP alloc/free/reuse : PASS - 256/1024/4096 blocks, reuse=yes, used=0
 [kd] INITKDBG debugger hooks ready
 [compat10] INITKDBG=0x4b443130 MINIEX-probe=0x4e54317f dispatch=9179
@@ -72,7 +73,7 @@ loader: jumping to entry 0x000000002d7e54fa
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=1738959/1485156 main=3497728 stacks=2d90e6d0/2d9126d0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5729006/5947366 main=9287424 stacks=2d90e6d0/2d9126d0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -139,7 +140,7 @@ loader: jumping to entry 0x000000002d7e54fa
 [reactos-port] I/O queues + device stacks + IRP builders : PASS
 
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=4009 base=0x2d7e3000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=4010 base=0x2d7e3000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 
@@ -282,7 +283,7 @@ loader: jumping to entry 0x000000002d7e54fa
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
 [ps] cmdline.txt absent -> built-in python command
 
-[result] kernel selftest failures=0 total_ticks=211
+[result] kernel selftest failures=0 total_ticks=175
 
 [python] boot flag set: attempting original python.exe entry
 [python] calling ntdll RtlCreateHeap @ 0x20000a8b0
@@ -469,29 +470,459 @@ loader: jumping to entry 0x000000002d7e54fa
 [qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x7ffe0000 cls=0x0 buf=0x7001f870 len=0x30
 [syscall] NtQueryVirtualMemory (#0x23): base=0x7ffe0000 state=0x1000 protect=0x2 region=0x1000
 [sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory reserve FAIL type=0x2000 prot=0x1 base=0x10000 size=0x7ffd0000
 [sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x15f800000000 size=0x800000000
 [sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x711869710000 size=0x400000000
 [sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x711869713000 size=0x1000
 [sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00002000 size=0x1000
 [sys-trace] nr=0x18 stage=29
-
-[user] USER-MODE EXCEPTION (ring3) 
-  vector=13 err=0x32 rip=0x201390b34 rsp=0x7001f930 cs=0x23 rflags=0x206
-  rax=0x6f727272 rbx=0x20148abc0 rcx=0x7001f954 rdx=0x0
-  rsi=0x8 rdi=0x7001fbc0 rbp=0xc328c48348038949 r8=0x54 r9=0x54
-  stack: c328c48348038949 7001fbc0 20148ab00 1e 3600000070 2012c320f 7001fa60 2011eb079 bec00017bb94 20148abc0 7001fbc0 410148ab00 202020726f727265 8 20148ab00 2012c319f 501d3c40 501d0100 0 0 211e2c7fffffffff 7001fbc0 20148ab00 20120597c 20148e5e8 20119ca58 501d0000 2 7001fa60 7001fbc0 20148ab00 201100000 70030000 201205e16 4 501d0150 0 0 0 ffffffffffffffff 101 0 0 0 f0000 f0000 0 0 0 0 0 0 0 f0000 f0000 0 0 0 0 0 0 0 f0000 f0000 0 0 0 0 0 0 0 bec00017b914 0 0 2013f10c0 1 20148ab00 2011f784b 501d3e50 2 14 40 0 ffffffffffffffff 101 0 0 0 f0000 f0000 0 0 0 0 0 0
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00004000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00008000 size=0x2000
+[sys-trace] nr=0x49 stage=29
+[sys-trace] nr=0x49 stage=29
+[sys-trace] nr=0x49 stage=29
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00018000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc0000a000 size=0x1000
+[sys-trace] nr=0x31 stage=29
+[sys-trace] nr=0x1f6 stage=29
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00028000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x501d4000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc0002c000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00030000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc0003c000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc0004c000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00050000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc0005c000 size=0x1000
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("kernel32.dll") -> 0x200200000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "GetSystemTimePreciseAsFileTime") -> 0x2002257c0 OK
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00060000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc0006c000 size=0x1000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc0002c000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("kernel32")
+[dynload] LoadLibraryW("kernel32") -> 0x200200000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "AreFileApisANSI") -> 0x200221370 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("api-ms-win-core-string-l1-1-0")
+[dynload] api-ms-win-core-string-l1-1-0 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-string-l1-1-0") FAILED
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "CompareStringEx") -> 0x200216230 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("api-ms-win-core-localization-l1-2-1")
+[dynload] api-ms-win-core-localization-l1-2-1 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-localization-l1-2-1") FAILED
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "EnumSystemLocalesEx") -> 0x20023b4a0 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("api-ms-win-core-datetime-l1-1-1")
+[dynload] api-ms-win-core-datetime-l1-1-1 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-datetime-l1-1-1") FAILED
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "GetDateFormatEx") -> 0x20023b750 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "GetLocaleInfoEx") -> 0x20021d2c0 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "GetTimeFormatEx") -> 0x20023bb00 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "GetUserDefaultLocaleName") -> 0x20021eaf0 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "IsValidLocaleName") -> 0x20023bd60 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "LCMapStringEx") -> 0x2002162b0 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("api-ms-win-core-localization-obsolete-l1-2-0")
+[dynload] api-ms-win-core-localization-obsolete-l1-2-0 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-localization-obsolete-l1-2-0") FAILED
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "LCIDToLocaleName") -> 0x200220dc0 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "LocaleNameToLCID") -> 0x20021e800 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x2014c3000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc0006c000 size=0x1000 type=0x4000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc0006c000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00074000 size=0x1000
+[sys-trace] nr=0x1f6 stage=29
+[sys-trace] nr=0x3d stage=29
+[fs] QueryAttributes "\??\C:\usp10.dll" -> NOT FOUND
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00084000 size=0x1000
+[sys-trace] nr=0x1f8 stage=29
+[dynload] GetModuleHandleExW(flags=0x6, addr=0x2011c2f40) -> 0x201100000 OK
+[sys-trace] nr=0x1f6 stage=29
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00094000 size=0x1000
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc000a0000 size=0x1000
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc0006c000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc00094000 size=0x1000 type=0x4000
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc0002c000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc000ac000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc000b0000 size=0x1000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc000a0000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc000ac000 size=0x1000 type=0x4000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc000ac000 size=0x1000
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("ntdll.dll") -> 0x200000000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200000000, "LdrRegisterDllNotification") -> 0x200084bf0 OK
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200000000, "LdrUnregisterDllNotification") -> 0x2000ce6e0 OK
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc000b8000 size=0x1000
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc0002c000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc000ac000 size=0x1000 type=0x4000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc000ac000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc000bc000 size=0x1000
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc000b8000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc000ac000 size=0x1000 type=0x4000
+[sys-trace] nr=0x100 stage=29
+[syscall] NtInitializeNlsFiles (#0x100) -> base=0x6f000000 locale=0x409 size=0xc2276
+[sys-trace] nr=0x31 stage=29
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x40
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-2")
+[dynload] api-ms-win-core-fibers-l1-1-2 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-fibers-l1-1-2") FAILED
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("kernelbase")
+[dynload] LoadLibraryW("kernelbase") -> 0x200300000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200300000, "FlsGetValue2") -> 0x0 MISS
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("bcryptprimitives.dll")
+[dynload] LoadLibraryW("bcryptprimitives.dll") -> 0x202100000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x202100000, "ProcessPrng") -> 0x202101000 OK
+[sys-trace] nr=0x23 stage=29
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x7ffe0000 cls=0x0 buf=0x7001f790 len=0x30
+[syscall] NtQueryVirtualMemory (#0x23): base=0x7ffe0000 state=0x1000 protect=0x2 region=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory reserve FAIL type=0x2000 prot=0x1 base=0x10000 size=0x7ffd0000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x7db800000000 size=0x800000000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0xd2f8c8d0000 size=0x400000000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0xd2f8c8d3000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00002000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00004000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00008000 size=0x2000
+[sys-trace] nr=0x49 stage=29
+[sys-trace] nr=0x49 stage=29
+[sys-trace] nr=0x49 stage=29
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00018000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00028000 size=0x1000
+[sys-trace] nr=0x1f6 stage=29
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00038000 size=0x1000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0003c000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00048000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00050000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0005c000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0006c000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00070000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00074000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0000a000 size=0x1000
+[sys-trace] nr=0x31 stage=29
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("kernel32.dll") -> 0x200200000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "GetSystemTimePreciseAsFileTime") -> 0x2002257c0 OK
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00080000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0008c000 size=0x1000
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("kernel32")
+[dynload] LoadLibraryW("kernel32") -> 0x200200000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "AreFileApisANSI") -> 0x200221370 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("api-ms-win-core-string-l1-1-0")
+[dynload] api-ms-win-core-string-l1-1-0 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-string-l1-1-0") FAILED
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "CompareStringEx") -> 0x200216230 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("api-ms-win-core-localization-l1-2-1")
+[dynload] api-ms-win-core-localization-l1-2-1 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-localization-l1-2-1") FAILED
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "EnumSystemLocalesEx") -> 0x20023b4a0 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("api-ms-win-core-datetime-l1-1-1")
+[dynload] api-ms-win-core-datetime-l1-1-1 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-datetime-l1-1-1") FAILED
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "GetDateFormatEx") -> 0x20023b750 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "GetLocaleInfoEx") -> 0x20021d2c0 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "GetTimeFormatEx") -> 0x20023bb00 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "GetUserDefaultLocaleName") -> 0x20021eaf0 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "IsValidLocaleName") -> 0x20023bd60 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "LCMapStringEx") -> 0x2002162b0 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("api-ms-win-core-localization-obsolete-l1-2-0")
+[dynload] api-ms-win-core-localization-obsolete-l1-2-0 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-core-localization-obsolete-l1-2-0") FAILED
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "LCIDToLocaleName") -> 0x200220dc0 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200200000, "LocaleNameToLCID") -> 0x20021e800 OK
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00094000 size=0x1000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc0008c000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc00094000 size=0x1000 type=0x4000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0008c000 size=0x1000
+[sys-trace] nr=0x23 stage=29
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x1800e93a0 cls=0x0 buf=0x7001fb80 len=0x30
+[syscall] NtQueryVirtualMemory (#0x23): base=0x1800e9000 state=0x1000 protect=0x40 region=0x465000
+[sys-trace] nr=0x23 stage=29
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x1800e93a0 cls=0x3 buf=0x7001fbb0 len=0x30
+[sys-trace] nr=0x19 stage=29
+[qip] class=0x24 len=0x4 -> 0 (stage=29)
+[sys-trace] nr=0x23 stage=29
+[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x5a17c0de cls=0x0 buf=0x7001fb80 len=0x30
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("version.dll")
+[dynload] LoadLibraryW("version.dll") -> 0x201700000
+[sys-trace] nr=0x1f6 stage=29
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc000ac000 size=0x1000
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x1f5 stage=29
+[dynload] GetModuleHandleW("ntdll.dll") -> 0x200000000
+[sys-trace] nr=0x1f1 stage=29
+[dynload] GetProcAddress(0x200000000, "RtlGetDeviceFamilyInfoEnum") -> 0x20003f890 OK
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x12 stage=29
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("api-ms-win-downlevel-shell32-l1-1-0.dll")
+[dynload] api-ms-win-downlevel-shell32-l1-1-0.dll : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-downlevel-shell32-l1-1-0.dll") FAILED
+[sys-trace] nr=0x154 stage=29
+[sys-trace] nr=0x164 stage=29
+[syscall] unhandled nr=0x164 args=0x7001f320,0x0,0x0,0x7001f3b8,0x7001f410,0x7001f310 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x48 stage=29
+[sys-trace] nr=0xca stage=29
+[syscall] unhandled nr=0xca args=0x501d4920,0x1,0x0,0x0,0x7001f6c0,0x0 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x501d5000 size=0xa000 type=0x4000
+[sys-trace] nr=0xf stage=29
+[sys-trace] nr=0x2f stage=29
+[syscall] unhandled nr=0x2f args=0xfffffffffffffffe,0x8,0x0,0x0,0x7001f510,0x501d0000 -> STATUS_NOT_IMPLEMENTED
+[sys-trace] nr=0x21 stage=29
+[syscall] NtQueryInformationToken (#0x21) class=0x1 len=0x58 -> zeroed SUCCESS
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00094000 size=0x1000
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00098000 size=0x14000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc0008c000 size=0x1000 type=0x4000
+[sys-trace] nr=0x1e stage=29
+[syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc00098000 size=0x14000 type=0x4000
+[sys-trace] nr=0x1f6 stage=29
+[sys-trace] nr=0x1f5 stage=29
+[sys-trace] nr=0x1f5 stage=29
+[sys-trace] nr=0x18 stage=29
+[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0008c000 size=0x1000
+[sys-trace] nr=0x1f0 stage=29
+[dynload] LoadLibraryW("api-ms-win-appmodel-runtime-l1-1-2")
+[dynload] api-ms-win-appmodel-runtime-l1-1-2 : API-SET contract -> NOT a loadable file
+[dynload] LoadLibraryW("api-ms-win-appmodel-runtime-l1-1-2") FAILED
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x4 old=0x2
+[sys-trace] nr=0x50 stage=29
+[syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x4
+[sys-trace] nr=0x1f8 stage=29
+[dynload] GetModuleHandleExW(flags=0x0, "mscoree.dll") -> 0x0 MISS
+[sys-trace] nr=0x2c stage=29
+[python] original python.exe called NtTerminateProcess: handle=0x0 exit_status=13, ticks_while_CPL3=18
   dllmain ret: kb=c0000000 ucrt=1 bcrypt=1 vcrt=1 vcrt1=1 py=0
-  py stage=29
-  stack-codeptrs: 7001f598:20001e2a9 7001f5c8:2006079f9 7001f5d8:20001ead2 7001f648:20001e3ad 7001f718:2000265f6 7001f788:200050800 7001f798:20001e2a9 7001f7a8:200050800 7001f7d8:200335c0d 7001f7e8:20119b956 7001f7f8:200335c0d 7001f808:200354283 7001f828:200354283 7001f868:2011eaea7 7001f968:2011eb079 7001f9f8:20119ca58 7001fa28:201100000 7001fb98:2011f784b 7001fcd8:2011706f0 7001fce8:20036c4a6 7001fd08:201160554 7001fd10:201100000 7001fd18:20034b4fb 7001fd68:201100000 7001fdc8:200000007 7001fdf8:200074929 7001fe00:201100000 7001fe38:20100369a 7001fe40:201008154 7001fe58:2000b6d76 7001fe68:2010033f1 7001fe78:201100000 7001feb8:2008087a7 7001ff00:201100000
-  stack-status-scan:
-  kb nls_init ret=0 ansi=fde9 oem=fde9
-  bcryptdbg: f68f4=1 i68a8=1 i6860=1 flags=e f21740=1 iat816=200061570
-  bcryptcs: c1=ffffffffffffffff ffffffff 0 0 c2=ffffffffffffffff ffffffff 0 0
-  heapdbg: seeded=501d0000 csrport=501d0000 csrflags=0 pebheap=501d0000 csrflagb=ffffffff00000000
-  kb dbg: gAnsiCP=fde9 checkpoint=64 apiSetHashN=0
-  dbg f0960=14fb180 f0968=989680 kuser300=989680
-  ucrt[ef440]=1 cookie=a440700859b4 lockcnt=1 cs_lockcnt=ffffffff cs_spin=ffffffff00000000 icsx_enc=1700a44070285b91
-  ucrt[ef460]=1 [ef464]=2 [f0178]=fffffffe
-  ucrt onexit tables: f1270=a440700859b4 a440700859b4 a440700859b4 | f1258=a440700859b4 a440700859b4 a440700859b4
-  xi ret: 2006ef001 f800a44070285f01 a44070085901 1 1 501d0001 0 7ffde001 1 7ff90c01 1 0 0 0 1 1
-NT10_USER_EXCEPTION vector=13 rip=0x201390b34
+  user stack trace (from rsp=0x7001fdc8):
+    [rsp+0x0] ntdll.dll+0x5da24 (0x20005da24)
+    [rsp+0x10] python.exe+0xe97c0 (0x1800e97c0)
+    [rsp+0x18] python.exe+0xe97c0 (0x1800e97c0)
+    [rsp+0x20] python.exe+0xf6f3e (0x1800f6f3e)
+    [rsp+0x30] KERNEL32.dll+0x1e82b (0x20021e82b)
+    [rsp+0x50] python.exe+0xe97c0 (0x1800e97c0)
+    [rsp+0x60] python.exe+0xf6fa4 (0x1800f6fa4)
+    [rsp+0x80] python.exe+0xe97c0 (0x1800e97c0)
+    [rsp+0x90] python.exe+0xf708b (0x1800f708b)
+    [rsp+0xb8] ntdll.dll+0x165584 (0x200165584)
+    [rsp+0xf0] python.exe+0xe97ab (0x1800e97ab)
+PYTHON_ATTEMPT_EXIT status=13

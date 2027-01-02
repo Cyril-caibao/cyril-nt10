@@ -3,7 +3,7 @@ BdsDxe: loading Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,
 BdsDxe: starting Boot0002 "UEFI Non-Block Boot Device" from PciRoot(0x0)/Pci(0x2,0x0)
 
 === NT10 UEFI loader : PE10 kernel image test ===
-loader: nt10krnl.exe bytes = 1128080
+loader: nt10krnl.exe bytes = 1128592
 loader: PE Machine          = 0x0000000000008664
 loader: NumberOfSections   = 33
 loader: Characteristics    = 0x0000000000000022
@@ -64,9 +64,10 @@ loader: jumping to entry 0x000000001d7e54fa
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + direct map @ 0xffff800000000000
 [mm] VMM: direct-map alias check @0x1d7e3000: low=0x100785a4d high=0x100785a4d -> PASS
+[test] VMM 47-bit user cage reserve/commit/release : PASS - reserve 32GiB=yes commit2pages=yes release-unmaps=yes reserve16GiB=yes
 
 [heap] initializing kernel heap...
-[mm] HEAP: arena 0x10a000 size=4096 KiB
+[mm] HEAP: arena 0x10f000 size=4096 KiB
 [test] HEAP alloc/free/reuse : PASS - 256/1024/4096 blocks, reuse=yes, used=0
 [kd] INITKDBG debugger hooks ready
 [compat10] INITKDBG=0x4b443130 MINIEX-probe=0x4e54317f dispatch=9179
@@ -75,7 +76,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=1622862/1953046 main=3093248 stacks=1d90e6d0/1d9126d0
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6504008/6599852 main=10672384 stacks=1d90e6d0/1d9126d0
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -142,7 +143,7 @@ loader: jumping to entry 0x000000001d7e54fa
 [reactos-port] I/O queues + device stacks + IRP builders : PASS
 
 [pe10] testing real CFG dispatch/GFIDS validation and exported Nt / Zw entries...
-[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=4009 base=0x1d7e3000
+[test] PE10 CFG: GFIDS validator + dispatch icall endpoint : PASS - valid=1 +1=0 bad=0 zero=0 dispatch=0x12340c22 gfids=4010 base=0x1d7e3000
 [NtQueryDebugFilterState] comp=0x0 level=0 -> 0
 [test] PE10 exports: Nt / Zw wrappers dispatch implemented syscalls : PASS - NtQueryDebugFilterState=0 ZwQueryLicenseValue=0xc0000034 NtIsUILanguageComitted=0
 

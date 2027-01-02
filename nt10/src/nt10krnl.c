@@ -127,6 +127,33 @@ static int test_pmm(void) {
     return ok;
 }
 
+static int test_user_large_reserve(void) {
+    u64 hint = 0x7db800000000ULL, sz = 0x800000000ULL; /* 32 GiB PartitionAlloc cage */
+    u64 hint2 = 0xd2f8c8d0000ULL, sz2 = 0x400000000ULL; /* 16 GiB secondary cage */
+    u64 va = vmm_user_reserve(hint, sz);
+    int ok = (va == hint);
+    if (ok) {
+        ok = (vmm_user_commit(va, 0x2000ULL, 0x7ULL) != 0) &&
+             vmm_user_is_mapped(va) && vmm_user_is_mapped(va + 0x1000ULL) &&
+             !vmm_user_is_mapped(va + 0x2000ULL);
+    }
+    if (va) vmm_user_release(va, sz);
+    ok = ok && !vmm_user_is_mapped(hint);
+    {
+        u64 va2 = ok ? vmm_user_reserve(hint2, sz2) : 0;
+        ok = ok && (va2 == hint2);
+        if (va2) vmm_user_release(va2, sz2);
+    }
+    {
+        char d[160];
+        ksnprintf(d, sizeof(d), "reserve 32GiB=%s commit2pages=%s release-unmaps=%s reserve16GiB=%s",
+                  (va == hint) ? "yes" : "no", ok ? "yes" : "no",
+                  !vmm_user_is_mapped(hint) ? "yes" : "no", ok ? "yes" : "no");
+        test_result("VMM 47-bit user cage reserve/commit/release", ok, d);
+    }
+    return ok;
+}
+
 static int test_heap(void) {
     u64 before = heap_used_blocks();
     u8 *a = (u8 *)kmalloc(256);
@@ -539,6 +566,7 @@ __declspec(dllexport) __declspec(code_seg("PAGELK")) u64 KiSystemStartup(NT10_BO
     pmm_init(bi);
     test_pmm();
     vmm_init(bi);
+    test_user_large_reserve();
     kprintf("\n[heap] initializing kernel heap...\n");
     heap_init();
     test_heap();
