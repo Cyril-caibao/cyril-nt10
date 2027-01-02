@@ -33,6 +33,7 @@
 #define THREAD_ZOMBIE  4
 #define THREAD_SLEEPING 5
 #define THREAD_WAITING  6
+#define THREAD_SUSPENDED 7
 
 typedef struct nt10_kobj nt10_kobj;
 extern void nt10_kobj_signal(nt10_kobj *obj);
@@ -78,6 +79,8 @@ typedef struct nt10_thread {
     u32 alerted;
     u32 alert_obj;        /* wait key for NtWaitForAlertByThreadId */
     u32 alert_pad;
+    u32 suspend_count;
+    u32 sched_pad;
     u64 teb_va;
     u64 thread_handle;    /* kernel event handle returned by NtCreateThreadEx */
     void *exit_event;     /* referenced notification event for thread handle */
@@ -346,7 +349,7 @@ static void fpu_init_default(u8 *st) {
 
 int sched_create_user_thread(const char *name, u64 start_routine, u64 start_context,
                              u64 user_stack_top, u64 teb_va, u32 user_tid,
-                             u64 thread_handle, u32 *out_tid) {
+                             u64 thread_handle, u32 *out_tid, int start_suspended) {
     u64 flags = irq_save();
     int i;
     for (i = 2; i < NT10_MAX_THREADS; i++) {
@@ -376,11 +379,17 @@ int sched_create_user_thread(const char *name, u64 start_routine, u64 start_cont
         fpu_init_default(t->fpu_state);
         name_copy(t->name, name, sizeof(t->name));
         build_initial_stack(t);
-        t->state = THREAD_READY;
-        t->ready_seq = ++g_ready_seq;
+        if (start_suspended) {
+            t->state = THREAD_SUSPENDED;
+            t->suspend_count = 1;
+        } else {
+            t->state = THREAD_READY;
+            t->ready_seq = ++g_ready_seq;
+        }
         if (out_tid) *out_tid = (u32)i;
-        kprintf("[sched] user thread created tid=%u user_tid=0x%x start=0x%llx ctx=0x%llx rsp=0x%llx teb=0x%llx handle=0x%llx\n",
-                (u32)i, user_tid, start_routine, start_context, user_stack_top, teb_va, thread_handle);
+        kprintf("[sched] user thread created tid=%u user_tid=0x%x start=0x%llx ctx=0x%llx rsp=0x%llx teb=0x%llx handle=0x%llx%s\n",
+                (u32)i, user_tid, start_routine, start_context, user_stack_top, teb_va, thread_handle,
+                start_suspended ? " (suspended)" : "");
         irq_restore(flags);
         return 0;
     }
@@ -395,6 +404,66 @@ int sched_set_thread_exit_event(u32 tid, void *event_obj) {
     g_threads[tid].exit_event = event_obj;
     irq_restore(flags);
     return 0;
+}
+
+/* Round 42: NtSuspendThread / NtResumeThread and CREATE_SUSPENDED.
+ * Windows keeps a per-thread suspend count; a thread runs again only when
+ * the count drops back to zero.  For the current thread, suspend blocks the
+ * syscall exit path in the scheduler until another thread resumes it. */
+int sched_suspend_thread_by_tid(u32 tid, u32 *prev_count) {
+    nt10_thread_t *t;
+    u64 flags;
+    if (tid >= NT10_MAX_THREADS) return -1;
+    flags = irq_save();
+    t = &g_threads[tid];
+    if (t->state == THREAD_FREE || t->state == THREAD_ZOMBIE || t->is_idle) {
+        irq_restore(flags);
+        return -1;
+    }
+    if (prev_count) *prev_count = t->suspend_count;
+    t->suspend_count++;
+    if (t->suspend_count == 1) {
+        if (t == g_current) {
+            t->state = THREAD_SUSPENDED;
+            sched_schedule_locked();
+        } else if (t->state == THREAD_READY) {
+            t->state = THREAD_SUSPENDED;
+        }
+    }
+    irq_restore(flags);
+    return 0;
+}
+
+int sched_resume_thread_by_tid(u32 tid, u32 *prev_count) {
+    nt10_thread_t *t;
+    u64 flags;
+    if (tid >= NT10_MAX_THREADS) return -1;
+    flags = irq_save();
+    t = &g_threads[tid];
+    if (t->state == THREAD_FREE || t->state == THREAD_ZOMBIE || t->is_idle) {
+        irq_restore(flags);
+        return -1;
+    }
+    if (prev_count) *prev_count = t->suspend_count;
+    if (t->suspend_count > 0) {
+        t->suspend_count--;
+        if (t->suspend_count == 0 && t->state == THREAD_SUSPENDED) {
+            t->state = THREAD_READY;
+            t->ready_seq = ++g_ready_seq;
+        }
+    }
+    irq_restore(flags);
+    return 0;
+}
+
+/* A woken thread with a nonzero suspend count stays suspended until resumed. */
+static void make_ready_locked(nt10_thread_t *t) {
+    if (t->suspend_count > 0) {
+        t->state = THREAD_SUSPENDED;
+    } else {
+        t->state = THREAD_READY;
+        t->ready_seq = ++g_ready_seq;
+    }
 }
 
 static void notify_exit_locked(nt10_thread_t *cur, u64 exit_code) {
@@ -416,8 +485,7 @@ void thread_exit(u64 exit_code) {
     if (cur->joiner) {
         nt10_thread_t *j = cur->joiner;
         if (j->state == THREAD_BLOCKED) {
-            j->state = THREAD_READY;
-            j->ready_seq = ++g_ready_seq;
+            make_ready_locked(j);
         }
         cur->joiner = 0;
     }
@@ -509,16 +577,14 @@ static void wake_sleepers_locked(u64 now) {
         if (t->state == THREAD_SLEEPING) {
             if ((i64)(now - t->wake_tick) >= 0) {
                 t->wake_tick = 0;
-                t->state = THREAD_READY;
-                t->ready_seq = ++g_ready_seq;
+                make_ready_locked(t);
             }
         } else if (t->state == THREAD_WAITING) {
             if (t->wait_deadline && (i64)(now - t->wait_deadline) >= 0) {
                 t->wait_deadline = 0;
                 t->wait_obj = 0;
                 t->wait_result = 0; /* timeout */
-                t->state = THREAD_READY;
-                t->ready_seq = ++g_ready_seq;
+                make_ready_locked(t);
             }
         }
     }
@@ -551,8 +617,7 @@ void sched_wake_waiters_locked(void *obj, int wake_all)
         t->wait_obj = 0;
         t->wait_deadline = 0;
         t->wait_result = 1; /* signaled */
-        t->state = THREAD_READY;
-        t->ready_seq = ++g_ready_seq;
+        make_ready_locked(t);
         if (!wake_all) break;
     }
 }
@@ -703,9 +768,9 @@ int sched_current_tid(void) {
 int sched_user_thread_count(void) {
     int i, n = 0;
     u64 flags = irq_save();
-    for (i = 1; i < NT10_MAX_THREADS; i++) {
+    for (i = 0; i < NT10_MAX_THREADS; i++) {
         nt10_thread_t *t = &g_threads[i];
-        if (t->is_idle) continue;
+        if (t->is_idle || !t->is_user_thread) continue;
         if (t->state == THREAD_FREE || t->state == THREAD_ZOMBIE) continue;
         n++;
     }

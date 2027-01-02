@@ -831,6 +831,22 @@ static u64 sys_query_system_information(u64 cls, u64 buf, u64 len, u64 retlen) {
         if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 8;
         return NT_STATUS_SUCCESS;
     }
+    if (cls == 1) { /* SystemProcessorInformation (12 bytes on x64) */
+        u8 *b;
+        if (len < 0x0c) {
+            if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 0x0c;
+            return NT_STATUS_INFO_LENGTH_MISMATCH;
+        }
+        if (!user_ptr_ok(buf, 0x0c)) return NT_STATUS_ACCESS_VIOLATION;
+        b = (u8 *)buf;
+        *(volatile u16 *)(b + 0x00) = 9;       /* PROCESSOR_ARCHITECTURE_AMD64 */
+        *(volatile u16 *)(b + 0x02) = 6;       /* ProcessorLevel */
+        *(volatile u16 *)(b + 0x04) = 0x9e0a;  /* ProcessorRevision */
+        *(volatile u16 *)(b + 0x06) = 1;       /* MaximumProcessors */
+        *(volatile u32 *)(b + 0x08) = 0;       /* ProcessorFeatureBits */
+        if (retlen && user_ptr_ok(retlen, 4)) *(volatile u32 *)retlen = 0x0c;
+        return NT_STATUS_SUCCESS;
+    }
     if (cls == 0) { /* SystemBasicInformation (0x40 bytes on x64) */
         u8 *b;
         u32 i;
@@ -3451,7 +3467,7 @@ static u64 sys_create_thread_ex(u64 out_ptr, u64 access, u64 oa, u64 process,
         return NT_STATUS_INSUFFICIENT_RESOURCES;
     }
     rc = sched_create_user_thread("user", start, arg, user_rsp, teb, user_tid,
-                                  event_handle, &tid);
+                                  event_handle, &tid, (flags & 1ULL) ? 1 : 0);
     if (rc != 0) {
         (void)nt10_kobj_close(event_handle);
         return NT_STATUS_INSUFFICIENT_RESOURCES;
@@ -3504,6 +3520,29 @@ static u64 sys_wait_for_alert_by_thread_id(u64 address, u64 timeout_ptr) {
     }
     if (sched_wait_alert_current(timed, ticks)) return NT_STATUS_ALERTED;
     return NT_STATUS_TIMEOUT;
+}
+
+/* Round 42: NtResumeThread (0x52), NtSuspendThread (0x1bd). */
+static u64 sys_resume_thread(u64 handle, u64 prev_ptr) {
+    nt10_thread_entry_t ent;
+    u32 prev = 0;
+    if (!resolve_thread_handle(handle, &ent)) return NT_STATUS_INVALID_HANDLE;
+    if (prev_ptr && !user_ptr_ok(prev_ptr, 4)) return NT_STATUS_ACCESS_VIOLATION;
+    if (sched_resume_thread_by_tid(ent.tid, &prev) != 0) return NT_STATUS_INVALID_HANDLE;
+    if (prev_ptr) *(volatile u32 *)prev_ptr = prev;
+    kprintf("[thread] NtResumeThread handle=0x%llx tid=%u prev=%u\n", handle, ent.tid, prev);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_suspend_thread(u64 handle, u64 prev_ptr) {
+    nt10_thread_entry_t ent;
+    u32 prev = 0;
+    if (!resolve_thread_handle(handle, &ent)) return NT_STATUS_INVALID_HANDLE;
+    if (prev_ptr && !user_ptr_ok(prev_ptr, 4)) return NT_STATUS_ACCESS_VIOLATION;
+    if (sched_suspend_thread_by_tid(ent.tid, &prev) != 0) return NT_STATUS_INVALID_HANDLE;
+    if (prev_ptr) *(volatile u32 *)prev_ptr = prev;
+    kprintf("[thread] NtSuspendThread handle=0x%llx tid=%u prev=%u\n", handle, ent.tid, prev);
+    return NT_STATUS_SUCCESS;
 }
 
 static u64 sys_query_information_thread(u64 handle, u64 cls, u64 buf, u64 len, u64 retlen) {
@@ -4740,6 +4779,8 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x07: return sys_device_io_control(a1, a2, a3, a4, a5, a6);
     case 0x04: return sys_wait_single(a1, a2, a3); /* NtWaitForSingleObject */
     case 0xc2: return sys_create_thread_ex(a1, a2, a3, a4, a5, a6, g_syscall_arg7); /* NtCreateThreadEx */
+    case 0x52: return sys_resume_thread(a1, a2); /* NtResumeThread */
+    case 0x1bd: return sys_suspend_thread(a1, a2); /* NtSuspendThread */
     case 0x70: return sys_alert_thread_by_thread_id(a1); /* NtAlertThreadByThreadId */
     case 0x1d1: return sys_wait_for_alert_by_thread_id(a1, a2); /* NtWaitForAlertByThreadId */
     case 0x06: return sys_read_file(a1, a2, a3, a4, a5, a6);

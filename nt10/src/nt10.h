@@ -203,7 +203,9 @@ extern nt10_uctx_t *g_syscall_ctx_cur;
 extern u64 g_syscall_arg7;
 int sched_create_user_thread(const char *name, u64 start_routine, u64 start_context,
                              u64 user_stack_top, u64 teb_va, u32 user_tid,
-                             u64 thread_handle, u32 *out_tid);
+                             u64 thread_handle, u32 *out_tid, int start_suspended);
+int sched_suspend_thread_by_tid(u32 tid, u32 *prev_count);
+int sched_resume_thread_by_tid(u32 tid, u32 *prev_count);
 void sched_bind_main_user(u64 teb_va, u32 user_tid);
 int sched_terminate_thread_by_tid(u32 tid, u64 exit_status);
 void sched_exit_current_thread(u64 exit_status) __attribute__((noreturn));
