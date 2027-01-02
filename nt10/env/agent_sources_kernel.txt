@@ -7,3 +7,50 @@ kernel_net_afd_native
 reactos_cmlib
 reactos_vfat
 kernel_net_events
+reactos_cmlib_adapter
+reactos_cmlib_full/cmcheck
+reactos_cmlib_full/cmheal
+reactos_cmlib_full/cmindex
+reactos_cmlib_full/cminit
+reactos_cmlib_full/cmkeydel
+reactos_cmlib_full/cmname
+reactos_cmlib_full/cmse
+reactos_cmlib_full/cmvalue
+reactos_cmlib_full/hivebin
+reactos_cmlib_full/hivecell
+reactos_cmlib_full/hiveinit
+reactos_cmlib_full/hivesum
+reactos_cmlib_full/hivewrt
+# Batch 2: full ReactOS sdk/lib/dnslib migration (18 .c files + adapter)
+reactos_dnslib_adapter
+reactos_dnslib_full/addr
+reactos_dnslib_full/debug
+reactos_dnslib_full/dnsaddr
+reactos_dnslib_full/dnsutil
+reactos_dnslib_full/flatbuf
+reactos_dnslib_full/hostent
+reactos_dnslib_full/ip6
+reactos_dnslib_full/memory
+reactos_dnslib_full/name
+reactos_dnslib_full/print
+reactos_dnslib_full/record
+reactos_dnslib_full/rrprint
+reactos_dnslib_full/sablob
+reactos_dnslib_full/straddr
+reactos_dnslib_full/string
+reactos_dnslib_full/table
+reactos_dnslib_full/utf8
+# Batch 3: full ReactOS sdk/lib/inflib migration (6 ROS-side .c + adapter; host-side files kept in tree)
+reactos_inflib_adapter
+reactos_inflib_full/infcore
+reactos_inflib_full/infget
+reactos_inflib_full/infput
+reactos_inflib_full/infrosgen
+reactos_inflib_full/infrosget
+reactos_inflib_full/infrosput
+# Batch 4: full ReactOS sdk/lib/tzlib migration (1 .c + adapter)
+reactos_tzlib_adapter
+reactos_tzlib_full/tzlib
+# Batch 5: full ReactOS sdk/lib/ioevent migration (1 .c + psdk/ioevent.h header + adapter)
+reactos_ioevent_adapter
+reactos_ioevent_full/ioevent
