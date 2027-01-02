@@ -2095,10 +2095,14 @@ u32 __stdcall Nt10EdgeGetModuleFileNameW(u64 hmod, u16 *buf, u32 size)
             /* Edge probe: msedge.exe (same 10-char length). */
             for (i = 0; i < 10; i++) tmp[n - 10 + i] = (u16)(u8)real_edge[i];
         } else if (edge_module_loaded_wide(w_hostfxr)) {
-            /* PowerShell probe: pwsh.exe (8 chars, shrink path by 2). */
-            for (i = 0; i < 8; i++) tmp[n - 10 + i] = (u16)(u8)real_ps[i];
-            n -= 2;
-            tmp[n] = 0;
+            /* PowerShell probe: pwsh.exe.  Round 26's kernel image-path
+             * override reports C:\compat\python.exe; our PowerShell pack
+             * tree lives in C:\Python312\, so normalize the whole path to
+             * C:\Python312\pwsh.exe (21 chars). */
+            static const u16 py_pwsh[] = {'C',':','\\','P','y','t','h','o','n','3','1','2','\\',
+                                          'p','w','s','h','.','e','x','e',0};
+            for (i = 0; i < sizeof(py_pwsh) / sizeof(py_pwsh[0]); i++) tmp[i] = py_pwsh[i];
+            n = 21;
         }
     }
     if (n + 1 > size) return 0;

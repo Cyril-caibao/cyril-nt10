@@ -27,7 +27,7 @@ loader: relocations applied= 12338
 loader: compat python.exe bytes = 5400944
 loader: compat modules.pak bytes = 398320656
 loader: compat modules.pak addr  = 0x0000000023266000
-loader: compat rootfs.pak bytes = 69069907
+loader: compat rootfs.pak bytes = 14381888
 loader: compat cmdline.txt bytes = 95
 loader: compat locale.nls bytes = 795254
 loader: compat python_mode.flag bytes = 1
@@ -56,9 +56,9 @@ loader: jumping to entry 0x000000003b36f41a
 [test] exception #BP (int3) : PASS
 
 [mm] initializing PMM/VMM/heap...
-[mm] PMM: UEFI map entries=125, conventional ranges=9 (2037 MiB)
-[mm] PMM: managed free=521405 pages (2036 MiB), kernel [0x3b36c000..0x3c000000)
-[test] PMM alloc/free/contiguous-4 : PASS - free=521405 pages, alloc4=0x101000, count-restored=yes
+[mm] PMM: UEFI map entries=125, conventional ranges=9 (2089 MiB)
+[mm] PMM: managed free=534756 pages (2088 MiB), kernel [0x3b36c000..0x3c000000)
+[test] PMM alloc/free/contiguous-4 : PASS - free=534756 pages, alloc4=0x101000, count-restored=yes
 [mm] VMM: own 4-level page tables active, CR3=0x105000
 [mm] VMM: low 1 GiB identity map + 4 GiB direct map @ 0xffff800000000000
 [mm] VMM: direct-map alias check @0x3b36c000: low=0x100785a4d high=0x100785a4d -> PASS
@@ -74,7 +74,7 @@ loader: jumping to entry 0x000000003b36f41a
 [test] PIC/PIT timer IRQ0 (10 ticks) : PASS - ticks 0 -> 10 (hz=100, hlt loops=9)
 
 [threads] testing real kernel threads, per-thread stacks and PIT preemption...
-[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=6556938/6709027 main=10563840 stacks=3b76bc40/3b76fc40
+[test] threads: preemptive switch + stack isolation : PASS - switches=6 preempts=3 counts=5771805/5805431 main=9565696 stacks=3b76bc40/3b76fc40
 [test] threads: blocking join + exit code + yield : PASS - tid=2 join=0 exit=0xc0ffee yields=8 (expect 0xC0FFEE, 8)
 [test] threads: blocking sleep + idle fallback : PASS - sleep(5): ticks 18 -> 23 (delta=5, idle fallback exercised)
 
@@ -127,7 +127,7 @@ loader: jumping to entry 0x000000003b36f41a
 [reactos-port] RTL LZNT1 compress/decompress/fragment (ws=0x8010) : PASS
 [reactos-port] executive/I-O work queues async worker threads (ex/io dispatch) : PASS
 [reactos-port] KEVENT blocking wait/wake + notification/sync auto-reset + timeout : PASS
-[reactos-port] LDR PE resources + RtlFindMessage (type=11 count=1 size=444) : PASS
+[reactos-port] LDR PE resources + RtlFindMessage (type=11 count=1 size=456) : PASS
 [reactos-port] RTL range list (add/conflict/shared/available/find/iter/copy/invert/merge) : PASS
 [reactos-port] RTL large integer arithmetic (add/sub/mul/div/shift/magic divide) : PASS
 [reactos-port] RTL NtStatus->Win32 error table (1000+ mappings, last-error, error mode) : PASS
@@ -317,7 +317,7 @@ loader: jumping to entry 0x000000003b36f41a
 [imports] python312.dll : NOT_REGISTERED
 [dll] loader hooks provided by pe.c dynamic trampolines (merged)
 [ps] custom cmdline override (95 bytes): "C:\compat\msedge.exe" --no-sandbox --single-process --disable-gpu --in-process-gpu about:blank
-[rootfs] mapped 0x1f087000/69069907 entries=33
+[rootfs] mapped 0x224ae000/14381888 entries=27
 [edge-iat] python.exe(msedge.exe): redirected 9 KERNEL32 loader IAT slot(s) to native API-set resolver
 [edge-iat] msedge_elf.dll: redirected 8 KERNEL32 loader IAT slot(s) to native API-set resolver
 [edge-iat] ucrtbase.dll: redirected 5 KERNEL32 loader IAT slot(s) to native API-set resolver
@@ -325,9 +325,9 @@ loader: jumping to entry 0x000000003b36f41a
 [edge-dll] real msedge_elf.dll (3800904 B) mapped @0x201200000, PE exports bound : PASS
 [fs] python312.zip=0x0/0 python312._pth=0x0/0 tree=0x0/0 (io/ramfs payload updated)
 [ps] mapped locale.nls blob @0x6f000000 (795254 bytes, 195 pages)
-[ps] cmdline.txt blob=0x1efc1000/95 text="C:\compat\msedge.exe" --no-sandbox --single-process --disable-gpu --in-process-gpu about:blank
+[ps] cmdline.txt blob=0x223e8000/95 text="C:\compat\msedge.exe" --no-sandbox --single-process --disable-gpu --in-process-gpu about:blank
 
-[result] kernel selftest failures=0 total_ticks=359
+[result] kernel selftest failures=0 total_ticks=422
 
 [python] boot flag set: attempting original python.exe entry
 [heapdbg] skip gSharedHeap seed (compact user32 @0x200900000)
@@ -394,7 +394,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0xf stage=0
 [sys-trace] nr=0xf stage=0
 [sys-trace] nr=0x31 stage=1
-[qpc] ptr=0x7001feb0 freq=0x0 ticks=361 -> 36100000
+[qpc] ptr=0x7001feb0 freq=0x0 ticks=425 -> 42500000
 [sys-trace] nr=0x1f5 stage=1
 [dynload] GetModuleHandleW("KernelBase.dll") -> 0x200300000
 [sys-trace] nr=0x1f1 stage=1
@@ -424,7 +424,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x49 stage=1
 [sys-trace] nr=0x49 stage=1
 [sys-trace] nr=0x31 stage=1
-[qpc] ptr=0x7001fe20 freq=0x0 ticks=362 -> 36200000
+[qpc] ptr=0x7001fe20 freq=0x0 ticks=427 -> 42700000
 [sys-trace] nr=0x48 stage=2
 [sys-trace] nr=0xca stage=2
 [syscall] unhandled nr=0xca args=0x501d3f20,0x1,0x0,0x0,0x7001fc30,0x38000038 -> STATUS_NOT_IMPLEMENTED
@@ -454,7 +454,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x1f8 stage=2
 [dynload] GetModuleHandleExW(flags=0x5, addr=0x200808690) -> 0x200800000 OK
 [sys-trace] nr=0x31 stage=3
-[qpc] ptr=0x7001fea0 freq=0x0 ticks=363 -> 36300000
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=428 -> 42800000
 [sys-trace] nr=0x1f0 stage=3
 [dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") ptr=0x2010145d0 rip=0x7ff5000a ret=0x20100572f
 [dynload] wraw=61,70,69,20000002d,6d,73,2d,77
@@ -476,7 +476,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x1f1 stage=3
 [dynload] GetProcAddress(0x200200000, "FlsSetValue") -> 0x20021ca50 OK
 [sys-trace] nr=0x31 stage=4
-[qpc] ptr=0x7001fea0 freq=0x0 ticks=363 -> 36300000
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=428 -> 42800000
 [sys-trace] nr=0x1f0 stage=4
 [dynload] LoadLibraryW("api-ms-win-core-synch-l1-2-0") ptr=0x2011052d8 rip=0x7ff5000a ret=0x2011034bf
 [dynload] wraw=61,70,69,20000002d,6d,73,2d,77
@@ -498,7 +498,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x1f1 stage=4
 [dynload] GetProcAddress(0x200200000, "FlsSetValue") -> 0x20021ca50 OK
 [sys-trace] nr=0x31 stage=29
-[qpc] ptr=0x7001fe80 freq=0x0 ticks=363 -> 36300000
+[qpc] ptr=0x7001fe80 freq=0x0 ticks=429 -> 42900000
 [sys-trace] nr=0x19 stage=30
 [qip] class=0x24 len=0x4 -> 0 (stage=30)
 [sys-trace] nr=0x48 stage=30
@@ -532,7 +532,7 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x8,0x0 -> STATUS_NOT_IMPLEMENTED
 [sys-trace] nr=0xf stage=30
 [sys-trace] nr=0x31 stage=31
-[qpc] ptr=0x7001fe80 freq=0x0 ticks=364 -> 36400000
+[qpc] ptr=0x7001fe80 freq=0x0 ticks=430 -> 43000000
 [sys-trace] nr=0x48 stage=31
 [sys-trace] nr=0xca stage=31
 [syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x70,0x0 -> STATUS_NOT_IMPLEMENTED
@@ -546,9 +546,9 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] unhandled nr=0xca args=0x501d9410,0x1,0x0,0x0,0x501d92a0,0x0 -> STATUS_NOT_IMPLEMENTED
 [sys-trace] nr=0xf stage=31
 [sys-trace] nr=0x31 stage=32
-[qpc] ptr=0x7001feb0 freq=0x0 ticks=364 -> 36400000
+[qpc] ptr=0x7001feb0 freq=0x0 ticks=430 -> 43000000
 [sys-trace] nr=0x31 stage=35
-[qpc] ptr=0x7001fea0 freq=0x0 ticks=364 -> 36400000
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=431 -> 43100000
 [sys-trace] nr=0x50 stage=35
 [syscall] NtProtectVirtualMemory (#0x50): base=0x2015c3000 size=0x100 new=0x2 old=0x40
 [sys-trace] nr=0x1f5 stage=35
@@ -599,7 +599,7 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc0000a000 size=0x1000 ret=0x200354268
 [a18] args=ffffffffffffffff,7001fb70,0,7001fb78,500001000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x31 stage=35
-[qpc] ptr=0x7001fe00 freq=0x0 ticks=366 -> 36600000
+[qpc] ptr=0x7001fe00 freq=0x0 ticks=433 -> 43300000
 [sys-trace] nr=0x1f6 stage=35
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\compat\msedge.exe" (20 chars)
 [sys-trace] nr=0x1f0 stage=35
@@ -853,7 +853,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x1e stage=35
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc000cc000 size=0x1000 type=0x4000
 [sys-trace] nr=0x31 stage=36
-[qpc] ptr=0x7001fea0 freq=0x0 ticks=369 -> 36900000
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=439 -> 43900000
 [sys-trace] nr=0x50 stage=36
 [syscall] NtProtectVirtualMemory (#0x50): base=0x218feb000 size=0x100 new=0x2 old=0x40
 [sys-trace] nr=0x1f0 stage=36
@@ -911,7 +911,7 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0000a000 size=0x1000 ret=0x200354268
 [a18] args=ffffffffffffffff,7001fba0,0,7001fba8,1000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x31 stage=36
-[qpc] ptr=0x7001fe00 freq=0x0 ticks=370 -> 37000000
+[qpc] ptr=0x7001fe00 freq=0x0 ticks=441 -> 44100000
 [sys-trace] nr=0x1f6 stage=36
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\compat\msedge.exe" (20 chars)
 [sys-trace] nr=0x1f0 stage=36
@@ -1053,7 +1053,7 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x100 stage=36
 [syscall] NtInitializeNlsFiles (#0x100) -> base=0x6f000000 locale=0x409 size=0xc2276
 [sys-trace] nr=0x31 stage=36
-[qpc] ptr=0x7001fea0 freq=0x0 ticks=372 -> 37200000
+[qpc] ptr=0x7001fea0 freq=0x0 ticks=445 -> 44500000
 [sys-trace] nr=0x50 stage=36
 [syscall] NtProtectVirtualMemory (#0x50): base=0x180493000 size=0x100 new=0x2 old=0x40
 [sys-trace] nr=0x1f5 stage=36
@@ -1078,7 +1078,7 @@ loader: jumping to entry 0x000000003b36f41a
 [a18] args=ffffffffffffffff,7001f780,0,7001f788,2000,100000001 -> 0xc0000018 rip=0x20009d364
 [sys-trace] nr=0x18 stage=36
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x614000000000 size=0x800000000
-[a18] args=ffffffffffffffff,7001f7f0,0,7001f7f8,b41264ff00002000,351500000001 -> 0x0 rip=0x20009d364
+[a18] args=ffffffffffffffff,7001f7f0,0,7001f7f8,b41264ff00002000,91b500000001 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x18 stage=36
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x2000 prot=0x1 -> reserve base=0x2ec25bd80000 size=0x400000000
 [a18] args=ffffffffffffffff,7001f800,0,7001f808,800002000,100000001 -> 0x0 rip=0x20009d364
@@ -1136,7 +1136,7 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x61440000a000 size=0x1000 ret=0x200354268
 [a18] args=ffffffffffffffff,7001fc30,0,7001fc38,1000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x31 stage=36
-[qpc] ptr=0x7001fe70 freq=0x0 ticks=373 -> 37300000
+[qpc] ptr=0x7001fe70 freq=0x0 ticks=448 -> 44800000
 [sys-trace] nr=0x1f5 stage=36
 [dynload] GetModuleHandleW("kernel32.dll") -> 0x200200000
 [sys-trace] nr=0x1f1 stage=36
@@ -1234,7 +1234,7 @@ loader: jumping to entry 0x000000003b36f41a
 [syscall] NtFreeVirtualMemory (#0x1E): base=0x614400094000 size=0x1000 type=0x4000
 [sys-trace] nr=0x18 stage=36
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x61440008c000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001f380,0,7001f388,993500001000,4 -> 0x0 rip=0x20009d364
+[a18] args=ffffffffffffffff,7001f380,0,7001f388,49f500001000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x23 stage=36
 [qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x1800e93a0 cls=0x0 buf=0x7001fb80 len=0x30
 [syscall] NtQueryVirtualMemory (#0x23): base=0x1800e9000 state=0x1000 protect=0x40 region=0x465000
@@ -1522,8 +1522,8 @@ loader: jumping to entry 0x000000003b36f41a
 [sys-trace] nr=0x55 stage=36
 [fs] CreateFile "\??\C:\compat\msedge.dll" -> NOT FOUND
 [sys-trace] nr=0x1f0 stage=36
-[dynload] LoadLibraryW("C:\compat\msedge.dll") ptr=0x200917da0 rip=0x20090aeb5 ret=0x35153b5908a4
-[dynload] wraw=43,3a,5c,351500000063,6f,6d,70,61
+[dynload] LoadLibraryW("C:\compat\msedge.dll") ptr=0x200917da0 rip=0x20090aeb5 ret=0x91b53b7908a4
+[dynload] wraw=43,3a,5c,91b500000063,6f,6d,70,61
 [heapdbg] stubbed ntdll!RtlSetEnvironmentVar (RVA 0x4e160)
 [heapdbg] skip gSharedHeap seed: user32 @0x200900000 is compact (non-Win10 layout)
 [dynload] LoadLibraryW("C:\compat\msedge.dll") -> 0x202500000
@@ -1649,412 +1649,56 @@ loader: jumping to entry 0x000000003b36f41a
 [a18] args=ffffffffffffffff,7001e8e0,0,7001e8e8,1000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x18 stage=36
 [syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000e8000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e9a0,0,7001e9a8,993500001000,4 -> 0x0 rip=0x20009d364
+[a18] args=ffffffffffffffff,7001e9a0,0,7001e9a8,49f500001000,4 -> 0x0 rip=0x20009d364
 [sys-trace] nr=0x1f6 stage=36
 [dynload] GetModuleFileNameW(0x202500000) -> "C:\compat\msedge.dll" (20 chars)
 [sys-trace] nr=0x55 stage=36
-[fs] CreateFile "\??\C:\compat\icudtl.dat" -> handle=0x40000 size=12271232 attrs=0x7fffffff00000080
-[sys-trace] nr=0x4a stage=36
-[section] CreateSection out=0x7001e650 max=0x0 prot=0x2 alloc=0x208000000 file=0x40000 -> FILE size=0xbb3e80
-[sys-trace] nr=0x11 stage=36
-[sys-trace] nr=0x28 stage=36
-[section] MapView sec=0x900004 off=0x0 size=0xbb4000 -> base=0x80000000 prot=0x2 anon=8589934592
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000f0000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e150,0,7001e158,1000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x55 stage=36
-[fs] CreateFile "\??\C:\compat\v8_context_snapshot.bin" -> handle=0x40004 size=730536 attrs=0x80
-[sys-trace] nr=0x4a stage=36
-[section] CreateSection out=0x7001ecf0 max=0x0 prot=0x2 alloc=0x8000000 file=0x40004 -> FILE size=0xb25a8
-[sys-trace] nr=0x11 stage=36
-[sys-trace] nr=0x28 stage=36
-[section] MapView sec=0x900008 off=0x0 size=0xb3000 -> base=0x50009000 prot=0x2 anon=0
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc00090000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e060,0,7001e068,1000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc000a4000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e330,0,7001e338,200001000,200000004 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x36 stage=36
-[sys-trace] nr=0x36 stage=36
-[sys-trace] nr=0x19 stage=36
-[syscall] NtQueryInformationProcess class=0x25 len=0x40 -> zeroed SUCCESS
-[qip] class=0x25 len=0x40 -> 0 (stage=36)
-[sys-trace] nr=0x121 stage=36
-[sys-trace] nr=0x36 stage=36
-[sys-trace] nr=0x36 stage=36
-[sys-trace] nr=0x19 stage=36
-[syscall] NtQueryInformationProcess class=0x25 len=0x40 -> zeroed SUCCESS
-[qip] class=0x25 len=0x40 -> 0 (stage=36)
-[sys-trace] nr=0x121 stage=36
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc000e0000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e410,0,7001e418,1000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x15fc000cc000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e490,0,7001e498,1000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x1e stage=36
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc000b0000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=36
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x15fc00090000 size=0x1000 type=0x4000
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Users\User\AppData\Local\Microsoft\Edge" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Users\User\AppData\Local\Microsoft" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Users\User\AppData\Local" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Users\User\AppData" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Users\User" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Users" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs/io] QueryAttributes "\??\C:\" -> io ok
-[sys-trace] nr=0x55 stage=36
-[fs/io] CreateFile "\??\C:\Users" -> io handle=0x50000 (create_info=2)
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50000 -> status=0x0
-[sys-trace] nr=0x55 stage=36
-[fs/io] CreateFile "\??\C:\Users\User" -> io handle=0x50000 (create_info=2)
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50000 -> status=0x0
-[sys-trace] nr=0x55 stage=36
-[fs/io] CreateFile "\??\C:\Users\User\AppData" -> io handle=0x50000 (create_info=2)
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50000 -> status=0x0
-[sys-trace] nr=0x55 stage=36
-[fs/io] CreateFile "\??\C:\Users\User\AppData\Local" -> io handle=0x50000 (create_info=2)
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50000 -> status=0x0
-[sys-trace] nr=0x55 stage=36
-[fs/io] CreateFile "\??\C:\Users\User\AppData\Local\Microsoft" -> io handle=0x50000 (create_info=2)
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50000 -> status=0x0
-[sys-trace] nr=0x55 stage=36
-[fs/io] CreateFile "\??\C:\Users\User\AppData\Local\Microsoft\Edge" -> io handle=0x50000 (create_info=2)
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50000 -> status=0x0
-[sys-trace] nr=0x55 stage=36
-[fs/io] CreateFile "\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data" -> io handle=0x50000 (create_info=2)
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50000 -> status=0x0
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000fc000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e530,0,7001e538,1000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x129 stage=36
-[token] NtOpenProcessToken proc=0xffffffffffffffff access=0x8 -> handle=0x250
-[sys-trace] nr=0x21 stage=36
-[token] NtQueryInformationToken class=0x27 len=0x0 need=0x10 -> INFO_LENGTH_MISMATCH
-[sys-trace] nr=0x21 stage=36
-[token] NtQueryInformationToken class=0x27 len=0x10 need=0x10 -> filled SUCCESS
-[sys-trace] nr=0xf stage=36
-[sys-trace] nr=0xad stage=36
-[iocp] NtCreateIoCompletion access=0x1f0003 count=0x0 -> handle=0x254
-[sys-trace] nr=0xc2 stage=36
-[thread] NtCreateThreadEx start=0x18009d8d0 arg=0x614400070120 flags=0x0 -> handle=0x258 (stub, thread not scheduled) ret=0x20032cc1f rsp28=18009d8d0 rsp30=614400070120 rsp38=0
+[fs] CreateFile "\??\C:\compat\icudtl.dat" -> NOT FOUND
+[sys-trace] nr=0x147 stage=36
+[sys-trace] nr=0x33 stage=36
+[NtOpenFile] path="\??\C:\compat\" access=100001 share=7 opts=4021 matchKsecDD=498216206336
+[sys-trace] nr=0x8 stage=36
+[console] write handle=0x108 len=97
+[1227/000004.650:ERROR:base\i18n\icu_util.cc:293] Invalid file descriptor to ICU data received.
 [sys-trace] nr=0x1f6 stage=36
 [dynload] GetModuleFileNameW(0x180000000) -> "C:\compat\msedge.exe" (20 chars)
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0xca stage=36
-[syscall] unhandled nr=0xca args=0x501da320,0x1,0x0,0x0,0x0,0xe30004e7 -> STATUS_NOT_IMPLEMENTED
-[sys-trace] nr=0xf stage=36
-[sys-trace] nr=0x129 stage=36
-[token] NtOpenProcessToken proc=0xffffffffffffffff access=0x8 -> handle=0x260
-[sys-trace] nr=0x21 stage=36
-[token] NtQueryInformationToken class=0x1 len=0x0 need=0x1c -> INFO_LENGTH_MISMATCH
-[sys-trace] nr=0x21 stage=36
-[token] NtQueryInformationToken class=0x1 len=0x1c need=0x1c -> filled SUCCESS
-[sys-trace] nr=0xf stage=36
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0010c000 size=0x14000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e960,0,7001e968,7dbc00001000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x1e stage=36
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc00078000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=36
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc000d4000 size=0x1000 type=0x4000
-[sys-trace] nr=0x1e stage=36
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc0010c000 size=0x14000 type=0x4000
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0010c000 size=0x14000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e960,0,7001e968,7dbc00001000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x1e stage=36
-[syscall] NtFreeVirtualMemory (#0x1E): base=0x7dbc0010c000 size=0x14000 type=0x4000
-[sys-trace] nr=0x19 stage=36
-[syscall] NtQueryInformationProcess class=0xc len=0x4 -> zeroed SUCCESS
-[qip] class=0xc len=0x4 -> 0 (stage=36)
-[sys-trace] nr=0x1c stage=36
-[syscall] unhandled nr=0x1c args=0xffffffffffffffff,0xc,0x7001f130,0x4,0x20021cf90,0x203a197f2 -> STATUS_NOT_IMPLEMENTED
-[sys-trace] nr=0x19 stage=36
-[syscall] NtQueryInformationProcess class=0xc len=0x4 -> zeroed SUCCESS
-[qip] class=0xc len=0x4 -> 0 (stage=36)
-[sys-trace] nr=0x1c stage=36
-[syscall] unhandled nr=0x1c args=0xffffffffffffffff,0xc,0x7001f130,0x4,0x20021cf90,0x203a197fb -> STATUS_NOT_IMPLEMENTED
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000d4000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e640,0,7001e648,1000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x33 stage=36
-[NtOpenFile] path="\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data\BrowserMetrics\" access=100001 share=d2f00000007 opts=4021 matchKsecDD=138246407323648
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data\BrowserMetrics" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs/io] QueryAttributes "\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data" -> io ok
-[sys-trace] nr=0x55 stage=36
-[fs/io] CreateFile "\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data\BrowserMetrics" -> io handle=0x50000 (create_info=2)
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50000 -> status=0x0
-[sys-trace] nr=0x31 stage=36
-[qpc] ptr=0x7001ec70 freq=0x0 ticks=389 -> 38900000
-[sys-trace] nr=0x3d stage=36
-[fs/io] QueryAttributes "\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data\BrowserMetrics" -> io ok
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data\BrowserMetrics\BrowserMetrics-6B305503-100.pma" -> NOT FOUND
-[sys-trace] nr=0x55 stage=36
-[fs/io] CreateFile "\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data\BrowserMetrics\75291805-4334-4959-9e5d-3051b414ebbf.tmp" -> io handle=0x50000 (create_info=2)
-[sys-trace] nr=0x19 stage=36
-[syscall] NtQueryInformationProcess class=0xc len=0x4 -> zeroed SUCCESS
-[qip] class=0xc len=0x4 -> 0 (stage=36)
-[sys-trace] nr=0x1c stage=36
-[syscall] unhandled nr=0x1c args=0xffffffffffffffff,0xc,0x7001e510,0x4,0x0,0x20020692a -> STATUS_NOT_IMPLEMENTED
-[sys-trace] nr=0x3d stage=36
-[fs/io] QueryAttributes "\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data\BrowserMetrics\75291805-4334-4959-9e5d-3051b414ebbf.tmp" -> io ok
-[sys-trace] nr=0x33 stage=36
-[NtOpenFile] path="\??\C:\" access=100001 share=7 opts=4021 matchKsecDD=8386094069742305280
-[fs/io] OpenFile "\??\c:" -> io handle=0x50004
-[sys-trace] nr=0x143 stage=36
-[fs/io] QueryDirectory handle=0x50004 class=3 len=616 restart=0 single=1 -> status=0x0 done=104
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50004 -> status=0x0
-[sys-trace] nr=0x33 stage=36
-[NtOpenFile] path="\??\C:\Users\" access=100001 share=7 opts=4021 matchKsecDD=0
-[fs/io] OpenFile "\??\c:\users" -> io handle=0x50004
-[sys-trace] nr=0x143 stage=36
-[fs/io] QueryDirectory handle=0x50004 class=3 len=616 restart=0 single=1 -> status=0x0 done=102
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50004 -> status=0x0
-[sys-trace] nr=0x33 stage=36
-[NtOpenFile] path="\??\C:\Users\User\" access=100001 share=7 opts=4021 matchKsecDD=0
-[fs/io] OpenFile "\??\c:\users\user" -> io handle=0x50004
-[sys-trace] nr=0x143 stage=36
-[fs/io] QueryDirectory handle=0x50004 class=3 len=616 restart=0 single=1 -> status=0x0 done=108
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50004 -> status=0x0
-[sys-trace] nr=0x33 stage=36
-[NtOpenFile] path="\??\C:\Users\User\AppData\" access=100001 share=7 opts=4021 matchKsecDD=0
-[fs/io] OpenFile "\??\c:\users\user\appdata" -> io handle=0x50004
-[sys-trace] nr=0x143 stage=36
-[fs/io] QueryDirectory handle=0x50004 class=3 len=616 restart=0 single=1 -> status=0x0 done=104
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50004 -> status=0x0
-[sys-trace] nr=0x33 stage=36
-[NtOpenFile] path="\??\C:\Users\User\AppData\Local\Microsoft\" access=100001 share=7 opts=4021 matchKsecDD=0
-[fs/io] OpenFile "\??\c:\users\user\appdata\local\microsoft" -> io handle=0x50004
-[sys-trace] nr=0x143 stage=36
-[fs/io] QueryDirectory handle=0x50004 class=3 len=616 restart=0 single=1 -> status=0x0 done=102
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50004 -> status=0x0
-[sys-trace] nr=0x19 stage=36
-[syscall] NtQueryInformationProcess class=0xc len=0x4 -> zeroed SUCCESS
-[qip] class=0xc len=0x4 -> 0 (stage=36)
-[sys-trace] nr=0x1c stage=36
-[syscall] unhandled nr=0x1c args=0xffffffffffffffff,0xc,0x7001e510,0x4,0x6c,0x200206d2f -> STATUS_NOT_IMPLEMENTED
-[sys-trace] nr=0x27 stage=36
-[fs/io] SetInformationFile handle=0x50000 class=13 len=1 -> status=0x0
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50000 -> status=0x0
-[sys-trace] nr=0x33 stage=36
-[NtOpenFile] path="\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data\BrowserMetrics\BrowserMetrics-6B305503-100.pma" access=113008a share=993500000007 opts=200200060 matchKsecDD=0
-[sys-trace] nr=0x33 stage=36
-[NtOpenFile] path="\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data\BrowserMetrics\BrowserMetrics-6B305503-100.pma" access=13008a share=993500000007 opts=200200060 matchKsecDD=0
-[sys-trace] nr=0x33 stage=36
-[NtOpenFile] path="\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data\BrowserMetrics\BrowserMetrics-6B305503-100.pma" access=130088 share=993500000007 opts=200200060 matchKsecDD=0
-[sys-trace] nr=0x33 stage=36
-[NtOpenFile] path="\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data\BrowserMetrics-spare.pma" access=110080 share=2b9900000007 opts=204020 matchKsecDD=0
-[sys-trace] nr=0x55 stage=36
-[fs/io] CreateFile "\??\C:\Users\User\AppData\Local\Microsoft\Edge\User Data\BrowserMetrics\BrowserMetrics-6B305503-100.pma" -> io handle=0x50000 (create_info=2)
-[sys-trace] nr=0x4a stage=36
-[section] CreateSection out=0x7001e9c0 max=0x0 prot=0x4 alloc=0x208000000 file=0x50000 -> NOFILE size=0x0
-[sys-trace] nr=0x11 stage=36
-[sys-trace] nr=0xf stage=36
-[sys-trace] nr=0xf stage=36
-[fs/io] Close handle=0x50000 -> status=0x0
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x3000 prot=0x4 -> base=0x504bc000 size=0x400000
-[a18] args=ffffffffffffffff,7001ebe0,0,7001ebe8,3000,200000004 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x154 stage=36
-[sys-trace] nr=0x154 stage=36
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00120000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e5d0,0,7001e5d8,7dbc00001000,200000004 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x36 stage=36
-[sys-trace] nr=0x36 stage=36
-[sys-trace] nr=0x19 stage=36
-[syscall] NtQueryInformationProcess class=0x25 len=0x40 -> zeroed SUCCESS
-[qip] class=0x25 len=0x40 -> 0 (stage=36)
-[sys-trace] nr=0x1f5 stage=36
-[dynload] GetModuleHandleW("api-ms-win-core-wow64-l1-1-1.dll") -> 0x200300000
-[sys-trace] nr=0x1f1 stage=36
-[dynload] GetProcAddress(0x200300000, "IsWow64Process2") -> 0x200376c10 OK
-[sys-trace] nr=0x16 stage=36
-[sys-trace] nr=0x121 stage=36
-[sys-trace] nr=0x17 stage=36
-[sys-trace] nr=0x17 stage=36
-[sys-trace] nr=0x17 stage=36
-[sys-trace] nr=0xf stage=36
-[reg] Close key handle=0x7a000008
-[sys-trace] nr=0x1f5 stage=36
-[dynload] GetModuleHandleW("kernel32.dll") -> 0x200200000
-[sys-trace] nr=0x1f1 stage=36
-[dynload] GetProcAddress(0x200200000, "IsWow64Process2") -> 0x200376c10 OK
-[sys-trace] nr=0xf5 stage=36
-[sys-trace] nr=0x162 stage=36
-[sysinfo] NtQuerySystemInformationEx class=0x49 qlen=0x2 olen=0x20 -> zeroed SUCCESS
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0xe stage=36
-[sys-trace] nr=0xf7 stage=36
-[syscall] unhandled nr=0xf7 args=0x0,0x7001ed50,0x0,0x7001ef70,0x0,0x0 -> STATUS_NOT_IMPLEMENTED
-[sys-trace] nr=0x154 stage=36
-[sys-trace] nr=0x154 stage=36
-[sys-trace] nr=0x154 stage=36
-[sys-trace] nr=0x154 stage=36
-[sys-trace] nr=0x154 stage=36
-[sys-trace] nr=0x154 stage=36
-[sys-trace] nr=0x154 stage=36
-[sys-trace] nr=0x154 stage=36
-[sys-trace] nr=0x154 stage=36
-[sys-trace] nr=0x154 stage=36
-[sys-trace] nr=0x104 stage=36
-[sys-trace] nr=0x151 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x104 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00091000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e810,0,7001e818,1000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00039000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e8c0,0,7001e8c8,d2f00001000,200000004 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0005d000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e860,0,7001e868,7dbc00001000,200000004 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00121000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e830,0,7001e838,7dbc00001000,200000004 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00019000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e830,0,7001e838,7dbc00001000,200000004 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0003a000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e8f0,0,7001e8f8,993500001000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc0003b000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e8f0,0,7001e8f8,993500001000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x48 stage=36
-[sys-trace] nr=0x10a8 stage=36
-[sys-trace] nr=0x1f3a stage=36
-[sys-trace] nr=0x23 stage=36
-[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200300000 cls=0x2 buf=0x501dacd0 len=0x2be
-[sys-trace] nr=0x23 stage=36
-[qvm] rip=0x20009d4c4 proc=0xffffffffffffffff base=0x200300000 cls=0x2 buf=0x501dacd0 len=0x2be
-[sys-trace] nr=0x8 stage=36
-[console] write handle=0x108 len=146
-[256:260:1227/000003.950:ERROR:base\win\message_window.cc:235] Failed to create a message-only window: Error (0x1) while retrieving error. (0x0)
-[sys-trace] nr=0x164 stage=36
-[sys-trace] nr=0x164 stage=36
-[sys-trace] nr=0x12 stage=36
-[sys-trace] nr=0x17 stage=36
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\compat\netmsg.dll" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\compatnetmsg.dll" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Windows\System32\netmsg.dll" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Windows\netmsg.dll" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Python312\netmsg.dll" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Python312\Scripts\netmsg.dll" -> NOT FOUND
-[sys-trace] nr=0x3d stage=36
-[fs] QueryAttributes "\??\C:\Program Files\Common Files\SSL\netmsg.dll" -> NOT FOUND
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc00130000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e770,0,7001e778,1000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x18 stage=36
-[syscall] NtAllocateVirtualMemory (#0x18): type=0x1000 prot=0x4 -> commit base=0x7dbc000fd000 size=0x1000 ret=0x200354268
-[a18] args=ffffffffffffffff,7001e7d0,0,7001e7d8,200001000,4 -> 0x0 rip=0x20009d364
-[sys-trace] nr=0x8 stage=36
-[console] write handle=0x108 len=174
-[256:260:1227/000003.950:FATAL:base\message_loop\message_pump_win.cc:122] Check failed: . Failed to create message-only Window: Error (0x3B01) while retrieving error. (0x0)
 
 [user] USER-MODE EXCEPTION (ring3) 
-  vector=13 err=0x32 rip=0x20b2b0541 rsp=0x7001e7f0 cs=0x23 rflags=0x246
-  rax=0x0 rbx=0x7001ece0 rcx=0x217c949d0 rdx=0x0
-  rsi=0x7dbc000803c0 rdi=0xac rbp=0x0 r8=0x217c949d0 r9=0x4
-  r10=0xffffffffffffffff r11=0x8101010101010100 r12=0xad r13=0x217d20bd0 r14=0x7001e840 r15=0xad
-  ripmod: rip=0x20b2b0541 msedge.dll+0x8db0541 bytes: cc 0f 0b cc 0f 57 c0 0f 29 84 24 d0 00 00 00 48
-  mwdbg: rsi=0x7dbc000803c0 [rsi+0x50]=0x7dbc00094a7f
-  edge-globals: nowfn=0x180351a60 qpcfreq=10000000 f43acd0=0x201b011f0 f43acc0=0x201b01000 rdi[0..3]=0 0 0 0
+  vector=13 err=0x32 rip=0x20b375469 rsp=0x7001ea00 cs=0x23 rflags=0x246
+  rax=0x0 rbx=0x0 rcx=0x7001ea50 rdx=0x217d2a6a0
+  rsi=0x7001eb10 rdi=0x7001ea50 rbp=0x3b490d00 r8=0x2a r9=0x30
+  r10=0x202500000 r11=0x20583020f r12=0x0 r13=0x0 r14=0x7001f288 r15=0x214e57f20
+  ripmod: rip=0x20b375469 msedge.dll+0x8e75469 bytes: cc 0f 0b ff 15 a6 d0 b8 0b 89 05 18 52 9b 0c 8b
+  mwdbg: rsi=0x7001eb10 [rsi+0x50]=0x0
+  edge-globals: nowfn=0x180351a60 qpcfreq=10000000 f43acd0=0x201b011f0 f43acc0=0x201b01000 rdi[0..3]=7dbc00090700 9 8000000000000018 61706d6ffffffffc
   msedge-iat: slot=0xfcd6ed600000021 dynapi6=0x1f8b8d18b4c g1b=5e896f7 g2b=205e89821
-  msedge-lazy: gfn=637901214d539c4 guard=6379063 handle=5e8982105e89777 g1=205e89777 g2=14cda5b0 tlsidx=89530957 epoch=3220f98 tls0=8000003700000000 tls4=80000037
-  msedge-sysinfo: 100000000009 10000 7ffffffeffff 1 21d800000001 10000 8000002d 0
-  rcxmem: 0 0 4 2 0 101 ffffffffffffffff ffffffffffffffff
-  rsihdr: 2147a89d8 fffaf7ff00000003 214a48330 2145f7110
+  msedge-lazy: gfn=637901214d539c4 guard=6379063 handle=5e8982105e89777 g1=205e89777 g2=7dbc14cda5b0 tlsidx=89530957 epoch=8000000003220f98 tls0=8000002600000000 tls4=80000026
+  msedge-sysinfo: 0 0 0 0 0 0 0 0
+  rcxmem: 7dbc00090700 9 8000000000000018 61706d6ffffffffc 6c74647563695c74 10000007461642e 0 0
+  rdxmem: 63005c003a0043 610070006d006f 630069005c0074 6c007400640075 7400610064002e 0
+  rdihdr: 7dbc00090700 9 8000000000000018 61706d6ffffffffc
+  rdistr(len=97): "?????}??????????????????????ompat\icudtl.dat?????????????????????????????????????????????yy??????"
+  rsihdr: 63005c003a0043 610070006d006f 630069005c0074 6c007400640075
+  rdiobj: +e0=7400610064002e +108=0 +128=0 +100=0 +110=0
+  rdi-wstr(len=9): "?????????"
   heapmem@501d0000: 0 100e6931b9d4912 2ffeeffee 501d0120 501d0120 501d0000 501d0000 f 501d0740 501df000 100000000 0 501defe0 501defe0 2 10000000000000
-  heapmem@501d4c00: 1 80 501d0150 501d4c28 501d4c98 0 0 0 0 0 0 0
-  stack: 7001ece0 0 0 0 0 0 0 0 0 0 3036323a3635325b 30302f373232313a 3035392e33303030 623a4c415441463a 7373656d5c657361 706f6f6c5f656761 6567617373656d5c 69775f706d75705f 3232313a63632e6e 206b63656843205d 203a64656c696166 64656c696146202e 61657263206f7420 617373656d206574 20796c6e6f2d6567 203a776f646e6957 302820726f727245 7720293130423378 74657220656c6968 20676e6976656972 28202e726f727265 a29307830 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
-  stackmods: +478:msedge.dll+0x25b853c +498:KernelBase.dll+0x50ddb +4a8:ntdll.dll+0x50800 +4b8:msedge.dll+0x6ef569 +508:msedge.dll+0x13580a1e +538:msedge.dll+0x32ca6a5 +5a8:msedge.dll+0x25b7da7 +5d8:msedge.dll+0x1032a302 +618:msedge.dll+0x1032c699 +628:msedge.dll+0x103183b2 +648:msedge.dll+0x8d53818 +668:msedge.dll+0x32ca10e +698:msedge.dll+0x1bec572 +6d8:msedge.dll+0x14d6089 +6e8:msedge.dll+0x14d45ec +708:msedge.dll+0x13c97170 +718:msedge.dll+0x11f5790 +720:msedge.dll+0x11f5810 +738:msedge.dll+0x2b0100 +748:msedge.dll+0x11f5790 +750:msedge.dll+0x11f5810 +780:msedge.dll+0x11f5790 +788:msedge.dll+0x11f5810 +7c8:msedge.dll+0x14d37de +7e8:msedge.dll+0x14d391a +848:msedge.dll+0x14d304d +8c8:msedge.dll+0x296539 +8e8:msedge.dll+0x8033f6 +918:msedge.dll+0x2b6aaf +978:msedge.dll+0x12957518 +988:msedge.dll+0x14c6575 +9a8:msedge.dll+0x1465f91 +a28:msedge.dll+0x1255e630 +a38:msedge.dll+0x1076157 +ad0:msedge.dll+0x12957518 +ad8:msedge.dll+0x14c5ea9 +af8:msedge.dll+0x13c97170 +b28:msedge.dll+0x2b6aaf +b88:msedge.dll+0x32ca100 +bb8:msedge.dll+0x14c5c72 +be8:msedge.dll+0x14c5c33 +bf8:ntdll.dll+0x0 +c50:msedge.dll+0x12e96400 +c78:msedge.dll+0x14c57f9 +d18:KernelBase.dll+0x30597 +df8:KernelBase.dll+0x3017b +e50:msedge.dll+0x1255e630 +f00:msedge.dll+0x11d42930 +f20:msedge.dll+0x12127990 +f30:msedge.dll+0x157957b8 +f38:msedge.dll+0x157957d8 +fb8:msedge.dll+0x14c5470 +10b8:ntdll.dll+0x4a65 +1108:USER32.dll+0x9161 +1148:USER32.dll+0x8fac +1170:ntdll.dll+0x0 +12d8:KernelBase.dll+0x35c0d +12e8:ntdll.dll+0x83 +12f8:ntdll.dll+0x50800 +1358:KernelBase.dll+0x71422 +1368:msedge.dll+0x32d0aa0 +13f8:KernelBase.dll+0x713d3
+  heapmem@501d4c00: 100000001 80 501d0150 501d4c28 501d4c98 0 0 0 0 0 0 0
+  stack: 0 7001eb10 217d6aac0 217d6aa00 7001ea68 1 7001ea68 14 215aab8a0 4 7dbc00090700 9 8000000000000018 61706d6ffffffffc 6c74647563695c74 10000007461642e 0 0 0 0 0 2027979c4 1 0 0 0 fffffffc 2027979c4 215aab890 a 7dbc00000002 14 8000000000000018 0 63005c003a0043 610070006d006f 630069005c0074 6c007400640075 7400610064002e 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  stackmods: +10:msedge.dll+0x1586aac0 +18:msedge.dll+0x1586aa00 +40:msedge.dll+0x135ab8a0 +a8:msedge.dll+0x2979c4 +d8:msedge.dll+0x2979c4 +e0:msedge.dll+0x135ab890 +568:msedge.dll+0x148616a +7c0:msedge.dll+0x12957f20 +7c8:msedge.dll+0x1518f74 +7e8:msedge.dll+0x2b6aaf +7f8:ntdll.dll+0x50511 +818:msedge.dll+0x32ca716 +828:msedge.dll+0x1076157 +850:msedge.dll+0x12579128 +860:msedge.dll+0x1255e630 +8c8:msedge.dll+0x14c5daf +8e8:msedge.dll+0x13c97170 +918:msedge.dll+0x2b6aaf +978:msedge.dll+0x32ca100 +9a8:msedge.dll+0x14c5c72 +9d8:msedge.dll+0x14c5c33 +9e8:ntdll.dll+0x0 +a40:msedge.dll+0x12e96400 +a68:msedge.dll+0x14c57f9 +b08:KernelBase.dll+0x30597 +be8:KernelBase.dll+0x3017b +c40:msedge.dll+0x1255e630 +cf0:msedge.dll+0x11d42930 +d10:msedge.dll+0x12127990 +d20:msedge.dll+0x157957b8 +d28:msedge.dll+0x157957d8 +da8:msedge.dll+0x14c5470 +ea8:ntdll.dll+0x4a65 +ef8:USER32.dll+0x9161 +f38:USER32.dll+0x8fac +f60:ntdll.dll+0x0 +10c8:KernelBase.dll+0x35c0d +10d8:ntdll.dll+0x83 +10e8:ntdll.dll+0x50800 +1148:KernelBase.dll+0x71422 +1158:msedge.dll+0x32d0aa0 +11e8:KernelBase.dll+0x713d3
+  this568: 0 0 0 0 0 0 0 0 0 0 0 0 eng=0
+  this4d0: 0 0 0 0
   dllmain ret: kb=c0000000 ucrt=1 bcrypt=1 vcrt=1 vcrt1=1 py=0
   py stage=36
-  stack-codeptrs: 7001e038:20002b44d 7001e048:200000002 7001e110:20011d210 7001e148:20001b238 7001e178:200026491 7001e328:200025ba1 7001e3e8:2000247b1 7001e480:200000000 7001e4b8:200000040 7001e518:200019e64 7001ec88:200350ddb 7001ec98:200050800 7001f358:180000000 7001f3e8:200000000 7001f420:180000000 7001f4a8:180000000 7001f508:200330597 7001f5e8:20033017b 7001f6c0:180000000 7001f810:180000000 7001f8a8:200004a65 7001f8f8:200909161 7001f938:200908fac 7001f960:200000000 7001f9e8:180000000 7001fa78:180000000 7001fac8:200335c0d 7001fad8:200000083 7001fae8:200050800 7001fb48:200371422 7001fbe8:2003713d3
-  stack-status-scan: [7001d9d0]=c0000002 [7001da10]=c0000002 [7001da34]=c0000002
+  stack-codeptrs: 7001e168:20002b3c7 7001e1a0:200000100 7001e210:200000104 7001e240:20011d210 7001e2b0:200000000 7001e628:200050800 7001e648:200350ddb 7001e698:200050800 7001e718:200050800 7001e928:200001002 7001f1f8:200050511 7001f358:180000000 7001f3e8:200000000 7001f420:180000000 7001f4a8:180000000 7001f508:200330597 7001f5e8:20033017b 7001f6c0:180000000 7001f810:180000000 7001f8a8:200004a65 7001f8f8:200909161 7001f938:200908fac 7001f960:200000000 7001f9e8:180000000 7001fa78:180000000 7001fac8:200335c0d 7001fad8:200000083 7001fae8:200050800 7001fb48:200371422 7001fbe8:2003713d3
+  stack-status-scan:
   kb nls_init ret=2005b8b01 ansi=fde9 oem=fde9
   bcryptdbg: f68f4=1 i68a8=1 i6860=1 flags=e f21740=1 iat816=200061570
   bcryptcs: c1=ffffffffffffffff ffffffff 0 0 c2=ffffffffffffffff ffffffff 0 0
   heapdbg: seeded=501d0000 csrport=501d0000 csrflags=0 pebheap=501d0000 csrflagb=ffffffff00000000
   kb dbg: gAnsiCP=fde9 checkpoint=64 apiSetHashN=501d9c00
-  dbg f0960=2285e40 f0968=989680 kuser300=989680
-  ucrt[ef440]=1 cookie=42354b7afed4 lockcnt=1 cs_lockcnt=ffffffff cs_spin=ffffffff00000000 icsx_enc=20415ed27afed4
+  dbg f0960=28b8ce0 f0968=989680 kuser300=989680
+  ucrt[ef440]=1 cookie=ea354b36fed4 lockcnt=1 cs_lockcnt=ffffffff cs_spin=ffffffff00000000 icsx_enc=20e95ed236fed4
   ucrt[ef460]=1 [ef464]=2 [f0178]=fffffffe
-  ucrt onexit tables: f1270=42354b7afed4 42354b7afed4 42354b7afed4 | f1258=42354b7afed4 42354b7afed4 42354b7afed4
-  xi ret: 2006ef001 204416b37afe01 42354b7afe01 1 1 501d0001 0 7ffde001 1 7ff90c01 1 0 0 200c56601 1 1
-NT10_USER_EXCEPTION vector=13 rip=0x20b2b0541
+  ucrt onexit tables: f1270=ea354b36fed4 ea354b36fed4 ea354b36fed4 | f1258=ea354b36fed4 ea354b36fed4 ea354b36fed4
+  xi ret: 2006ef001 20ec16b336fe01 ea354b36fe01 1 1 501d0001 0 7ffde001 1 7ff90c01 1 0 0 200c56601 1 1
+NT10_USER_EXCEPTION vector=13 rip=0x20b375469

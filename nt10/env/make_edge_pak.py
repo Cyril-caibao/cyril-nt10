@@ -35,7 +35,7 @@ MODULES = [
     ('api-ms-win-core-winrt-string-l1-1-0.dll', 'build/compat/stubs/api-ms-win-core-winrt-string-l1-1-0.dll'),
     ('api-ms-win-core-synch-l1-2-0.dll', 'build/compat/stubs/api-ms-win-core-synch-l1-2-0.dll'),
     ('bcryptprimitives.dll', 'build/compat/stubs/bcryptprimitives.dll'),
-    ('CFGMGR32.dll', 'build/compat/stubs/cfgmgr32.dll'),
+    ('CFGMGR32.dll', 'build/compat/stubs/CFGMGR32.dll'),
 ]
 MSEDGE_DLL_REL = 'compat/downloads/edge/work/edge_payload/Chrome-bin/159.0.4402.78/msedge.dll'
 def main():
