@@ -6,3 +6,4 @@ reactos_ws2
 kernel_net_afd_native
 reactos_cmlib
 reactos_vfat
+kernel_net_events

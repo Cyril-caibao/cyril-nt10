@@ -7,6 +7,8 @@ extern int reactos_afd_selftest(void);
 extern int reactos_com_selftest(void);
 extern int afd_native_selftest(void);
 extern int reactos_vfat_selftest(void);
+extern int kernel_net_events_selftest(void);
+extern int reactos_cmlib_export_selftest(void);
 
 int nt10_agent_selftest_kernel(void)
 {
@@ -15,5 +17,7 @@ int nt10_agent_selftest_kernel(void)
     fail += afd_native_selftest();
     fail += reactos_com_selftest();
     fail += reactos_vfat_selftest();
+    fail += kernel_net_events_selftest();
+    fail += reactos_cmlib_export_selftest();
     return fail;
 }

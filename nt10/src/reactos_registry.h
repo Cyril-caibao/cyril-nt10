@@ -40,6 +40,8 @@ u32 nt10_reg_handle_close(u64 handle);
 u32 nt10_reg_hive_save(void *buf, u64 cap, u64 *out_size);
 u32 nt10_reg_hive_load(const void *buf, u64 size);
 u32 nt10_regf_load(const void *buf, u64 size);
+u32 nt10_regf_export_system(void *buf, u64 cap, u64 *out_size);
+int reactos_cmlib_export_selftest(void);
 u32 nt10_reg_count_keys(void);
 u32 nt10_reg_count_values(void);
 #endif

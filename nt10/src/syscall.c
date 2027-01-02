@@ -6,6 +6,7 @@
 #include "reactos_desktop.h"
 #include "reactos_ws2.h"
 #include "reactos_com.h"
+#include "kernel_net_events.h"
 #ifndef NULL
 #define NULL ((void *)0)
 #endif
@@ -807,6 +808,137 @@ static u64 fake_handle_new(void) {
 /* NtCreateEvent(EventHandle*, DesiredAccess, ObjectAttributes*, EventType, InitialState) - 0x48 */
 extern u64 g_syscall_user_rsp;
 extern u64 g_syscall_user_rip;
+extern u64 KeQuerySystemTime(u64 *out);
+
+/* ---------------- handle-backed kernel dispatcher events ---------------- */
+static int sys_get_oa_name(u64 oa, char *out, unsigned cap);
+static u64 sys_event_timeout_to_rel(u64 timeout_ptr, i64 *out_rel)
+{
+    i64 tv;
+    *out_rel = 0;
+    if (!timeout_ptr) return 0; /* no timeout */
+    if (!user_ptr_ok(timeout_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    tv = *(volatile i64 *)timeout_ptr;
+    if (tv == 0) { *out_rel = 0; return 1; }
+    if (tv < 0) { *out_rel = -tv; return 1; }
+    {
+        u64 now = 0;
+        (void)KeQuerySystemTime(&now);
+        *out_rel = (tv > (i64)now) ? (tv - (i64)now) : 0;
+    }
+    return 1;
+}
+
+static u64 sys_create_event(u64 out_ptr, u64 access, u64 oa, u64 etype, u64 initial) {
+    char name[80];
+    u64 h;
+    (void)access;
+    if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    if ((u32)etype > 1) return NT_STATUS_INVALID_PARAMETER;
+    name[0] = 0;
+    if (oa) (void)sys_get_oa_name(oa, name, sizeof(name));
+    if (name[0] && nt10_kobj_name_in_use(name)) return NT_STATUS_OBJECT_NAME_COLLISION;
+    h = nt10_kobj_create_event((u32)etype, (u32)initial, name[0] ? name : NULL);
+    if (!h) return NT_STATUS_INSUFFICIENT_RESOURCES;
+    *(volatile u64 *)out_ptr = h;
+    kprintf("[kobj] NtCreateEvent type=%u initial=%u name=\"%s\" -> handle=0x%llx\n",
+            (u32)etype, (u32)initial, name, h);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_open_event(u64 out_ptr, u64 access, u64 oa) {
+    char name[80];
+    u64 h;
+    (void)access;
+    if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    name[0] = 0;
+    if (oa) (void)sys_get_oa_name(oa, name, sizeof(name));
+    if (!name[0]) return NT_STATUS_INVALID_PARAMETER;
+    h = nt10_kobj_open_event(name);
+    if (!h) return NT_STATUS_OBJECT_NAME_NOT_FOUND;
+    *(volatile u64 *)out_ptr = h;
+    kprintf("[kobj] NtOpenEvent name=\"%s\" -> handle=0x%llx\n", name, h);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_set_event(u64 handle, u64 prev_ptr) {
+    nt10_kobj *o = nt10_kobj_event_ref(handle);
+    u32 prev;
+    if (!o) return NT_STATUS_INVALID_HANDLE;
+    if (prev_ptr && !user_ptr_ok(prev_ptr, 4)) { nt10_kobj_put(o); return NT_STATUS_ACCESS_VIOLATION; }
+    prev = nt10_kobj_read_state(o);
+    nt10_kobj_signal(o);
+    if (prev_ptr) *(volatile u32 *)prev_ptr = prev;
+    nt10_kobj_put(o);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_reset_event(u64 handle, u64 prev_ptr) {
+    nt10_kobj *o = nt10_kobj_event_ref(handle);
+    u32 prev;
+    if (!o) return NT_STATUS_INVALID_HANDLE;
+    if (prev_ptr && !user_ptr_ok(prev_ptr, 4)) { nt10_kobj_put(o); return NT_STATUS_ACCESS_VIOLATION; }
+    prev = nt10_kobj_reset(o);
+    if (prev_ptr) *(volatile u32 *)prev_ptr = prev;
+    nt10_kobj_put(o);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_clear_event(u64 handle) {
+    nt10_kobj *o = nt10_kobj_event_ref(handle);
+    if (!o) return NT_STATUS_INVALID_HANDLE;
+    (void)nt10_kobj_reset(o);
+    nt10_kobj_put(o);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_pulse_event(u64 handle, u64 prev_ptr) {
+    nt10_kobj *o = nt10_kobj_event_ref(handle);
+    u32 prev;
+    if (!o) return NT_STATUS_INVALID_HANDLE;
+    if (prev_ptr && !user_ptr_ok(prev_ptr, 4)) { nt10_kobj_put(o); return NT_STATUS_ACCESS_VIOLATION; }
+    prev = nt10_kobj_pulse(o);
+    if (prev_ptr) *(volatile u32 *)prev_ptr = prev;
+    nt10_kobj_put(o);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_wait_single(u64 handle, u64 alertable, u64 timeout_ptr) {
+    i64 rel = 0;
+    u64 tst = sys_event_timeout_to_rel(timeout_ptr, &rel);
+    u32 st;
+    (void)alertable;
+    if (tst == NT_STATUS_ACCESS_VIOLATION) return NT_STATUS_ACCESS_VIOLATION;
+    if (handle >= 0x90000000ULL) {
+        st = nt10_kobj_wait_handle(handle, tst ? &rel : NULL);
+        if (st == 0x102 && timeout_ptr && user_ptr_ok(timeout_ptr, 8))
+            *(volatile i64 *)timeout_ptr = 0;
+        return (u64)st;
+    }
+    /* Preserve prior permissive behavior for non-kobj handles (section,
+     * console, process pseudo-handles) that NT10 completes synchronously. */
+    if (timeout_ptr && user_ptr_ok(timeout_ptr, 8)) *(volatile i64 *)timeout_ptr = 0;
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_wait_multiple(u64 count, u64 handles_ptr, u64 wait_type, u64 alertable, u64 timeout_ptr) {
+    u64 handles[64];
+    i64 rel = 0;
+    u64 tst;
+    u32 st;
+    (void)alertable;
+    if (!count || count > 64 || !handles_ptr) return NT_STATUS_INVALID_PARAMETER;
+    if (!user_ptr_ok(handles_ptr, count * 8)) return NT_STATUS_ACCESS_VIOLATION;
+    tst = sys_event_timeout_to_rel(timeout_ptr, &rel);
+    if (tst == NT_STATUS_ACCESS_VIOLATION) return NT_STATUS_ACCESS_VIOLATION;
+    for (u64 i = 0; i < count; i++) handles[i] = *(volatile u64 *)(handles_ptr + i * 8);
+    st = nt10_kobj_wait_multi(handles, (u32)count, (u8)(wait_type ? 0 : 1),
+                              tst ? &rel : NULL);
+    if (st == 0x102 && timeout_ptr && user_ptr_ok(timeout_ptr, 8))
+        *(volatile i64 *)timeout_ptr = 0;
+    return (u64)st;
+}
+
 
 static u64 sys_device_io_control(u64 handle, u64 event, u64 apc, u64 ctx, u64 iosb, u64 code) {
     (void)event; (void)apc; (void)ctx;
@@ -1782,17 +1914,61 @@ static u64 sys_query_information_thread(u64 handle, u64 cls, u64 buf, u64 len, u
     return NT_STATUS_NOT_IMPLEMENTED;
 }
 
-static u64 sys_create_event(u64 out_ptr, u64 access, u64 oa, u64 etype, u64 initial) {
-    (void)access; (void)oa; (void)etype; (void)initial;
-    if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
-    *(volatile u64 *)out_ptr = fake_handle_new();
-    return NT_STATUS_SUCCESS;
-}
 /* NtCreateSemaphore(SemaphoreHandle*, DesiredAccess, ObjectAttributes*, InitialCount, MaximumCount) - 0xC0 */
 static u64 sys_create_semaphore(u64 out_ptr, u64 access, u64 oa, u64 initial, u64 maxc) {
-    (void)access; (void)oa; (void)initial; (void)maxc;
+    char name[80];
+    u64 h;
+    (void)access;
     if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
-    *(volatile u64 *)out_ptr = fake_handle_new();
+    if (maxc == 0 || initial > maxc) return NT_STATUS_INVALID_PARAMETER;
+    name[0] = 0;
+    if (oa) (void)sys_get_oa_name(oa, name, sizeof(name));
+    if (name[0] && nt10_kobj_name_in_use(name)) return NT_STATUS_OBJECT_NAME_COLLISION;
+    h = nt10_kobj_create_semaphore((u32)initial, (u32)maxc, name[0] ? name : NULL);
+    if (!h) return NT_STATUS_INSUFFICIENT_RESOURCES;
+    *(volatile u64 *)out_ptr = h;
+    kprintf("[kobj] NtCreateSemaphore initial=%u max=%u name=\"%s\" -> handle=0x%llx\n",
+            (u32)initial, (u32)maxc, name, h);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_open_semaphore(u64 out_ptr, u64 access, u64 oa) {
+    char name[80];
+    u64 h;
+    (void)access;
+    if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    name[0] = 0;
+    if (oa) (void)sys_get_oa_name(oa, name, sizeof(name));
+    if (!name[0]) return NT_STATUS_INVALID_PARAMETER;
+    h = nt10_kobj_open_semaphore(name);
+    if (!h) return NT_STATUS_OBJECT_NAME_NOT_FOUND;
+    *(volatile u64 *)out_ptr = h;
+    kprintf("[kobj] NtOpenSemaphore name=\"%s\" -> handle=0x%llx\n", name, h);
+    return NT_STATUS_SUCCESS;
+}
+
+/* NtReleaseSemaphore(Handle, ReleaseCount, PreviousCount*) - 0x0a */
+static u64 sys_release_semaphore(u64 handle, u64 release_count, u64 prev_ptr) {
+    u32 prev = 0;
+    u32 st;
+    if ((u32)release_count == 0) return NT_STATUS_INVALID_PARAMETER;
+    if (prev_ptr && !user_ptr_ok(prev_ptr, 4)) return NT_STATUS_ACCESS_VIOLATION;
+    st = nt10_kobj_release_semaphore(handle, (u32)release_count, &prev);
+    if (st == 0 && prev_ptr) *(volatile u32 *)prev_ptr = prev;
+    return (u64)st;
+}
+
+static u64 sys_query_semaphore(u64 handle, u64 cls, u64 buf, u32 len, u64 retlen_ptr) {
+    u32 cur = 0, maxc = 0;
+    u32 st;
+    if (cls != 0) return NT_STATUS_INVALID_INFO_CLASS;
+    if (len < 8) return NT_STATUS_INFO_LENGTH_MISMATCH;
+    if (!buf || !user_ptr_ok(buf, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    st = nt10_kobj_query_semaphore(handle, &cur, &maxc);
+    if (st) return (u64)st;
+    *(volatile u32 *)buf = cur;
+    *(volatile u32 *)(buf + 4) = maxc;
+    if (retlen_ptr && user_ptr_ok(retlen_ptr, 4)) *(volatile u32 *)retlen_ptr = 8;
     return NT_STATUS_SUCCESS;
 }
 /* ---------------- registry syscall bridge (ReactOS config port) ---------------- */
@@ -2265,6 +2441,10 @@ static u64 sys_close(u64 handle) {
     if (nt10_reg_handle_close(handle)) {
         kprintf("[reg] Close key handle=0x%llx\n", handle);
     }
+    if (nt10_kobj_close(handle)) {
+        kprintf("[kobj] Close event handle=0x%llx\n", handle);
+        return NT_STATUS_SUCCESS;
+    }
     return NT_STATUS_SUCCESS;
 }
 
@@ -2624,14 +2804,19 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x147: return sys_query_full_attributes_file(a1, a2);
     case 0x4b: return NT_STATUS_SUCCESS; /* NtFlushBuffersFile */
     case 0x07: return sys_device_io_control(a1, a2, a3, a4, a5, a6);
-    case 0x04: return NT_STATUS_SUCCESS; /* NtWaitForSingleObject */
+    case 0x04: return sys_wait_single(a1, a2, a3); /* NtWaitForSingleObject */
     case 0x06: return sys_read_file(a1, a2, a3, a4, a5, a6);
     case 0x08: return sys_write_file(a1, a2, a3, a4, a5, a6);
     case 0x3d: return sys_query_attributes_file(a1, a2);
     case 0x49: return sys_query_volume_information_file(a1, a2, a3, a4, a5);
     case 0x25: return sys_query_information_thread(a1, a2, a3, a4, a5);
     case 0x142: kprintf("[NtQueryDebugFilterState] comp=0x%llx level=%llu -> 0\n", a1, a2); return 0;
-    case 0x0E: return NT_STATUS_SUCCESS; /* NtSetEvent */
+    case 0x0E: return sys_set_event(a1, a2); /* NtSetEvent */
+    case 0x5b: return sys_wait_multiple(a1, a2, a3, a4, a5); /* NtWaitForMultipleObjects */
+    case 0x3e: return sys_clear_event(a1); /* NtClearEvent */
+    case 0x40: return sys_open_event(a1, a2, a3); /* NtOpenEvent */
+    case 0x13e: return sys_pulse_event(a1, a2); /* NtPulseEvent */
+    case 0x179: return sys_reset_event(a1, a2); /* NtResetEvent */
     case 0x0F: return sys_close(a1);
     case 0x12: return sys_open_key(a1, a2, a3, 0);
     case 0x1d: return sys_create_key(a1, a2, a3, a4, a5, a6);
@@ -2647,6 +2832,9 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x48: return sys_create_event(a1, a2, a3, a4, a5);
     case 0x4A: return sys_create_section(a1, a2, a3, a4, a5, a6);
     case 0xC0: return sys_create_semaphore(a1, a2, a3, a4, a5);
+    case 0x0a: return sys_release_semaphore(a1, a2, a3); /* NtReleaseSemaphore */
+    case 0x12c: return sys_open_semaphore(a1, a2, a3); /* NtOpenSemaphore */
+    case 0x15e: return sys_query_semaphore(a1, a2, a3, (u32)a4, a5); /* NtQuerySemaphore */
     case 0x0D:
         if (a2 == 0x0A) { kprintf("[syscall] NtSetInformationThread(ThreadHideFromDebugger) -> ok\n"); return NT_STATUS_SUCCESS; }
         kprintf("[syscall] NtSetInformationThread class=0x%llx -> STATUS_SUCCESS\n", a2);

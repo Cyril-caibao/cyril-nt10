@@ -29,6 +29,12 @@
 #ifndef STATUS_INSUFFICIENT_RESOURCES
 #define STATUS_INSUFFICIENT_RESOURCES 0xC000009Au
 #endif
+#ifndef STATUS_BUFFER_TOO_SMALL
+#define STATUS_BUFFER_TOO_SMALL 0xC0000023u
+#endif
+#ifndef STATUS_OBJECT_NAME_NOT_FOUND
+#define STATUS_OBJECT_NAME_NOT_FOUND 0xC0000034u
+#endif
 
 #define REGF_SIG          0x66676572u /* "regf" */
 #define HBIN_SIG          0x6E696268u /* "hbin" */
@@ -656,6 +662,482 @@ int reactos_cmlib_selftest(void)
 
     kfree(buf);
     kprintf("[reactos-port] CMLIB/regf real hive parser (regf base + hbin cells + nk/lh/li/ri, compressed/wide names, inline/regular/db big data, auto-load, corruption reject) : %s\n",
+            ok ? "PASS" : "FAIL");
+    return ok ? 0 : 1;
+}
+
+/* ---------------- CMLIB-style regf hive writer (export) ----------------
+ * Serializes the live Registry\Machine\System tree into a real Windows regf
+ * image: 4 KiB base block + 0x1000-aligned hbins (small 0x1000 bins and
+ * 0x2000/0x4000 bins for large cells), nk/vk cells, lh subkey lists (ri root
+ * index when a key has >500 subkeys), inline / data-cell / db big-data
+ * values.  The output round-trips through nt10_regf_load and is readable by
+ * Windows regf parsers. */
+#define REGF_EXPORT_MAX_CHUNKS 1024u
+#define REGF_EXPORT_LH_CHUNK   500u
+
+typedef struct rf_out {
+    u8 *buf;
+    u64 cap;
+    u32 next_abs;     /* next hbin absolute start (initial 0x1000) */
+    u32 bin_abs;      /* current hbin absolute start */
+    u32 bin_size;
+    u32 cur_abs;      /* current cursor inside current hbin */
+    int err;          /* 0 ok, 2 = buffer too small */
+} rf_out;
+
+static int rf_name_ascii(const WCHAR *w, u32 nchars)
+{
+    for (u32 i = 0; i < nchars; i++)
+        if (w[i] > 0x7Fu) return 0;
+    return 1;
+}
+
+static void rf_close_bin(rf_out *o)
+{
+    if (!o->bin_size) return;
+    u32 end = o->bin_abs + o->bin_size;
+    if (end > o->cur_abs && end - o->cur_abs >= 8) {
+        /* leftover space becomes a real free cell (positive size) */
+        w32(o->buf + o->cur_abs, end - o->cur_abs);
+    }
+}
+
+static int rf_new_bin(rf_out *o, u32 need_cell)
+{
+    u32 need_total = need_cell + 0x20u;
+    u32 bsz = 0x1000u;
+    while (bsz < need_total && bsz < 0x4000u) bsz <<= 1;
+    if (bsz < need_total) { o->err = 2; return 0; }
+    if ((u64)o->next_abs + bsz > o->cap) { o->err = 2; return 0; }
+    rf_close_bin(o);
+    o->bin_abs = o->next_abs;
+    o->bin_size = bsz;
+    o->cur_abs = o->bin_abs + 0x20u;
+    o->next_abs += bsz;
+    memset(o->buf + o->bin_abs, 0, bsz);
+    w32(o->buf + o->bin_abs + 0, HBIN_SIG);
+    w32(o->buf + o->bin_abs + 4, o->bin_abs - 0x1000u); /* relative offset */
+    w32(o->buf + o->bin_abs + 8, bsz);
+    w64(o->buf + o->bin_abs + 0x10, 0); /* timestamp */
+    return 1;
+}
+
+/* Allocate a cell holding data_need bytes; returns absolute offset of the
+ * 4-byte body (>= 0x1024), or 0 on failure.  Cell header stores negative
+ * size (allocated) as required by the regf format. */
+static u32 rf_alloc(rf_out *o, u32 data_need)
+{
+    u32 cell = (data_need + 4u + 7u) & ~7u;
+    if (cell < 8) cell = 8;
+    if (cell > 0x3FE0u) { o->err = 1; return 0; }
+    if (!o->bin_size || o->cur_abs + cell > o->bin_abs + o->bin_size) {
+        if (!rf_new_bin(o, cell)) return 0;
+    }
+    u32 abs = o->cur_abs;
+    o->cur_abs += cell;
+    w32(o->buf + abs, (u32)(0u - cell));
+    memset(o->buf + abs + 4, 0, cell - 4);
+    return abs + 4;
+}
+
+static u32 rf_abs_rel(u32 body_abs) { return body_abs - 4u - 0x1000u; }
+
+static u16 rf_lh_hash(const WCHAR *w, u32 nchars)
+{
+    u32 h = 0;
+    for (u32 i = 0; i < nchars; i++) {
+        u16 c = w[i];
+        if (c >= 'a' && c <= 'z') c = (u16)(c - 32);
+        h = (h * 37u + c) & 0xFFFFu;
+    }
+    return (u16)h;
+}
+
+/* Encode a key/value name: compressed Latin-1-like ASCII or UTF-16LE. */
+static u32 rf_encode_name(const WCHAR *w, u32 name_bytes, u8 *dst, u32 cap,
+                          u16 *out_len, int *out_comp)
+{
+    u32 nchars = name_bytes / 2;
+    int comp = rf_name_ascii(w, nchars);
+    *out_comp = comp;
+    if (comp) {
+        if (nchars > cap) return STATUS_BUFFER_TOO_SMALL;
+        for (u32 i = 0; i < nchars; i++) dst[i] = (u8)w[i];
+        *out_len = (u16)nchars;
+    } else {
+        if (name_bytes > cap) return STATUS_BUFFER_TOO_SMALL;
+        for (u32 i = 0; i < nchars; i++) w16(dst + i * 2, w[i]);
+        *out_len = (u16)name_bytes;
+    }
+    return 0;
+}
+
+static u32 rf_export_key(rf_out *o, NT10_REG_KEY *key, const WCHAR *name_w,
+                         u32 name_bytes, u32 parent_rel, u32 depth, u32 *out_rel);
+
+/* Build an lh/ri index cell for already-exported child nk offsets. */
+static u32 rf_build_subkey_index(rf_out *o, const u32 *child_rels,
+                                 const u16 *child_hashes, u32 count,
+                                 u32 *out_list_rel)
+{
+    *out_list_rel = HCELL_NIL;
+    if (count == 0) return 0;
+    if (count <= REGF_EXPORT_LH_CHUNK) {
+        u32 list_body = rf_alloc(o, 4u + count * 8u);
+        if (!list_body) return STATUS_INSUFFICIENT_RESOURCES;
+        u8 *lh = o->buf + list_body;
+        w16(lh + 0, LH_SIG);
+        w16(lh + 2, (u16)count);
+        for (u32 i = 0; i < count; i++) {
+            w32(lh + 4 + i * 8u, child_rels[i]);
+            w16(lh + 4 + i * 8u + 4, child_hashes[i]);
+            w16(lh + 4 + i * 8u + 6, 0);
+        }
+        *out_list_rel = rf_abs_rel(list_body);
+        return 0;
+    }
+    {
+        u32 nchunks = (count + REGF_EXPORT_LH_CHUNK - 1u) / REGF_EXPORT_LH_CHUNK;
+        u32 *chunk_rels = (u32 *)kmalloc((u64)nchunks * 4u);
+        if (!chunk_rels) return STATUS_INSUFFICIENT_RESOURCES;
+        for (u32 ch = 0; ch < nchunks; ch++) {
+            u32 start = ch * REGF_EXPORT_LH_CHUNK;
+            u32 n = count - start;
+            if (n > REGF_EXPORT_LH_CHUNK) n = REGF_EXPORT_LH_CHUNK;
+            u32 list_body = rf_alloc(o, 4u + n * 8u);
+            if (!list_body) { kfree(chunk_rels); return STATUS_INSUFFICIENT_RESOURCES; }
+            u8 *lh = o->buf + list_body;
+            w16(lh + 0, LH_SIG);
+            w16(lh + 2, (u16)n);
+            for (u32 i = 0; i < n; i++) {
+                w32(lh + 4 + i * 8u, child_rels[start + i]);
+                w16(lh + 4 + i * 8u + 4, child_hashes[start + i]);
+                w16(lh + 4 + i * 8u + 6, 0);
+            }
+            chunk_rels[ch] = rf_abs_rel(list_body);
+        }
+        u32 ri_body = rf_alloc(o, 4u + nchunks * 4u);
+        if (!ri_body) { kfree(chunk_rels); return STATUS_INSUFFICIENT_RESOURCES; }
+        u8 *ri = o->buf + ri_body;
+        w16(ri + 0, RI_SIG);
+        w16(ri + 2, (u16)nchunks);
+        for (u32 ch = 0; ch < nchunks; ch++) w32(ri + 4 + ch * 4u, chunk_rels[ch]);
+        *out_list_rel = rf_abs_rel(ri_body);
+        kfree(chunk_rels);
+        return 0;
+    }
+}
+
+static u32 rf_export_value(rf_out *o, NT10_REG_KEY *key, u32 index,
+                           u32 *out_vk_rel)
+{
+    WCHAR vname[260];
+    u32 nbytes = 0, type = 0, dlen = 0;
+    const u8 *data = NULL;
+    if (nt10_reg_enum_value(key, index, vname, 260, &nbytes, &type, &data, &dlen) != 0)
+        return STATUS_INVALID_PARAMETER;
+    u32 nchars = nbytes / 2;
+    int wcomp = rf_name_ascii(vname, nchars);
+    u32 vname_encoded = wcomp ? nchars : nbytes;
+    u32 vk_body = rf_alloc(o, 0x14u + vname_encoded);
+    if (!vk_body) return STATUS_INSUFFICIENT_RESOURCES;
+    u32 vk_rel = rf_abs_rel(vk_body);
+    u8 *vk = o->buf + vk_body;
+    w16(vk + 0, VK_SIG);
+    w16(vk + 2, (u16)vname_encoded);
+    w32(vk + 0x0C, type);
+    w16(vk + 0x10, wcomp ? VALUE_COMP_NAME : 0);
+    if (vname_encoded) {
+        u16 enc_len = 0; int enc_comp = 0;
+        (void)rf_encode_name(vname, nbytes, vk + 0x14, vname_encoded, &enc_len, &enc_comp);
+    }
+    if (dlen <= 4) {
+        w32(vk + 4, REGF_SMALL_FLAG | dlen);
+        u32 inline_val = 0;
+        if (dlen && data) memcpy(&inline_val, data, dlen);
+        w32(vk + 8, inline_val);
+    } else if (dlen <= REGF_BIG_THRESHOLD) {
+        u32 db_body = rf_alloc(o, dlen);
+        if (!db_body) return STATUS_INSUFFICIENT_RESOURCES;
+        if (data) memcpy(o->buf + db_body, data, dlen);
+        w32(vk + 4, dlen);
+        w32(vk + 8, rf_abs_rel(db_body));
+    } else {
+        u32 chunks = (dlen + REGF_BIG_THRESHOLD - 1u) / REGF_BIG_THRESHOLD;
+        if (chunks == 0 || chunks > REGF_EXPORT_MAX_CHUNKS)
+            return STATUS_INVALID_PARAMETER;
+        u32 *crels = (u32 *)kmalloc((u64)chunks * 4u);
+        if (!crels) return STATUS_INSUFFICIENT_RESOURCES;
+        for (u32 ch = 0; ch < chunks; ch++) {
+            u32 off = ch * REGF_BIG_THRESHOLD;
+            u32 part = dlen - off;
+            if (part > REGF_BIG_THRESHOLD) part = REGF_BIG_THRESHOLD;
+            u32 cb = rf_alloc(o, part);
+            if (!cb) { kfree(crels); return STATUS_INSUFFICIENT_RESOURCES; }
+            if (data) memcpy(o->buf + cb, data + off, part);
+            crels[ch] = rf_abs_rel(cb);
+        }
+        u32 list_body = rf_alloc(o, chunks * 4u);
+        if (!list_body) { kfree(crels); return STATUS_INSUFFICIENT_RESOURCES; }
+        for (u32 ch = 0; ch < chunks; ch++) w32(o->buf + list_body + ch * 4u, crels[ch]);
+        kfree(crels);
+        u32 db_body = rf_alloc(o, 8u);
+        if (!db_body) return STATUS_INSUFFICIENT_RESOURCES;
+        w16(o->buf + db_body + 0, DB_SIG);
+        w16(o->buf + db_body + 2, (u16)chunks);
+        w32(o->buf + db_body + 4, rf_abs_rel(list_body));
+        w32(vk + 4, dlen);
+        w32(vk + 8, rf_abs_rel(db_body));
+    }
+    *out_vk_rel = vk_rel;
+    return 0;
+}
+
+static u32 rf_export_key(rf_out *o, NT10_REG_KEY *key, const WCHAR *name_w,
+                         u32 name_bytes, u32 parent_rel, u32 depth, u32 *out_rel)
+{
+    if (!key || depth > REGF_MAX_DEPTH) return STATUS_INVALID_PARAMETER;
+    u32 nchars = name_bytes / 2;
+    int kcomp = rf_name_ascii(name_w, nchars);
+    u32 name_encoded = name_bytes ? (kcomp ? nchars : name_bytes) : 0;
+
+    u32 nk_body = rf_alloc(o, 0x4Cu + name_encoded);
+    if (!nk_body) return STATUS_INSUFFICIENT_RESOURCES;
+    u32 nk_rel = rf_abs_rel(nk_body);
+    u8 *nk = o->buf + nk_body;
+    w16(nk + 0, NK_SIG);
+    w16(nk + 2, kcomp ? KEY_COMP_NAME : 0);
+    w64(nk + 4, 0x01DB000000000000ULL);
+    w32(nk + 0x10, parent_rel);
+    w32(nk + 0x20, HCELL_NIL);
+    w32(nk + 0x2C, HCELL_NIL);
+    w32(nk + 0x30, HCELL_NIL);
+    w16(nk + 0x48, (u16)name_encoded);
+    if (name_encoded) {
+        u16 enc_len = 0; int enc_comp = 0;
+        (void)rf_encode_name(name_w, name_bytes, nk + 0x4C, name_encoded,
+                             &enc_len, &enc_comp);
+    }
+
+    /* values */
+    u32 vcount = 0;
+    while (1) {
+        WCHAR tmp[260]; u32 nb = 0, ty = 0, dl = 0; const u8 *dp = NULL;
+        if (nt10_reg_enum_value(key, vcount, tmp, 260, &nb, &ty, &dp, &dl) != 0) break;
+        vcount++;
+        if (vcount > 65535u) return STATUS_INVALID_PARAMETER;
+    }
+    u32 val_list_rel = HCELL_NIL;
+    if (vcount) {
+        u32 *vks = (u32 *)kmalloc((u64)vcount * 4u);
+        if (!vks) return STATUS_INSUFFICIENT_RESOURCES;
+        for (u32 i = 0; i < vcount; i++) {
+            u32 st = rf_export_value(o, key, i, &vks[i]);
+            if (st) { kfree(vks); return st; }
+        }
+        u32 vl_body = rf_alloc(o, vcount * 4u);
+        if (!vl_body) { kfree(vks); return STATUS_INSUFFICIENT_RESOURCES; }
+        for (u32 i = 0; i < vcount; i++) w32(o->buf + vl_body + i * 4u, vks[i]);
+        val_list_rel = rf_abs_rel(vl_body);
+        kfree(vks);
+    }
+
+    /* subkeys */
+    u32 kcount = 0;
+    while (1) {
+        WCHAR tmp[260]; u32 nb = 0;
+        if (nt10_reg_enum_key(key, kcount, tmp, 260, &nb, NULL) != 0) break;
+        kcount++;
+        if (kcount > REGF_MAX_KEYS) return STATUS_INVALID_PARAMETER;
+    }
+    u32 sub_list_rel = HCELL_NIL;
+    if (kcount) {
+        u32 *crels = (u32 *)kmalloc((u64)kcount * 4u);
+        u16 *chash = (u16 *)kmalloc((u64)kcount * 2u);
+        if (!crels || !chash) {
+            if (crels) kfree(crels);
+            if (chash) kfree(chash);
+            return STATUS_INSUFFICIENT_RESOURCES;
+        }
+        for (u32 i = 0; i < kcount; i++) {
+            WCHAR cname[260];
+            u32 nb = 0;
+            if (nt10_reg_enum_key(key, i, cname, 260, &nb, NULL) != 0) {
+                kfree(crels); kfree(chash); return STATUS_INVALID_PARAMETER;
+            }
+            cname[nb / 2] = 0;
+            NT10_REG_KEY *child = nt10_reg_lookup(key, cname, nb, 0);
+            if (!child) { kfree(crels); kfree(chash); return STATUS_INVALID_PARAMETER; }
+            u32 st = rf_export_key(o, child, cname, nb, nk_rel, depth + 1, &crels[i]);
+            if (st) { kfree(crels); kfree(chash); return st; }
+            chash[i] = rf_lh_hash(cname, nb / 2);
+        }
+        u32 st = rf_build_subkey_index(o, crels, chash, kcount, &sub_list_rel);
+        kfree(crels);
+        kfree(chash);
+        if (st) return st;
+    }
+
+    /* fill nk now that list cells exist (buffer may have moved in no way,
+     * but reacquire pointer for clarity) */
+    nk = o->buf + nk_body;
+    w32(nk + 0x14, kcount);
+    w32(nk + 0x18, 0);
+    w32(nk + 0x1C, sub_list_rel);
+    w32(nk + 0x24, vcount);
+    w32(nk + 0x28, val_list_rel);
+    w32(nk + 0x34, 0);
+    w32(nk + 0x38, 0);
+    w32(nk + 0x3C, 0);
+    w32(nk + 0x40, 0);
+    *out_rel = nk_rel;
+    return 0;
+}
+
+/* Export Registry\Machine\System as a real regf hive into caller buffer. */
+u32 nt10_regf_export_system(void *buf, u64 cap, u64 *out_size)
+{
+    static const WCHAR sys_path[] = L"Registry\\Machine\\System";
+    static const WCHAR root_name[] = L"ROOT";
+    rf_out o;
+    NT10_REG_KEY *root, *system;
+    u32 root_rel = 0, st;
+    if (!buf || cap < 0x2000) return STATUS_INVALID_PARAMETER;
+    nt10_reg_init();
+    root = nt10_reg_root();
+    if (!root) return STATUS_INVALID_PARAMETER;
+    system = nt10_reg_lookup(root, sys_path, sizeof(sys_path) - 2, 1);
+    if (!system) return STATUS_OBJECT_NAME_NOT_FOUND;
+
+    memset(&o, 0, sizeof(o));
+    memset(buf, 0, 0x1000);
+    o.buf = (u8 *)buf;
+    o.cap = cap;
+    o.next_abs = 0x1000;
+    st = rf_export_key(&o, system, root_name, sizeof(root_name) - 2, HCELL_NIL,
+                       0, &root_rel);
+    if (st) {
+        if (o.err == 2) return STATUS_BUFFER_TOO_SMALL;
+        return st;
+    }
+    rf_close_bin(&o);
+    if (o.err == 2) return STATUS_BUFFER_TOO_SMALL;
+    if (o.err) return STATUS_INVALID_PARAMETER;
+    u32 hbins_size = o.next_abs - 0x1000u;
+    u64 total = 0x1000ULL + hbins_size;
+    if (total > cap) return STATUS_BUFFER_TOO_SMALL;
+    u8 *b = (u8 *)buf;
+    w32(b + 0x00, REGF_SIG);
+    w32(b + 0x04, 1);          /* primary sequence */
+    w32(b + 0x08, 1);          /* secondary sequence */
+    w64(b + 0x0C, 0);          /* last written */
+    w32(b + 0x14, 1);          /* major version */
+    w32(b + 0x18, 5);          /* minor version */
+    w32(b + 0x1C, 0);          /* primary file */
+    w32(b + 0x20, 1);          /* direct memory load format */
+    w32(b + 0x24, root_rel);
+    w32(b + 0x28, hbins_size);
+    w32(b + 0x2C, 1);          /* clustering factor */
+    w32(b + 0x30, 0);          /* embedded file name length */
+    u32 xsum = 0;
+    for (u32 i = 0; i < 0x1FC / 4; i++) xsum ^= r32(b + i * 4u);
+    w32(b + 0x1FC, (xsum == 0xFFFFFFFFu) ? 0xFFFFFFFEu : (xsum == 0 ? 1 : xsum));
+    if (out_size) *out_size = total;
+    return 0;
+}
+
+int reactos_cmlib_export_selftest(void)
+{
+    static const WCHAR test_path[] = L"NT10RegfExportTest";
+    static const WCHAR dword_name[] = L"Dword";
+    static const WCHAR big_name[] = L"Big";
+    static const WCHAR text_name[] = L"Text";
+    NT10_REG_KEY *root = nt10_reg_root();
+    NT10_REG_KEY *sys, *k;
+    u64 cap = 2 * 1024 * 1024;
+    u8 *buf;
+    u64 size = 0;
+    u32 st, type = 0, dl = 0, dw = 0;
+    int ok = 1, stage = 0;
+    if (!root) { nt10_reg_init(); root = nt10_reg_root(); }
+    if (!root) return 1;
+    {
+        static const WCHAR sys_path[] = L"Registry\\Machine\\System";
+        sys = nt10_reg_lookup(root, sys_path, sizeof(sys_path) - 2, 1);
+        if (!sys) sys = nt10_reg_create(root, sys_path, sizeof(sys_path) - 2, 1, NULL);
+    }
+    if (!sys) return 1;
+    k = nt10_reg_create(sys, test_path, sizeof(test_path) - 2, 1, NULL);
+    if (!k) return 1;
+    dw = 0xDEADBEEFu;
+    if (nt10_reg_set_value(k, dword_name, sizeof(dword_name) - 2, 4, &dw, 4)) ok = 0;
+    {
+        static const WCHAR txt[] = L"export-regf-roundtrip";
+        if (nt10_reg_set_value(k, text_name, sizeof(text_name) - 2, 1,
+                               txt, (u32)(sizeof(txt) - 2))) ok = 0;
+    }
+    {
+        u8 *big = (u8 *)kmalloc(20000);
+        if (!big) ok = 0;
+        else {
+            for (u32 i = 0; i < 20000; i++) big[i] = (u8)((i * 7 + 3) & 0xFF);
+            if (nt10_reg_set_value(k, big_name, sizeof(big_name) - 2, 3, big, 20000)) ok = 0;
+            kfree(big);
+        }
+    }
+    buf = (u8 *)kmalloc(cap);
+    if (!buf) return 1;
+    stage = 1;
+    if (ok) {
+        st = nt10_regf_export_system(buf, cap, &size);
+        if (st != 0 || size < 0x2000 || size > cap) { kprintf("[exportdbg] export st=0x%x size=%llu\n", st, size); ok = 0; }
+        if (ok && r32(buf) != REGF_SIG) ok = 0;
+    }
+    stage = 2;
+    if (ok) {
+        /* delete marker value from live tree; reloading the exported image
+         * must restore it from the serialized regf bytes */
+        u32 dst = nt10_reg_delete_value(k, dword_name, sizeof(dword_name) - 2);
+        if (dst != 0) { kprintf("[exportdbg] del dst=0x%x\n", dst); ok = 0; }
+        if (nt10_reg_value_info(k, dword_name, sizeof(dword_name) - 2, &type, &dl) == 0) { kprintf("[exportdbg] still present\n"); ok = 0; }
+        st = nt10_reg_hive_load(buf, size);
+        if (st != 0) { kprintf("[exportdbg] reload st=0x%x size=%llu\n", st, size); ok = 0; }
+        stage = 3;
+        if (ok) {
+            NT10_REG_KEY *root2 = nt10_reg_root();
+            static const WCHAR sys_path[] = L"Registry\\Machine\\System";
+            NT10_REG_KEY *sys2 = nt10_reg_lookup(root2, sys_path, sizeof(sys_path) - 2, 1);
+            NT10_REG_KEY *k2 = sys2 ? nt10_reg_lookup(sys2, test_path, sizeof(test_path) - 2, 1) : NULL;
+            dw = 0;
+            if (!k2 || nt10_reg_query_value_raw(k2, dword_name, sizeof(dword_name) - 2,
+                                                 &type, &dw, 4, &dl) != 0 ||
+                type != 4 || dl != 4 || dw != 0xDEADBEEFu) {
+                kprintf("[exportdbg] dword k2=%p type=%u dl=%u dw=0x%x\n", k2, type, dl, dw);
+                ok = 0;
+            }
+            stage = 4;
+            if (ok) {
+                u8 *big2 = (u8 *)kmalloc(20000);
+                if (!big2) ok = 0;
+                else {
+                    dl = 0;
+                    if (nt10_reg_query_value_raw(k2, big_name, sizeof(big_name) - 2,
+                                                  &type, big2, 20000, &dl) != 0 ||
+                        type != 3 || dl != 20000) ok = 0;
+                    else {
+                        for (u32 i = 0; i < 20000; i++) {
+                            if (big2[i] != (u8)((i * 7 + 3) & 0xFF)) { kprintf("[exportdbg] big mismatch i=%u got=%u exp=%u\n", i, big2[i], (u8)((i * 7 + 3) & 0xFF)); ok = 0; break; }
+                        }
+                    }
+                    kfree(big2);
+                }
+            }
+        }
+    }
+    kfree(buf);
+    if (!ok) kprintf("[exportdbg] failed at stage=%d\n", stage);
+    kprintf("[reactos-port] CMLIB/regf hive export (base block + hbins + nk/vk/lh/ri + inline/data/db big values + roundtrip reload) : %s\n",
             ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }

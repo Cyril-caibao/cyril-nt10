@@ -13,13 +13,18 @@
  *   GET_ADDRESS, GET_REMOTE_ADDRESS, QUERY_RECEIVE_INFO, GET_CONTEXT,
  *   SET_CONTEXT, SET_INFORMATION, GET_INFORMATION, NO_OPERATION.
  * Partially implemented AFD surface: EVENT_SELECT/ENUM_NETWORK_EVENTS keep
- * per-socket event mask and report current poll-ready bits; TDI handles/connect
- * blobs still return
- * STATUS_NOT_SUPPORTED instead of faking results.
+ * per-socket event mask, signal a real kernel event object and report current
+ * poll-ready bits; ADDRESS_LIST_QUERY returns a TRANSPORT_ADDRESS built from
+ * the live lwIP IPv4 netifs; QUERY_HANDLES (TDI handle export) and connect
+ * blobs still return STATUS_NOT_SUPPORTED instead of faking results.
  */
 #include "nt10.h"
 #include "reactos_io.h"
 #include "reactos_afd.h"
+#include "kernel_net_events.h"
+#include "lwip/init.h"
+#include "lwip/netif.h"
+#include "lwip/ip4_addr.h"
 
 extern void *memcpy(void *d, const void *s, u64 n);
 extern void *memset(void *d, int c, u64 n);
@@ -96,13 +101,16 @@ typedef struct afd_native_ctx {
     u32 circular_queueing;
     u32 report_port_unreachable;
     u32 report_network_unreachable;
-    u64 event_handle;          /* AFD_EVENT_SELECT EventObject (bookkeeping) */
+    u64 event_handle;          /* AFD_EVENT_SELECT EventObject handle */
+    nt10_kobj *event_obj;      /* referenced kernel event object (real wait) */
     u32 event_select_mask;     /* AFD_EVENT_SELECT Events */
     u32 event_disabled_mask;   /* events consumed by ENUM_NETWORK_EVENTS */
+    struct afd_native_ctx *next_ctx;
 } afd_native_ctx;
 
 static PDEVICE_OBJECT g_afd_dev;
 static int g_afd_init_state; /* 0=uninit 1=ok -1=failed */
+static afd_native_ctx *g_afd_ctx_list;
 
 static u16 rd16(const u8 *p) { return (u16)((u16)p[0] | ((u16)p[1] << 8)); }
 static u32 rd32(const u8 *p)
@@ -256,6 +264,24 @@ static u32 afd_events_to_poll(unsigned int ev)
     return out;
 }
 
+/* Signal the AFD_EVENT_SELECT kernel event when its requested poll bits are
+ * ready.  Called after every AFD operation for all open endpoints so a
+ * blocked NtWaitForSingleObject waiter is woken by real KeSetEvent. */
+static void afd_signal_ready_one(afd_native_ctx *c)
+{
+    if (!c || !c->event_obj || !c->event_select_mask || !c->endpoint) return;
+    afd_poll_once();
+    u32 state = afd_events_to_poll(afd_get_events(c->endpoint));
+    u32 visible = state & ~c->event_disabled_mask;
+    if (visible & c->event_select_mask) nt10_kobj_signal(c->event_obj);
+}
+
+static void afd_signal_ready_all(void)
+{
+    for (afd_native_ctx *c = g_afd_ctx_list; c; c = c->next_ctx)
+        afd_signal_ready_one(c);
+}
+
 /* ---- IRP dispatch -------------------------------------------------- */
 
 static NTSTATUS afd_dispatch_create(PDEVICE_OBJECT dev, PIRP irp)
@@ -299,6 +325,8 @@ static NTSTATUS afd_dispatch_create(PDEVICE_OBJECT dev, PIRP irp)
     c->max_send_size = AFD_PLINLINE_SMALL - 1;
     c->receive_window = AFD_PLINLINE_SMALL;
     c->send_window = AFD_PLINLINE_SMALL;
+    c->next_ctx = g_afd_ctx_list;
+    g_afd_ctx_list = c;
     fo->FsContext = c;
     kprintf("[afd] create EA socket af=%u type=%u proto=%u -> endpoint=%u\n",
             af, stype, proto, h);
@@ -318,6 +346,12 @@ static NTSTATUS afd_dispatch_close(PDEVICE_OBJECT dev, PIRP irp)
     PFILE_OBJECT fo = sp ? sp->FileObject : 0;
     afd_native_ctx *c = afd_ctx_of_file(fo);
     if (c) {
+        afd_native_ctx **pp = &g_afd_ctx_list;
+        while (*pp) {
+            if (*pp == c) { *pp = c->next_ctx; break; }
+            pp = &(*pp)->next_ctx;
+        }
+        if (c->event_obj) { nt10_kobj_put(c->event_obj); c->event_obj = 0; }
         if (c->endpoint) afd_close(c->endpoint);
         c->endpoint = 0;
         c->magic = 0;
@@ -569,14 +603,17 @@ static NTSTATUS afd_ioctl_event_select(PIRP irp, afd_native_ctx *c, u8 *inbuf, u
     if (!inbuf || inlen < 16) return afd_done(irp, STATUS_INVALID_PARAMETER, 0);
     u64 evh = rd64(inbuf + 0);
     u32 mask = rd32(inbuf + 8);
+    if (c->event_obj) { nt10_kobj_put(c->event_obj); c->event_obj = 0; }
     if (evh && mask) {
         c->event_handle = evh;
         c->event_select_mask = mask;
+        c->event_obj = nt10_kobj_event_ref(evh); /* NULL for non-kobj/fake handles */
     } else {
         c->event_handle = 0;
         c->event_select_mask = 0;
     }
     c->event_disabled_mask = 0;
+    afd_signal_ready_one(c);
     return afd_done(irp, STATUS_SUCCESS, 0);
 }
 
@@ -644,6 +681,62 @@ static NTSTATUS afd_ioctl_get_addr(PIRP irp, afd_native_ctx *c, u8 *outbuf, u32 
     if (r != 0) return afd_done(irp, afd_map_afd_rc(r), 0);
     afd_fill_sockaddr(outbuf, 0, ip, port);
     return afd_done(irp, STATUS_SUCCESS, 16);
+}
+
+/* AFD_ADDRESS_LIST_QUERY (0x120b3, phnt ntafd.h #44):
+ *   in:  USHORT address family / TDI_ADDRESS_TYPE_* (AF_INET==2, AF_INET6==23)
+ *   out: TRANSPORT_ADDRESS { LONG TAAddressCount; TA_ADDRESS Address[1]; }
+ * TA_ADDRESS = { USHORT AddressLength; USHORT AddressType; UCHAR Address[] }.
+ * For AF_INET each entry carries a packed TDI_ADDRESS_IP (14 bytes:
+ * sin_port(2, network order) + in_addr(4, network order) + sin_zero(8)).
+ * The IPv4 list comes from the live lwIP netif_list (loopback 127.0.0.1 plus
+ * any up interface with a non-zero IPv4 address), not a hard-coded answer. */
+#define AFD_TDI_ADDR_IP_LEN 14u
+static NTSTATUS afd_ioctl_address_list_query(PIRP irp, u8 *inbuf, u32 inlen,
+                                             u8 *outbuf, u32 outlen)
+{
+    u16 family = 2; /* AF_INET */
+    u32 i, count = 0;
+    u32 need;
+    if (inbuf && inlen >= 2) family = rd16(inbuf);
+
+    if (family == 23 /* AF_INET6 / TDI_ADDRESS_TYPE_IP6 */) {
+        /* lwIP is built with LWIP_IPV6=0: no IPv6 local addresses exist yet. */
+        if (!outbuf || outlen < 4) return afd_done(irp, STATUS_BUFFER_TOO_SMALL, 4);
+        memset(outbuf, 0, 4);
+        wr32(outbuf, 0);
+        kprintf("[afd] ADDRESS_LIST_QUERY family=23 count=0\n");
+        return afd_done(irp, STATUS_SUCCESS, 4);
+    }
+    if (family != 0 /* AF_UNSPEC */ && family != 2 /* AF_INET */)
+        return afd_done(irp, STATUS_NOT_SUPPORTED, 0);
+
+    if (!netif_list) lwip_init();
+    afd_poll_once();
+    for (struct netif *nif = netif_list; nif; nif = nif->next) {
+        const ip4_addr_t *a = netif_ip4_addr(nif);
+        if (netif_is_up(nif) && a && !ip4_addr_isany(a)) count++;
+    }
+    need = 4 + count * (4 + AFD_TDI_ADDR_IP_LEN);
+    if (!outbuf || outlen < need)
+        return afd_done(irp, STATUS_BUFFER_TOO_SMALL, need);
+    memset(outbuf, 0, need);
+    wr32(outbuf, count);
+    i = 0;
+    for (struct netif *nif = netif_list; nif; nif = nif->next) {
+        const ip4_addr_t *a = netif_ip4_addr(nif);
+        u8 *e;
+        if (!netif_is_up(nif) || !a || ip4_addr_isany(a)) continue;
+        e = outbuf + 4 + i * (4 + AFD_TDI_ADDR_IP_LEN);
+        wr16(e + 0, (u16)AFD_TDI_ADDR_IP_LEN);
+        wr16(e + 2, 2 /* TDI_ADDRESS_TYPE_IP */);
+        wr16(e + 4, 0);                       /* sin_port = 0 (wildcard) */
+        wr32(e + 6, (u32)a->addr);            /* in_addr in network order */
+        i++;
+    }
+    kprintf("[afd] ADDRESS_LIST_QUERY family=%u count=%u bytes=%u\n",
+            (unsigned)family, count, need);
+    return afd_done(irp, STATUS_SUCCESS, need);
 }
 
 static NTSTATUS afd_ioctl_query_recv_info(PIRP irp, afd_native_ctx *c, u8 *outbuf, u32 outlen)
@@ -767,35 +860,41 @@ static NTSTATUS afd_ioctl_dispatch(PIRP irp, u32 code, u8 *inbuf, u32 inlen,
     (void)buffered;
     afd_native_ctx *c = afd_ctx_of_irp(irp);
     if (!c) return afd_done(irp, STATUS_INVALID_HANDLE, 0);
+    NTSTATUS st;
     switch (code) {
-    case AFD_IO_BIND: return afd_ioctl_bind(irp, c, inbuf, inlen);
-    case AFD_IO_CONNECT: return afd_ioctl_connect(irp, c, inbuf, inlen);
-    case AFD_IO_START_LISTEN: return afd_ioctl_start_listen(irp, c, inbuf, inlen);
-    case AFD_IO_WAIT_FOR_LISTEN: return afd_ioctl_wait_for_listen(irp, c, outbuf, outlen);
-    case AFD_IO_ACCEPT: return afd_ioctl_accept(irp, inbuf, inlen);
-    case AFD_IO_RECEIVE: return afd_ioctl_receive(irp, c, inbuf, inlen);
-    case AFD_IO_RECEIVE_DATAGRAM: return afd_ioctl_receive_datagram(irp, c, inbuf, inlen);
-    case AFD_IO_SEND: return afd_ioctl_send(irp, c, inbuf, inlen);
-    case AFD_IO_SEND_DATAGRAM: return afd_ioctl_send_datagram(irp, c, inbuf, inlen);
-    case AFD_IO_POLL: return afd_ioctl_poll(irp, inbuf, inlen > outlen ? inlen : outlen);
-    case AFD_IO_PARTIAL_DISCONNECT: return afd_ioctl_partial_disconnect(irp, c, inbuf, inlen);
-    case AFD_IO_GET_ADDRESS: return afd_ioctl_get_addr(irp, c, outbuf, outlen, 0);
-    case AFD_IO_GET_REMOTE_ADDRESS: return afd_ioctl_get_addr(irp, c, outbuf, outlen, 1);
-    case AFD_IO_QUERY_RECEIVE_INFO: return afd_ioctl_query_recv_info(irp, c, outbuf, outlen);
-    case AFD_IO_GET_CONTEXT: return afd_ioctl_get_context(irp, c, outbuf, outlen);
-    case AFD_IO_SET_CONTEXT: return afd_ioctl_set_context(irp, c, inbuf, inlen);
-    case AFD_IO_SET_INFORMATION: return afd_ioctl_set_info(irp, c, inbuf, inlen);
-    case AFD_IO_GET_INFORMATION: return afd_ioctl_get_info(irp, c, inbuf, inlen, outbuf, outlen);
-    case AFD_IO_NO_OPERATION: return afd_done(irp, STATUS_SUCCESS, 0);
-    case AFD_IO_EVENT_SELECT: return afd_ioctl_event_select(irp, c, inbuf, inlen);
-    case AFD_IO_ENUM_NETWORK_EVENTS: return afd_ioctl_enum_network_events(irp, c, outbuf, outlen);
-    case AFD_IO_QUERY_HANDLES:
+    case AFD_IO_BIND: st = afd_ioctl_bind(irp, c, inbuf, inlen); break;
+    case AFD_IO_CONNECT: st = afd_ioctl_connect(irp, c, inbuf, inlen); break;
+    case AFD_IO_START_LISTEN: st = afd_ioctl_start_listen(irp, c, inbuf, inlen); break;
+    case AFD_IO_WAIT_FOR_LISTEN: st = afd_ioctl_wait_for_listen(irp, c, outbuf, outlen); break;
+    case AFD_IO_ACCEPT: st = afd_ioctl_accept(irp, inbuf, inlen); break;
+    case AFD_IO_RECEIVE: st = afd_ioctl_receive(irp, c, inbuf, inlen); break;
+    case AFD_IO_RECEIVE_DATAGRAM: st = afd_ioctl_receive_datagram(irp, c, inbuf, inlen); break;
+    case AFD_IO_SEND: st = afd_ioctl_send(irp, c, inbuf, inlen); break;
+    case AFD_IO_SEND_DATAGRAM: st = afd_ioctl_send_datagram(irp, c, inbuf, inlen); break;
+    case AFD_IO_POLL: st = afd_ioctl_poll(irp, inbuf, inlen > outlen ? inlen : outlen); break;
+    case AFD_IO_PARTIAL_DISCONNECT: st = afd_ioctl_partial_disconnect(irp, c, inbuf, inlen); break;
+    case AFD_IO_GET_ADDRESS: st = afd_ioctl_get_addr(irp, c, outbuf, outlen, 0); break;
+    case AFD_IO_GET_REMOTE_ADDRESS: st = afd_ioctl_get_addr(irp, c, outbuf, outlen, 1); break;
+    case AFD_IO_QUERY_RECEIVE_INFO: st = afd_ioctl_query_recv_info(irp, c, outbuf, outlen); break;
+    case AFD_IO_GET_CONTEXT: st = afd_ioctl_get_context(irp, c, outbuf, outlen); break;
+    case AFD_IO_SET_CONTEXT: st = afd_ioctl_set_context(irp, c, inbuf, inlen); break;
+    case AFD_IO_SET_INFORMATION: st = afd_ioctl_set_info(irp, c, inbuf, inlen); break;
+    case AFD_IO_GET_INFORMATION: st = afd_ioctl_get_info(irp, c, inbuf, inlen, outbuf, outlen); break;
+    case AFD_IO_NO_OPERATION: st = afd_done(irp, STATUS_SUCCESS, 0); break;
+    case AFD_IO_EVENT_SELECT: st = afd_ioctl_event_select(irp, c, inbuf, inlen); break;
+    case AFD_IO_ENUM_NETWORK_EVENTS: st = afd_ioctl_enum_network_events(irp, c, outbuf, outlen); break;
     case AFD_IO_ENUM_ADDRESS_LIST:
-        return afd_done(irp, STATUS_NOT_SUPPORTED, 0);
+        st = afd_ioctl_address_list_query(irp, inbuf, inlen, outbuf, outlen); break;
+    case AFD_IO_QUERY_HANDLES:
+        st = afd_done(irp, STATUS_NOT_SUPPORTED, 0); break;
     default:
         kprintf("[afd] ioctl code=0x%x unsupported\n", code);
-        return afd_done(irp, STATUS_NOT_SUPPORTED, 0);
+        st = afd_done(irp, STATUS_NOT_SUPPORTED, 0); break;
     }
+    /* Any state change can satisfy an EVENT_SELECT waiter on this or another
+     * endpoint (loopback send wakes receive side, accept wakes listener, ...). */
+    afd_signal_ready_all();
+    return st;
 }
 
 static NTSTATUS afd_dispatch_device_control(PDEVICE_OBJECT dev, PIRP irp)
@@ -989,19 +1088,27 @@ int afd_native_selftest(void)
         st = afd_test_ioctl(cli, AFD_IO_SEND, in, 24, 0, 0, &info);
         if (!NT_SUCCESS(st) || info != 10) ok = 0;
     }
-    /* EVENT_SELECT + ENUM_NETWORK_EVENTS: pending receive bit reported */
+    /* EVENT_SELECT + ENUM_NETWORK_EVENTS: pending receive bit reported and
+     * a real handle-backed kernel event is signaled for NtWaitForSingleObject. */
+    u64 evh = ok ? nt10_kobj_create_event(1, 0, NULL) : 0;
+    if (ok && !evh) ok = 0;
     if (ok) {
         memset(in, 0, sizeof(in));
-        wr64(in + 0, 0x1234);
+        wr64(in + 0, evh);
         wr32(in + 8, 0x1); /* AFD_EVENT_RECEIVE */
         st = afd_test_ioctl(srv, AFD_IO_EVENT_SELECT, in, 16, 0, 0, &info);
         if (!NT_SUCCESS(st)) ok = 0;
+    }
+    if (ok) {
+        i64 zero = 0;
+        if (nt10_kobj_wait_handle(evh, &zero) != 0) ok = 0;
     }
     if (ok) {
         memset(out, 0, sizeof(out));
         st = afd_test_ioctl(srv, AFD_IO_ENUM_NETWORK_EVENTS, out, 0x34, out, 0x34, &info);
         if (!NT_SUCCESS(st) || info != 0x34 || !(rd32(out + 8) & 0x1)) ok = 0;
     }
+    if (evh) { nt10_kobj_close(evh); evh = 0; }
     /* POLL server for receive ready + QUERY_RECEIVE_INFO */
     if (ok) {
         memset(out, 0, sizeof(out));
@@ -1036,6 +1143,40 @@ int afd_native_selftest(void)
             for (u32 i = 0; i < 10; i++) if (rx[i] != (u8)exp[i]) ok = 0;
         }
     }
+    /* ADDRESS_LIST_QUERY: TRANSPORT_ADDRESS with live lwIP IPv4 addresses */
+    if (ok) {
+        u16 fam = 2;
+        u32 cnt, j;
+        u8 *ent;
+        memset(out, 0, sizeof(out));
+        memset(in, 0, sizeof(in));
+        wr16(in, fam);
+        st = afd_test_ioctl(srv, AFD_IO_ENUM_ADDRESS_LIST, in, 2, out, sizeof(out), &info);
+        if (!NT_SUCCESS(st) || info < 4) ok = 0;
+        else {
+            cnt = rd32(out);
+            if (cnt < 1 || cnt > 8 || info != 4 + cnt * 18) ok = 0;
+            for (j = 0; ok && j < cnt; j++) {
+                ent = out + 4 + j * 18;
+                if (rd16(ent) != 14 || rd16(ent + 2) != 2) ok = 0;
+                if (rd16(ent + 4) != 0) ok = 0; /* port wildcard */
+                if (j == 0 && !(ent[6] == 0x7f && ent[7] == 0 && ent[8] == 0 && ent[9] == 1)) ok = 0;
+            }
+            if (ok) {
+                u32 need = info;
+                memset(out, 0, sizeof(out));
+                st = afd_test_ioctl(srv, AFD_IO_ENUM_ADDRESS_LIST, in, 2, out, 4, &info);
+                if (st != (NTSTATUS)STATUS_BUFFER_TOO_SMALL || info != need) ok = 0;
+            }
+            if (ok) {
+                u16 fam6 = 23;
+                memset(out, 0, sizeof(out));
+                wr16(in, fam6);
+                st = afd_test_ioctl(srv, AFD_IO_ENUM_ADDRESS_LIST, in, 2, out, 8, &info);
+                if (!NT_SUCCESS(st) || info != 4 || rd32(out) != 0) ok = 0;
+            }
+        }
+    }
     /* GET_ADDRESS / GET_REMOTE_ADDRESS */
     if (ok) {
         memset(out, 0, sizeof(out));
@@ -1065,7 +1206,7 @@ int afd_native_selftest(void)
     if (ls) nt10_io_close_handle(ls);
     if (cli) nt10_io_close_handle(cli);
     if (srv) nt10_io_close_handle(srv);
-    kprintf("[reactos-port] AFD native \\Device\\Afd + NtDeviceIoControlFile IOCTLs (EA create, bind/listen/connect/accept, send/recv, event-select/enum-events, poll, context/info, getaddr, close) : %s\n",
+    kprintf("[reactos-port] AFD native \\Device\\Afd + NtDeviceIoControlFile IOCTLs (EA create, bind/listen/connect/accept, send/recv, event-select/enum-events, address-list-query, poll, context/info, getaddr, close) : %s\n",
             ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }
