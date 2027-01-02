@@ -218,13 +218,58 @@ static u64 sys_dll_get_handle_ex_w(u64 flags, u64 name_or_addr, u64 phmod) {
     return 1;
 }
 
-static u64 sys_duplicate_object(u64 sp, u64 sh, u64 tp, u64 out, u64 access, u64 opts) {
-    (void)sp; (void)tp; (void)access; (void)opts;
-    if (!out || !user_ptr_ok(out, 8)) return NT_STATUS_ACCESS_VIOLATION;
+extern u64 g_syscall_user_rsp;
+static u64 sys_duplicate_object(u64 sp, u64 sh, u64 tp, u64 out, u64 access, u64 attrs) {
+    (void)sp; (void)tp; (void)access; (void)attrs;
+    /* Win64 ABI: NtDuplicateObject has 7 args; Options is the first stack arg. */
+    u64 ursp = g_syscall_user_rsp;
+    u64 opts = (ursp && user_ptr_ok(ursp, 0x40)) ? *(volatile u64 *)(ursp + 0x38) : 0;
+    if (out && !user_ptr_ok(out, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    if (out) *(volatile u64 *)out = 0;
     u64 nh = 0;
-    if (io_handle_is_new(sh)) nh = nt10_io_file_handle_dup(sh);
-    if (!nh) nh = sh; /* best-effort for non-I/O-manager handles */
-    *(volatile u64 *)out = nh;
+    u64 kind = nt10_kobj_handle_kind(sh);
+    if (kind) {
+        if ((opts & 1ULL) && (nt10_kobj_get_handle_flags(sh) & 2u))
+            return 0xC0000235ULL; /* source protected from close: leave it untouched */
+        u32 hflags = 0;
+        if (opts & 4ULL) { /* DUPLICATE_SAME_ATTRIBUTES */
+            hflags = nt10_kobj_get_handle_flags(sh) & 1u; /* inherit only; protect not inherited */
+        } else if (attrs & 2ULL) { /* OBJ_INHERIT */
+            hflags = 1u;
+        }
+        nh = nt10_kobj_duplicate_ex(sh, hflags);
+        if (!nh) return NT_STATUS_INVALID_HANDLE;
+    } else if (io_handle_is_new(sh)) {
+        nh = nt10_io_file_handle_dup(sh);
+        if (!nh) return NT_STATUS_INSUFFICIENT_RESOURCES;
+    } else {
+        nh = sh; /* best-effort for console/pseudo handles */
+    }
+    if (out) *(volatile u64 *)out = nh;
+    if (opts & 1ULL) { /* DUPLICATE_CLOSE_SOURCE */
+        if (kind) {
+            int cr = nt10_kobj_close_checked(sh);
+            if (cr == 2) return 0xC0000235ULL; /* STATUS_HANDLE_NOT_CLOSABLE */
+        } else if (io_handle_is_new(sh)) nt10_io_close_handle(sh);
+    }
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_set_information_object(u64 handle, u64 cls64, u64 info, u32 len) {
+    u32 cls = (u32)cls64;
+    if (cls == 4) { /* ObjectHandleFlagInformation */
+        if (!info || len < 2) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        if (!user_ptr_ok(info, 2)) return NT_STATUS_ACCESS_VIOLATION;
+        u8 inherit = *(volatile u8 *)info;
+        u8 protect = *(volatile u8 *)(info + 1);
+        if (nt10_kobj_handle_kind(handle)) {
+            u32 st = nt10_kobj_set_handle_flags(handle, (inherit ? 1u : 0u) | (protect ? 2u : 0u));
+            if (st) return st;
+            kprintf("[kobj] SetInformationObject handle=0x%llx inherit=%u protect=%u\n",
+                    handle, (u32)inherit, (u32)protect);
+        }
+        return NT_STATUS_SUCCESS;
+    }
     return NT_STATUS_SUCCESS;
 }
 
@@ -977,14 +1022,134 @@ static u64 sys_device_io_control(u64 handle, u64 event, u64 apc, u64 ctx, u64 io
     return NT_STATUS_SUCCESS;
 }
 
+static const char *qo_type_name(u32 kind, u32 *tlen)
+{
+    const char *n = "Unknown";
+    switch (kind) {
+    case 1: n = "Event"; break;
+    case 2: n = "Semaphore"; break;
+    case 3: n = "Mutant"; break;
+    case 4: n = "IoCompletion"; break;
+    }
+    u32 l = 0; while (n[l]) l++;
+    if (tlen) *tlen = l;
+    return n;
+}
+
+static void qo_copy_utf16(u64 dst, const char *s, u32 nchars)
+{
+    for (u32 i = 0; i < nchars; i++) *(volatile u16 *)(dst + (u64)i * 2) = (u16)(u8)s[i];
+    *(volatile u16 *)(dst + (u64)nchars * 2) = 0;
+}
+
 static u64 sys_query_object(u64 handle, u64 cls64, u64 info, u32 len, u64 retlen_ptr) {
     u32 cls = (u32)cls64;
+    u32 rl_ok = (retlen_ptr && user_ptr_ok(retlen_ptr, 4)) ? 1 : 0;
+    if (cls == 3) { /* ObjectTypesInformation: all kernel object type records */
+        static const u32 kinds[4] = {1u, 2u, 3u, 4u}; /* Event, Semaphore, Mutant, IoCompletion */
+        u32 need = 8;
+        for (int i = 0; i < 4; i++) {
+            u32 tl = 0; (void)qo_type_name(kinds[i], &tl);
+            u32 esz = (0x68u + (tl + 1u) * 2u + 7u) & ~7u;
+            need += esz;
+        }
+        if (rl_ok) *(volatile u32 *)retlen_ptr = need;
+        if (!info || len < need) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        if (!user_ptr_ok(info, need)) return NT_STATUS_ACCESS_VIOLATION;
+        memset((void *)info, 0, need);
+        *(volatile u32 *)info = 4; /* NumberOfTypes */
+        u64 off = 8;
+        for (int i = 0; i < 4; i++) {
+            u32 kind = kinds[i];
+            u32 tl = 0; const char *tn = qo_type_name(kind, &tl);
+            u32 esz = (0x68u + (tl + 1u) * 2u + 7u) & ~7u;
+            u64 e = info + off;
+            *(volatile u16 *)(e + 0x00) = (u16)(tl * 2);
+            *(volatile u16 *)(e + 0x02) = (u16)((tl + 1) * 2);
+            *(volatile u64 *)(e + 0x08) = e + 0x68;
+            qo_copy_utf16(e + 0x68, tn, tl);
+            u32 objs = 0, hs = 0;
+            nt10_kobj_type_stats(kind, &objs, &hs);
+            *(volatile u32 *)(e + 0x10) = objs;
+            *(volatile u32 *)(e + 0x14) = hs;
+            *(volatile u32 *)(e + 0x28) = objs;
+            *(volatile u32 *)(e + 0x2C) = hs;
+            *(volatile u32 *)(e + 0x54) = 0x001F0003;
+            *(volatile u8 *)(e + 0x5A) = (u8)kind;
+            off += esz;
+        }
+        return NT_STATUS_SUCCESS;
+    }
     if (cls == 4) { /* ObjectHandleFlagInformation: HANDLE_FLAG_INHERIT, HANDLE_FLAG_PROTECT_FROM_CLOSE */
         if (!info || len < 2) return NT_STATUS_INFO_LENGTH_MISMATCH;
         if (!user_ptr_ok(info, 2)) return NT_STATUS_ACCESS_VIOLATION;
-        *(volatile u8 *)info = 0;
-        *(volatile u8 *)(info + 1) = 0;
-        if (retlen_ptr && user_ptr_ok(retlen_ptr, 4)) *(volatile u32 *)retlen_ptr = 2;
+        u32 hfl = nt10_kobj_handle_kind(handle) ? nt10_kobj_get_handle_flags(handle) : 0;
+        *(volatile u8 *)info = (hfl & 1u) ? 1 : 0;
+        *(volatile u8 *)(info + 1) = (hfl & 2u) ? 1 : 0;
+        if (rl_ok) *(volatile u32 *)retlen_ptr = 2;
+        return NT_STATUS_SUCCESS;
+    }
+    u32 kind = nt10_kobj_handle_kind(handle);
+    if (!kind) {
+        kprintf("[syscall] NtQueryObject handle=0x%llx class=%lu len=%u -> NOT_IMPLEMENTED (non-kobj)\n",
+                handle, cls, len);
+        return NT_STATUS_NOT_IMPLEMENTED;
+    }
+    u32 hc = 0, rc = 0, k2 = 0;
+    char nm[64];
+    if (nt10_kobj_object_info(handle, &k2, &hc, &rc, nm, sizeof(nm)) != 0)
+        return NT_STATUS_INVALID_HANDLE;
+    u32 nlen = 0; while (nm[nlen]) nlen++;
+    u32 tlen = 0; const char *tname = qo_type_name(kind, &tlen);
+    u32 name_sz = 16 + (nlen + 1) * 2;
+    u32 type_sz = 0x68 + (tlen + 1) * 2;
+
+    if (cls == 0) { /* OBJECT_BASIC_INFORMATION (56 bytes) */
+        const u32 need = 0x38;
+        if (rl_ok) *(volatile u32 *)retlen_ptr = need;
+        if (!info || len < need) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        if (!user_ptr_ok(info, need)) return NT_STATUS_ACCESS_VIOLATION;
+        memset((void *)info, 0, need);
+        *(volatile u32 *)(info + 0x00) = 0;          /* Attributes */
+        *(volatile u32 *)(info + 0x04) = 0x001F0003; /* GrantedAccess (dispatcher) */
+        *(volatile u32 *)(info + 0x08) = hc;          /* HandleCount */
+        *(volatile u32 *)(info + 0x0C) = rc;          /* PointerCount */
+        *(volatile u32 *)(info + 0x10) = 0;           /* PagedPoolCharge */
+        *(volatile u32 *)(info + 0x14) = 0;           /* NonPagedPoolCharge */
+        *(volatile u32 *)(info + 0x24) = nlen ? name_sz : 0; /* NameInfoSize */
+        *(volatile u32 *)(info + 0x28) = type_sz;     /* TypeInfoSize */
+        *(volatile u32 *)(info + 0x2C) = 0;           /* SecurityDescriptorSize */
+        return NT_STATUS_SUCCESS;
+    }
+    if (cls == 1) { /* OBJECT_NAME_INFORMATION */
+        const u32 need = nlen ? name_sz : 18;
+        if (rl_ok) *(volatile u32 *)retlen_ptr = need;
+        if (!info || len < need) return NT_STATUS_BUFFER_TOO_SMALL;
+        if (!user_ptr_ok(info, need)) return NT_STATUS_ACCESS_VIOLATION;
+        memset((void *)info, 0, need);
+        *(volatile u16 *)(info + 0x00) = (u16)(nlen * 2);
+        *(volatile u16 *)(info + 0x02) = (u16)((nlen + 1) * 2);
+        *(volatile u64 *)(info + 0x08) = info + 0x10;
+        qo_copy_utf16(info + 0x10, nm, nlen);
+        return NT_STATUS_SUCCESS;
+    }
+    if (cls == 2) { /* OBJECT_TYPE_INFORMATION */
+        if (rl_ok) *(volatile u32 *)retlen_ptr = type_sz;
+        if (!info || len < type_sz) return NT_STATUS_BUFFER_TOO_SMALL;
+        if (!user_ptr_ok(info, type_sz)) return NT_STATUS_ACCESS_VIOLATION;
+        memset((void *)info, 0, type_sz);
+        *(volatile u16 *)(info + 0x00) = (u16)(tlen * 2);
+        *(volatile u16 *)(info + 0x02) = (u16)((tlen + 1) * 2);
+        *(volatile u64 *)(info + 0x08) = info + 0x68;
+        qo_copy_utf16(info + 0x68, tname, tlen);
+        u32 objs = 0, hs = 0;
+        nt10_kobj_type_stats(kind, &objs, &hs);
+        *(volatile u32 *)(info + 0x10) = objs;  /* TotalNumberOfObjects */
+        *(volatile u32 *)(info + 0x14) = hs;    /* TotalNumberOfHandles */
+        *(volatile u32 *)(info + 0x28) = objs;  /* HighWaterNumberOfObjects */
+        *(volatile u32 *)(info + 0x2C) = hs;    /* HighWaterNumberOfHandles */
+        *(volatile u32 *)(info + 0x54) = 0x001F0003; /* ValidAccessMask */
+        *(volatile u8 *)(info + 0x5A) = (u8)kind;    /* TypeIndex */
         return NT_STATUS_SUCCESS;
     }
     kprintf("[syscall] NtQueryObject handle=0x%llx class=%lu len=%u -> NOT_IMPLEMENTED\n", handle, cls, len);
@@ -2046,6 +2211,120 @@ static u64 sys_query_mutant(u64 handle, u64 cls, u64 buf, u32 len, u64 retlen_pt
     }
     return NT_STATUS_INVALID_INFO_CLASS;
 }
+/* ---------------- I/O completion port syscall bridge ---------------- */
+static u64 sys_create_io_completion(u64 out_ptr, u64 access, u64 oa, u64 count) {
+    char name[80];
+    (void)access;
+    if (!out_ptr || !user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    name[0] = 0;
+    if (oa) (void)sys_get_oa_name(oa, name, sizeof(name));
+    if (name[0] && nt10_kobj_name_in_use(name)) return NT_STATUS_OBJECT_NAME_COLLISION;
+    u64 h = nt10_kobj_create_io_completion((u32)count, name[0] ? name : NULL);
+    if (!h) return NT_STATUS_INSUFFICIENT_RESOURCES;
+    *(volatile u64 *)out_ptr = h;
+    kprintf("[kobj] NtCreateIoCompletion depth=%u name=\"%s\" -> handle=0x%llx\n",
+            (u32)count, name, h);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_open_io_completion(u64 out_ptr, u64 access, u64 oa) {
+    char name[80];
+    (void)access;
+    if (!out_ptr || !user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    name[0] = 0;
+    if (oa) (void)sys_get_oa_name(oa, name, sizeof(name));
+    if (!name[0]) return NT_STATUS_INVALID_PARAMETER;
+    u64 h = nt10_kobj_open_io_completion(name);
+    if (!h) return NT_STATUS_OBJECT_NAME_NOT_FOUND;
+    *(volatile u64 *)out_ptr = h;
+    kprintf("[kobj] NtOpenIoCompletion name=\"%s\" -> handle=0x%llx\n", name, h);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_set_io_completion(u64 handle, u64 key, u64 apc, u64 status, u64 info) {
+    u32 st = nt10_kobj_set_io_completion(handle, key, apc, (u32)status, info);
+    if (st == 0)
+        kprintf("[kobj] NtSetIoCompletion handle=0x%llx key=0x%llx apc=0x%llx status=0x%x info=0x%llx\n",
+                handle, key, apc, (u32)status, info);
+    return (u64)st;
+}
+
+static u64 sys_remove_io_completion(u64 handle, u64 key_ptr, u64 apc_ptr, u64 iosb_ptr, u64 timeout_ptr) {
+    i64 rel = 0;
+    u64 tst = sys_event_timeout_to_rel(timeout_ptr, &rel);
+    if (tst == NT_STATUS_ACCESS_VIOLATION) return NT_STATUS_ACCESS_VIOLATION;
+    if (key_ptr && !user_ptr_ok(key_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    if (apc_ptr && !user_ptr_ok(apc_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    if (iosb_ptr && !user_ptr_ok(iosb_ptr, 16)) return NT_STATUS_ACCESS_VIOLATION;
+    u64 key = 0, apc = 0, info = 0; u32 status = 0;
+    u32 st = nt10_kobj_remove_io_completion(handle, tst ? &rel : NULL,
+                                            &key, &apc, &status, &info);
+    if (st == 0) {
+        if (key_ptr) *(volatile u64 *)key_ptr = key;
+        if (apc_ptr) *(volatile u64 *)apc_ptr = apc;
+        if (iosb_ptr) {
+            *(volatile u64 *)iosb_ptr = (u64)status;
+            *(volatile u64 *)(iosb_ptr + 8) = info;
+        }
+        kprintf("[kobj] NtRemoveIoCompletion handle=0x%llx -> key=0x%llx apc=0x%llx status=0x%x info=0x%llx\n",
+                handle, key, apc, status, info);
+    } else if (st == 0x102 && timeout_ptr && user_ptr_ok(timeout_ptr, 8)) {
+        *(volatile i64 *)timeout_ptr = 0;
+    }
+    return (u64)st;
+}
+
+static u64 sys_remove_io_completion_ex(u64 handle, u64 info_ptr, u32 count, u64 removed_ptr,
+                                       u64 timeout_ptr, u64 alertable) {
+    (void)alertable;
+    if (!count) return NT_STATUS_INVALID_PARAMETER;
+    if (count > 0x10000u) return NT_STATUS_INVALID_PARAMETER;
+    if (!info_ptr || !user_ptr_ok(info_ptr, (u64)count * 32ULL)) return NT_STATUS_ACCESS_VIOLATION;
+    if (removed_ptr && !user_ptr_ok(removed_ptr, 4)) return NT_STATUS_ACCESS_VIOLATION;
+    i64 rel = 0;
+    u64 tst = sys_event_timeout_to_rel(timeout_ptr, &rel);
+    if (tst == NT_STATUS_ACCESS_VIOLATION) return NT_STATUS_ACCESS_VIOLATION;
+    if (removed_ptr) *(volatile u32 *)removed_ptr = 0;
+    u32 n = 0;
+    for (;;) {
+        u64 key = 0, apc = 0, info = 0; u32 status = 0;
+        const i64 *tp = NULL;
+        i64 z = 0;
+        if (n == 0) tp = tst ? &rel : NULL;
+        else tp = &z;
+        u32 st = nt10_kobj_remove_io_completion(handle, tp, &key, &apc, &status, &info);
+        if (n == 0 && st != 0) {
+            if (st == 0x102 && timeout_ptr && user_ptr_ok(timeout_ptr, 8))
+                *(volatile i64 *)timeout_ptr = 0;
+            return (u64)st;
+        }
+        if (n > 0 && st != 0) break; /* drained */
+        u64 dst = info_ptr + (u64)n * 32ULL;
+        *(volatile u64 *)dst = key;
+        *(volatile u64 *)(dst + 8) = apc;
+        *(volatile u64 *)(dst + 16) = (u64)status;
+        *(volatile u64 *)(dst + 24) = info;
+        n++;
+        if (n >= count) break;
+    }
+    if (removed_ptr) *(volatile u32 *)removed_ptr = n;
+    kprintf("[kobj] NtRemoveIoCompletionEx handle=0x%llx count=%u -> removed=%u\n",
+            handle, count, n);
+    return NT_STATUS_SUCCESS;
+}
+
+static u64 sys_query_io_completion(u64 handle, u64 cls, u64 buf, u32 len, u64 retlen_ptr) {
+    if ((u32)cls != 0) return NT_STATUS_INVALID_INFO_CLASS;
+    if (len < 4) return NT_STATUS_INFO_LENGTH_MISMATCH;
+    if (!buf || !user_ptr_ok(buf, 4)) return NT_STATUS_ACCESS_VIOLATION;
+    u32 depth = 0, count = 0;
+    u32 st = nt10_kobj_query_io_completion(handle, &depth, &count);
+    if (st) return (u64)st;
+    *(volatile i32 *)buf = (i32)depth;
+    if (retlen_ptr && user_ptr_ok(retlen_ptr, 4)) *(volatile u32 *)retlen_ptr = 4;
+    return NT_STATUS_SUCCESS;
+}
+
 /* ---------------- registry syscall bridge (ReactOS config port) ---------------- */
 static u64 sys_read_unicode(u64 ustr_addr, WCHAR *buf, u32 max_bytes, u32 *out_bytes)
 {
@@ -2516,9 +2795,16 @@ static u64 sys_close(u64 handle) {
     if (nt10_reg_handle_close(handle)) {
         kprintf("[reg] Close key handle=0x%llx\n", handle);
     }
-    if (nt10_kobj_close(handle)) {
-        kprintf("[kobj] Close event handle=0x%llx\n", handle);
-        return NT_STATUS_SUCCESS;
+    {
+        int cr = nt10_kobj_close_checked(handle);
+        if (cr == 2) {
+            kprintf("[kobj] Close handle=0x%llx refused: protected from close\n", handle);
+            return 0xC0000235ULL; /* STATUS_HANDLE_NOT_CLOSABLE */
+        }
+        if (cr == 1) {
+            kprintf("[kobj] Close event handle=0x%llx\n", handle);
+            return NT_STATUS_SUCCESS;
+        }
     }
     return NT_STATUS_SUCCESS;
 }
@@ -2866,12 +3152,25 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x1f7: return sys_dyn_load_library_ansi(a1);
     case 0x1f8: return sys_dyn_get_module_handle_ex(a1, a2, a3);
     case 0x1f9: return sys_dll_get_handle_a(a1);
-    case 0x5c: /* NtSetInformationObject: accept handle flag changes (inherit/protect) */
-        return NT_STATUS_SUCCESS;
+    case 0x5c: /* NtSetInformationObject: real handle flag changes for kobj handles */
+        return sys_set_information_object(a1, a2, a3, (u32)a4);
     case 0x121: /* NtOpenKeyEx */ return sys_open_key(a1, a2, a3, a4);
     case 0x154: /* NtQueryLicenseValue */ return NT_STATUS_OBJECT_NAME_NOT_FOUND;
     case 0x104: /* NtIsUILanguageComitted */ return 0;
     case 0x151: /* NtQueryInstallUILanguage */ if (a1 && user_ptr_ok(a1, 2)) *(volatile u16 *)a1 = 0x0409; return NT_STATUS_SUCCESS;
+    case 0x09: return sys_remove_io_completion(a1, a2, a3, a4, a5); /* NtRemoveIoCompletion */
+    case 0xad: return sys_create_io_completion(a1, a2, a3, a4); /* NtCreateIoCompletion */
+    case 0x11f: return sys_open_io_completion(a1, a2, a3); /* NtOpenIoCompletion */
+    case 0x153: return sys_query_io_completion(a1, a2, a3, (u32)a4, a5); /* NtQueryIoCompletion */
+    /* NOTE: real Win10 19045 ntdll stubs use 0x171 for NtRemoveIoCompletionEx
+     * and 0x1a2/0x1a3 for NtSetIoCompletion/Ex (the CSV analysis table is
+     * shifted by one in this range); dispatch uses the IDs observed in the
+     * extracted ntdll stubs. */
+    case 0x171: return sys_remove_io_completion_ex(a1, a2, (u32)a3, a4, a5, a6); /* NtRemoveIoCompletionEx */
+    case 0x1a2: return sys_set_io_completion(a1, a2, a3, a4, a5); /* NtSetIoCompletion */
+    case 0x1a3: /* NtSetIoCompletionEx(handle, packet_handle, key, apc, status, info) */
+        if (!a2) return NT_STATUS_INVALID_HANDLE;
+        return sys_set_io_completion(a1, a3, a4, a5, a6);
     case 0x55: return sys_create_file(a1, a2, a3, a4, a5, a6);
     case 0x10: return sys_query_object(a1, a2, a3, (u32)a4, a5);
     case 0x11: return sys_query_information_file(a1, a2, a3, a4, a5);
