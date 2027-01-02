@@ -29,8 +29,15 @@ u64 nt10_kobj_create_semaphore(u32 initial, u32 limit, const char *name);
 u64 nt10_kobj_open_semaphore(const char *name);
 u32 nt10_kobj_release_semaphore(u64 handle, u32 release_count, u32 *prev_out);
 u32 nt10_kobj_query_semaphore(u64 handle, u32 *cur_out, u32 *max_out);
-/* Wait for a single event or semaphore; timeout is a relative 100ns interval,
- * NULL means infinite. Returns NTSTATUS_WAIT_0 (0) or 0x102 STATUS_TIMEOUT. */
+/* Mutant objects (recursive ownership, ReactOS/Windows semantics). */
+u64 nt10_kobj_create_mutant(u32 initial_owner, const char *name);
+u64 nt10_kobj_open_mutant(const char *name);
+u32 nt10_kobj_release_mutant(u64 handle, u32 *prev_out);
+u32 nt10_kobj_query_mutant(u64 handle, u32 *count_out, u32 *owned_by_caller,
+                           u32 *abandoned_out, u32 *owner_tid_out);
+/* Wait for a single event, semaphore or mutant; timeout is a relative 100ns
+ * interval, NULL means infinite. Returns NTSTATUS_WAIT_0 (0), 0x80
+ * STATUS_ABANDONED_WAIT_0, or 0x102 STATUS_TIMEOUT. */
 u32 nt10_kobj_wait(nt10_kobj *obj, const i64 *rel_timeout_100ns);
 u32 nt10_kobj_wait_handle(u64 handle, const i64 *rel_timeout_100ns);
 /* Wait for an array of event handles. Returns 0..count-1 on success. */

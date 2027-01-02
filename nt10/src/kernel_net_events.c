@@ -28,6 +28,7 @@ extern u32 KeWaitForSingleObject(void *obj, u32 reason, u8 mode, u8 alertable, u
 #define KOBJ_HANDLE_STEP 4ULL
 #define KOBJ_KIND_EVENT 1u
 #define KOBJ_KIND_SEMAPHORE 2u
+#define KOBJ_KIND_MUTANT 3u
 #define KOBJ_NAME_MAX 48
 
 typedef struct nt10_kobj {
@@ -45,6 +46,11 @@ typedef struct nt10_kobj {
     /* KOBJ_KIND_SEMAPHORE payload (ReactOS KeSemaphore-style counting) */
     volatile u32 sem_count;
     u32 sem_limit;
+    /* KOBJ_KIND_MUTANT payload (recursive ownership by kernel thread id) */
+    u32 own_valid;
+    u32 owner_tid;
+    u32 recursion;
+    u32 abandoned;
 } nt10_kobj;
 
 typedef struct {
@@ -85,7 +91,8 @@ static void kobj_name_copy(char *dst, const char *src)
 static int kobj_valid(const nt10_kobj *o)
 {
     return o && o->magic == KOBJ_MAGIC && o->in_use &&
-           (o->kind == KOBJ_KIND_EVENT || o->kind == KOBJ_KIND_SEMAPHORE);
+           (o->kind == KOBJ_KIND_EVENT || o->kind == KOBJ_KIND_SEMAPHORE ||
+            o->kind == KOBJ_KIND_MUTANT);
 }
 static int kobj_is_event(const nt10_kobj *o)
 {
@@ -94,6 +101,10 @@ static int kobj_is_event(const nt10_kobj *o)
 static int kobj_is_sem(const nt10_kobj *o)
 {
     return kobj_valid(o) && o->kind == KOBJ_KIND_SEMAPHORE;
+}
+static int kobj_is_mutant(const nt10_kobj *o)
+{
+    return kobj_valid(o) && o->kind == KOBJ_KIND_MUTANT;
 }
 
 static u64 kobj_handle_of_slot(u32 i)
@@ -350,12 +361,139 @@ static u32 kobj_wait_sem(nt10_kobj *o, const i64 *rel_timeout_100ns)
     }
 }
 
+/* ---------------- mutant objects (KOBJ_KIND_MUTANT) ---------------- */
+#define KOBJ_STATUS_MUTANT_NOT_OWNED 0xC0000046u
+#define KOBJ_STATUS_ABANDONED_WAIT_0 0x00000080u
+
+static u32 kobj_cur_tid(void)
+{
+    int t = sched_current_tid();
+    return (t < 0) ? 0xFFFFFFFFu : (u32)t;
+}
+
+static int kobj_mutant_try_acquire(nt10_kobj *o, u32 tid, int *was_abandoned)
+{
+    if (was_abandoned) *was_abandoned = 0;
+    if (!kobj_is_mutant(o)) return 0;
+    if (!o->own_valid) {
+        if (was_abandoned) *was_abandoned = (int)o->abandoned;
+        o->abandoned = 0;
+        o->own_valid = 1;
+        o->owner_tid = tid;
+        o->recursion = 1;
+        return 1;
+    }
+    if (o->owner_tid == tid) {
+        if (o->recursion != 0x7FFFFFFFu) o->recursion++;
+        return 1;
+    }
+    return 0;
+}
+
+u64 nt10_kobj_create_mutant(u32 initial_owner, const char *name)
+{
+    if (name && name[0] && kobj_strlen(name) >= KOBJ_NAME_MAX) return 0;
+    if (name && name[0] && kobj_find_by_name(name)) return 0;
+    for (u32 i = 0; i < KOBJ_MAX_OBJECTS; i++) {
+        nt10_kobj *o = &g_kobjs[i];
+        if (o->in_use || o->refs) continue;
+        memset(o, 0, sizeof(*o));
+        o->magic = KOBJ_MAGIC;
+        o->kind = KOBJ_KIND_MUTANT;
+        o->in_use = 1;
+        o->refs = 0;
+        if (initial_owner) {
+            o->own_valid = 1;
+            o->owner_tid = kobj_cur_tid();
+            o->recursion = 1;
+        }
+        if (name) kobj_name_copy(o->name, name);
+        u64 h = kobj_handle_alloc(o);
+        if (!h) {
+            o->in_use = 0;
+            o->magic = 0;
+            return 0;
+        }
+        return h;
+    }
+    return 0;
+}
+
+u64 nt10_kobj_open_mutant(const char *name)
+{
+    nt10_kobj *o = kobj_find_by_name(name);
+    if (!o || !kobj_is_mutant(o)) return 0;
+    return kobj_handle_alloc(o);
+}
+
+u32 nt10_kobj_release_mutant(u64 handle, u32 *prev_out)
+{
+    nt10_kobj *o;
+    u32 tid = kobj_cur_tid();
+    u32 prev;
+    if (prev_out) *prev_out = 0;
+    o = kobj_ref_any(handle);
+    if (!o) return 0xC0000008u;
+    if (!kobj_is_mutant(o) || !o->own_valid || o->owner_tid != tid) {
+        nt10_kobj_put(o);
+        return KOBJ_STATUS_MUTANT_NOT_OWNED;
+    }
+    prev = o->recursion ? o->recursion : 1;
+    if (o->recursion > 1) {
+        o->recursion--;
+    } else {
+        o->own_valid = 0;
+        o->owner_tid = 0;
+        o->recursion = 0;
+        o->abandoned = 0;
+    }
+    nt10_kobj_put(o);
+    if (prev_out) *prev_out = prev;
+    return 0;
+}
+
+u32 nt10_kobj_query_mutant(u64 handle, u32 *count_out, u32 *owned_by_caller,
+                           u32 *abandoned_out, u32 *owner_tid_out)
+{
+    nt10_kobj *o = kobj_ref_any(handle);
+    if (!o) return 0xC0000008u;
+    if (!kobj_is_mutant(o)) { nt10_kobj_put(o); return 0xC0000008u; }
+    if (count_out) *count_out = o->own_valid ? o->recursion : 0;
+    if (owned_by_caller) *owned_by_caller = (o->own_valid && o->owner_tid == kobj_cur_tid()) ? 1 : 0;
+    if (abandoned_out) *abandoned_out = o->abandoned;
+    if (owner_tid_out) *owner_tid_out = o->own_valid ? o->owner_tid : 0;
+    nt10_kobj_put(o);
+    return 0;
+}
+
+static u32 kobj_wait_mutant(nt10_kobj *o, const i64 *rel_timeout_100ns)
+{
+    int has_tmo = rel_timeout_100ns != NULL;
+    i64 rel = has_tmo ? *rel_timeout_100ns : 0;
+    u64 deadline = 0;
+    if (has_tmo) {
+        if (rel < 0) rel = -rel;
+        u64 ticks = (u64)((rel + 9999) / 10000);
+        if (ticks == 0 && rel > 0) ticks = 1;
+        deadline = g_ticks + ticks;
+    }
+    for (;;) {
+        int abandoned = 0;
+        if (kobj_mutant_try_acquire(o, kobj_cur_tid(), &abandoned))
+            return abandoned ? KOBJ_STATUS_ABANDONED_WAIT_0 : 0;
+        if (has_tmo && (rel == 0 || (i64)(g_ticks - deadline) >= 0))
+            return 0x102;
+        thread_sleep(1);
+    }
+}
+
 u32 nt10_kobj_wait(nt10_kobj *o, const i64 *rel_timeout_100ns)
 {
     u64 local = 0;
     u64 *tp = NULL;
     if (!kobj_valid(o)) return 0xC0000008u; /* STATUS_INVALID_HANDLE */
     if (o->kind == KOBJ_KIND_SEMAPHORE) return kobj_wait_sem(o, rel_timeout_100ns);
+    if (o->kind == KOBJ_KIND_MUTANT) return kobj_wait_mutant(o, rel_timeout_100ns);
     if (rel_timeout_100ns) {
         i64 v = *rel_timeout_100ns;
         if (v < 0) v = -v;
@@ -375,17 +513,50 @@ u32 nt10_kobj_wait_handle(u64 handle, const i64 *rel_timeout_100ns)
     return st;
 }
 
+static int kobj_ready_for(nt10_kobj *o, u32 tid)
+{
+    if (kobj_is_event(o)) return KeReadStateEvent(o) != 0;
+    if (kobj_is_sem(o)) return __atomic_load_n(&o->sem_count, __ATOMIC_ACQUIRE) > 0;
+    if (kobj_is_mutant(o)) return !o->own_valid || o->owner_tid == tid;
+    return 0;
+}
+
+/* Acquire one object previously observed ready. Returns 1 on success and sets
+ * *abandoned_out for an abandoned mutant. Events are consumed through the
+ * normal KEVENT waiter (synchronization events auto-reset, notifications stay
+ * signaled); semaphores decrement; mutants take/re-enter ownership. */
+static int kobj_acquire_ready(nt10_kobj *o, u32 tid, int *abandoned_out)
+{
+    if (abandoned_out) *abandoned_out = 0;
+    if (kobj_is_event(o)) {
+        u64 zero = 0;
+        return KeWaitForSingleObject(o, 0, 0, 0, &zero) == 0;
+    }
+    if (kobj_is_sem(o)) {
+        for (;;) {
+            u32 cur = __atomic_load_n(&o->sem_count, __ATOMIC_ACQUIRE);
+            if (cur == 0) return 0;
+            if (__atomic_compare_exchange_n(&o->sem_count, &cur, cur - 1,
+                                            0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+                return 1;
+        }
+    }
+    if (kobj_is_mutant(o)) return kobj_mutant_try_acquire(o, tid, abandoned_out);
+    return 0;
+}
+
 u32 nt10_kobj_wait_multi(const u64 *handles, u32 count, u8 wait_all,
                          const i64 *rel_timeout_100ns)
 {
     nt10_kobj *objs[64];
+    u32 tid = kobj_cur_tid();
     u32 st = 0;
     i64 rel = 0;
     int has_tmo = 0;
     u64 deadline = 0;
     if (!handles || count == 0 || count > 64) return 0xC000000Du;
     for (u32 i = 0; i < count; i++) {
-        objs[i] = nt10_kobj_event_ref(handles[i]);
+        objs[i] = kobj_ref_any(handles[i]);
         if (!objs[i]) {
             for (u32 j = 0; j < i; j++) nt10_kobj_put(objs[j]);
             return 0xC0000008u;
@@ -396,33 +567,37 @@ u32 nt10_kobj_wait_multi(const u64 *handles, u32 count, u8 wait_all,
         if (rel < 0) rel = -rel;
         has_tmo = 1;
         u64 ticks = (u64)((rel + 9999) / 10000);
-        if (ticks == 0) {
-            if (rel > 0) ticks = 1;
-        }
+        if (ticks == 0 && rel > 0) ticks = 1;
         deadline = g_ticks + ticks;
     }
     for (;;) {
-        u32 ready = 0;
-        for (u32 i = 0; i < count; i++)
-            if (KeReadStateEvent(objs[i])) ready++;
         if (wait_all) {
+            u32 ready = 0;
+            for (u32 i = 0; i < count; i++)
+                if (kobj_ready_for(objs[i], tid)) ready++;
             if (ready == count) {
+                int aband = 0, failed = 0;
                 for (u32 i = 0; i < count; i++) {
-                    u64 zero = 0;
-                    (void)KeWaitForSingleObject(objs[i], 0, 0, 0, &zero);
+                    int ab_i = 0;
+                    if (!kobj_acquire_ready(objs[i], tid, &ab_i)) { failed = 1; break; }
+                    if (ab_i) aband = 1;
                 }
-                st = 0;
-                break;
+                if (!failed) { st = aband ? KOBJ_STATUS_ABANDONED_WAIT_0 : 0; break; }
             }
         } else {
             u32 hit = 0xFFFFFFFFu;
+            int aband = 0;
             for (u32 i = 0; i < count; i++) {
-                if (KeReadStateEvent(objs[i])) { hit = i; break; }
+                int ab_i = 0;
+                if (!kobj_ready_for(objs[i], tid)) continue;
+                if (kobj_acquire_ready(objs[i], tid, &ab_i)) {
+                    hit = i;
+                    aband = ab_i;
+                    break;
+                }
             }
             if (hit != 0xFFFFFFFFu) {
-                u64 zero = 0;
-                (void)KeWaitForSingleObject(objs[hit], 0, 0, 0, &zero);
-                st = hit;
+                st = hit + (aband ? KOBJ_STATUS_ABANDONED_WAIT_0 : 0);
                 break;
             }
         }
@@ -462,6 +637,33 @@ static u64 kobj_sem_worker(void *arg)
     if (!a || !a->handle) return 1;
     thread_sleep(a->delay_ticks ? a->delay_ticks : 1);
     return (nt10_kobj_release_semaphore(a->handle, 1, NULL) == 0) ? 0 : 1;
+}
+
+typedef struct {
+    u64 handle;
+    u32 delay_ticks;
+    u32 wait_status;
+    u32 release_status;
+    u32 prev;
+} kobj_mut_worker_arg;
+
+static u64 kobj_mut_wait_worker(void *arg)
+{
+    kobj_mut_worker_arg *a = (kobj_mut_worker_arg *)arg;
+    if (!a || !a->handle) return 1;
+    a->wait_status = nt10_kobj_wait_handle(a->handle, NULL);
+    if (a->wait_status == 0 || a->wait_status == KOBJ_STATUS_ABANDONED_WAIT_0)
+        a->release_status = nt10_kobj_release_mutant(a->handle, &a->prev);
+    return 0;
+}
+
+static u64 kobj_mut_release_worker(void *arg)
+{
+    kobj_mut_worker_arg *a = (kobj_mut_worker_arg *)arg;
+    if (!a || !a->handle) return 1;
+    thread_sleep(a->delay_ticks ? a->delay_ticks : 1);
+    a->release_status = nt10_kobj_release_mutant(a->handle, &a->prev);
+    return 0;
 }
 
 int kernel_net_events_selftest(void)
@@ -563,12 +765,87 @@ int kernel_net_events_selftest(void)
             nt10_kobj_close(s3);
         }
     }
+    /* mutant selftest: recursion, wrong-owner release, cross-thread wait wake */
+    {
+        u64 m = nt10_kobj_create_mutant(1, "NT10SelftestMutant");
+        u64 m2 = nt10_kobj_open_mutant("NT10SelftestMutant");
+        u32 cnt = 0, owned = 0, ab = 0, otid = 0, prev = 0;
+        if (!m || !m2 || m == m2) ok = 0;
+        if (ok && nt10_kobj_query_mutant(m, &cnt, &owned, &ab, &otid) != 0) ok = 0;
+        if (ok && (cnt != 1 || owned != 1 || ab != 0)) ok = 0;
+        if (ok && nt10_kobj_wait_handle(m2, &(i64){0}) != 0) ok = 0; /* re-enter */
+        if (ok && (nt10_kobj_release_mutant(m, &prev) != 0 || prev != 2)) ok = 0;
+        if (ok && (nt10_kobj_release_mutant(m2, &prev) != 0 || prev != 1)) ok = 0;
+        if (ok && nt10_kobj_release_mutant(m, &prev) != KOBJ_STATUS_MUTANT_NOT_OWNED) ok = 0;
+        if (ok && nt10_kobj_query_mutant(m, &cnt, &owned, &ab, &otid) != 0) ok = 0;
+        if (ok && (cnt != 0 || owned != 0)) ok = 0;
+        /* wrong-owner release from another thread must fail without unlocking */
+        if (ok) {
+            kobj_mut_worker_arg wa;
+            memset(&wa, 0, sizeof(wa));
+            wa.handle = m;
+            wa.delay_ticks = 1;
+            /* main owns it now */
+            if (nt10_kobj_wait_handle(m, &(i64){0}) != 0) ok = 0;
+            int tid = thread_create("kobj-mut", kobj_mut_release_worker, &wa, 12);
+            u64 ex3 = 0;
+            if (tid >= 0) thread_join(tid, &ex3);
+            if (wa.release_status != KOBJ_STATUS_MUTANT_NOT_OWNED) ok = 0;
+            if (nt10_kobj_query_mutant(m, &cnt, &owned, &ab, &otid) != 0 || !owned) ok = 0;
+            if (nt10_kobj_release_mutant(m, &prev) != 0 || prev != 1) ok = 0;
+        }
+        /* cross-thread wait: main owns, worker blocks, main releases -> worker gets it */
+        if (ok) {
+            kobj_mut_worker_arg wb;
+            memset(&wb, 0, sizeof(wb));
+            wb.handle = m;
+            if (nt10_kobj_wait_handle(m, &(i64){0}) != 0) ok = 0; /* main owns */
+            int tid = thread_create("kobj-mut2", kobj_mut_wait_worker, &wb, 12);
+            if (tid < 0) ok = 0;
+            thread_sleep(2);
+            if (nt10_kobj_release_mutant(m, &prev) != 0 || prev != 1) ok = 0;
+            u64 ex4 = 0;
+            if (tid >= 0) thread_join(tid, &ex4);
+            if (wb.wait_status != 0 || wb.release_status != 0) ok = 0;
+            if (nt10_kobj_release_mutant(m, &prev) != KOBJ_STATUS_MUTANT_NOT_OWNED) ok = 0;
+        }
+        if (m) nt10_kobj_close(m);
+        if (m2) nt10_kobj_close(m2);
+        if (nt10_kobj_open_mutant("NT10SelftestMutant") != 0) ok = 0;
+    }
+    /* mixed wait-multiple: event + semaphore + mutant in one handle array */
+    {
+        u64 ev = nt10_kobj_create_event(0, 0, NULL);
+        u64 sm = nt10_kobj_create_semaphore(1, 1, NULL);
+        u64 mu = nt10_kobj_create_mutant(0, NULL);
+        u64 arr[3];
+        arr[0] = ev; arr[1] = sm; arr[2] = mu;
+        u32 prev = 0;
+        if (!ev || !sm || !mu) ok = 0;
+        if (ok && nt10_kobj_wait_multi(arr, 3, 0, &(i64){0}) != 1) ok = 0;
+        if (ok && nt10_kobj_wait_handle(sm, &(i64){0}) != 0x102) ok = 0;
+        if (ok && nt10_kobj_wait_multi(arr, 3, 0, &(i64){0}) != 2) ok = 0;
+        if (ok && nt10_kobj_release_mutant(mu, &prev) != 0) ok = 0;
+        if (ok && nt10_kobj_wait_multi(arr, 3, 1, &(i64){0}) != 0x102) ok = 0;
+        if (ok) {
+            nt10_kobj *eo = nt10_kobj_event_ref(ev);
+            if (eo) { nt10_kobj_signal(eo); nt10_kobj_put(eo); }
+            if (nt10_kobj_wait_multi(arr, 3, 0, &(i64){0}) != 0) ok = 0;
+            if (nt10_kobj_release_semaphore(sm, 1, NULL) != 0) ok = 0;
+            if (nt10_kobj_wait_multi(arr, 3, 1, &(i64){0}) != 0) ok = 0;
+            if (nt10_kobj_wait_handle(sm, &(i64){0}) != 0x102) ok = 0;
+            if (nt10_kobj_release_mutant(mu, &prev) != 0 || prev != 1) ok = 0;
+        }
+        if (ev) nt10_kobj_close(ev);
+        if (sm) nt10_kobj_close(sm);
+        if (mu) nt10_kobj_close(mu);
+    }
     if (h) nt10_kobj_close(h);
     if (h2) nt10_kobj_close(h2);
     if (hs) nt10_kobj_close(hs);
     if (hm) nt10_kobj_close(hm);
     if (nt10_kobj_open_event(nm) != 0) ok = 0; /* all handles closed -> gone */
-    kprintf("[reactos-port] kernel handle dispatcher events + semaphores (create/open/set/reset/pulse/close, blocking wait wake, timeout, wait-multiple, sem limit/count/release) : %s\n",
+    kprintf("[reactos-port] kernel handle dispatcher events + semaphores + mutants (create/open/set/reset/pulse/close, blocking wait wake, timeout, mixed wait-multiple, sem limit/count/release, mutant recursion/ownership/cross-thread wake) : %s\n",
             ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }

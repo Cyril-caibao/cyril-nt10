@@ -1971,6 +1971,81 @@ static u64 sys_query_semaphore(u64 handle, u64 cls, u64 buf, u32 len, u64 retlen
     if (retlen_ptr && user_ptr_ok(retlen_ptr, 4)) *(volatile u32 *)retlen_ptr = 8;
     return NT_STATUS_SUCCESS;
 }
+/* ---------------- mutant dispatcher objects ---------------- */
+#define NT10_STATUS_MUTANT_NOT_OWNED 0xC0000046u
+/* NtCreateMutant(MutantHandle*, DesiredAccess, ObjectAttributes*, BOOLEAN InitialOwner) - 0xB4 */
+static u64 sys_create_mutant(u64 out_ptr, u64 access, u64 oa, u64 initial_owner) {
+    char name[80];
+    u64 h;
+    (void)access;
+    if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    name[0] = 0;
+    if (oa) (void)sys_get_oa_name(oa, name, sizeof(name));
+    if (name[0] && nt10_kobj_name_in_use(name)) return NT_STATUS_OBJECT_NAME_COLLISION;
+    h = nt10_kobj_create_mutant((u8)initial_owner ? 1u : 0u, name[0] ? name : NULL);
+    if (!h) return NT_STATUS_INSUFFICIENT_RESOURCES;
+    *(volatile u64 *)out_ptr = h;
+    kprintf("[kobj] NtCreateMutant owner=%u name=\"%s\" -> handle=0x%llx\n",
+            (u32)((u8)initial_owner ? 1u : 0u), name, h);
+    return NT_STATUS_SUCCESS;
+}
+
+/* NtOpenMutant(MutantHandle*, DesiredAccess, ObjectAttributes*) - 0x125 */
+static u64 sys_open_mutant(u64 out_ptr, u64 access, u64 oa) {
+    char name[80];
+    u64 h;
+    (void)access;
+    if (!user_ptr_ok(out_ptr, 8)) return NT_STATUS_ACCESS_VIOLATION;
+    name[0] = 0;
+    if (oa) (void)sys_get_oa_name(oa, name, sizeof(name));
+    if (!name[0]) return NT_STATUS_INVALID_PARAMETER;
+    h = nt10_kobj_open_mutant(name);
+    if (!h) return NT_STATUS_OBJECT_NAME_NOT_FOUND;
+    *(volatile u64 *)out_ptr = h;
+    kprintf("[kobj] NtOpenMutant name=\"%s\" -> handle=0x%llx\n", name, h);
+    return NT_STATUS_SUCCESS;
+}
+
+/* NtReleaseMutant(MutantHandle, PLONG PreviousCount) - 0x20 */
+static u64 sys_release_mutant(u64 handle, u64 prev_ptr) {
+    u32 prev = 0;
+    u32 st;
+    if (prev_ptr && !user_ptr_ok(prev_ptr, 4)) return NT_STATUS_ACCESS_VIOLATION;
+    st = nt10_kobj_release_mutant(handle, &prev);
+    if (st == 0 && prev_ptr) *(volatile u32 *)prev_ptr = prev;
+    return (u64)st;
+}
+
+/* NtQueryMutant(MutantHandle, MutantInformationClass, MutantInformation,
+ *               MutantInformationLength, ReturnLength*) - 0x156 */
+static u64 sys_query_mutant(u64 handle, u64 cls, u64 buf, u32 len, u64 retlen_ptr) {
+    u32 count = 0, owned = 0, abandoned = 0, owner_tid = 0;
+    u32 st;
+    if (cls == 0) { /* MutantBasicInformation: MUTANT_BASIC_INFORMATION (8 bytes) */
+        if (len < 8) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        if (!buf || !user_ptr_ok(buf, 8)) return NT_STATUS_ACCESS_VIOLATION;
+        st = nt10_kobj_query_mutant(handle, &count, &owned, &abandoned, &owner_tid);
+        if (st) return (u64)st;
+        memset((void *)buf, 0, 8);
+        *(volatile u32 *)buf = count;
+        *(volatile u8 *)(buf + 4) = (u8)(owned ? 1 : 0);
+        *(volatile u8 *)(buf + 5) = (u8)(abandoned ? 1 : 0);
+        if (retlen_ptr && user_ptr_ok(retlen_ptr, 4)) *(volatile u32 *)retlen_ptr = 8;
+        return NT_STATUS_SUCCESS;
+    }
+    if (cls == 1) { /* MutantOwnerInformation: CLIENT_ID (16 bytes) */
+        if (len < 16) return NT_STATUS_INFO_LENGTH_MISMATCH;
+        if (!buf || !user_ptr_ok(buf, 16)) return NT_STATUS_ACCESS_VIOLATION;
+        st = nt10_kobj_query_mutant(handle, &count, &owned, &abandoned, &owner_tid);
+        if (st) return (u64)st;
+        memset((void *)buf, 0, 16);
+        *(volatile u64 *)buf = 0x100; /* single process id used by NT10 */
+        if (owned) *(volatile u64 *)(buf + 8) = (u64)owner_tid + 4;
+        if (retlen_ptr && user_ptr_ok(retlen_ptr, 4)) *(volatile u32 *)retlen_ptr = 16;
+        return NT_STATUS_SUCCESS;
+    }
+    return NT_STATUS_INVALID_INFO_CLASS;
+}
 /* ---------------- registry syscall bridge (ReactOS config port) ---------------- */
 static u64 sys_read_unicode(u64 ustr_addr, WCHAR *buf, u32 max_bytes, u32 *out_bytes)
 {
@@ -2835,6 +2910,10 @@ __declspec(dllexport) u64 KiSystemService(u64 nr, u64 a1, u64 a2, u64 a3, u64 a4
     case 0x0a: return sys_release_semaphore(a1, a2, a3); /* NtReleaseSemaphore */
     case 0x12c: return sys_open_semaphore(a1, a2, a3); /* NtOpenSemaphore */
     case 0x15e: return sys_query_semaphore(a1, a2, a3, (u32)a4, a5); /* NtQuerySemaphore */
+    case 0xb4: return sys_create_mutant(a1, a2, a3, a4); /* NtCreateMutant */
+    case 0x125: return sys_open_mutant(a1, a2, a3); /* NtOpenMutant */
+    case 0x20: return sys_release_mutant(a1, a2); /* NtReleaseMutant */
+    case 0x156: return sys_query_mutant(a1, a2, a3, (u32)a4, a5); /* NtQueryMutant */
     case 0x0D:
         if (a2 == 0x0A) { kprintf("[syscall] NtSetInformationThread(ThreadHideFromDebugger) -> ok\n"); return NT_STATUS_SUCCESS; }
         kprintf("[syscall] NtSetInformationThread class=0x%llx -> STATUS_SUCCESS\n", a2);
