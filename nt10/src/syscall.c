@@ -3506,12 +3506,9 @@ void python_attempt(void) {
     /* Edge probe: msedge.exe is mapped at the loader's fixed \compat\python.exe
      * slot, but Edge verifies its module base name is msedge.exe (exit 13 at
      * msedge.exe!0x1400617a0 otherwise). Present the true launch image name. */
-    if (!pe_find_module("python312.dll")) {
-        if (pe_find_module("msedge.dll"))
-            ps_set_image_path_override("C:\\compat\\msedge.exe");
-        else
-            ps_set_image_path_override("C:\\compat\\python.exe"); /* Round 26: PowerShell apphost 按自身路径找 hostfxr，必须指向 rootfs 里真实存在的文件 */
-    }
+    if (!pe_find_module("python312.dll") && pe_find_module("msedge.dll"))
+        ps_set_image_path_override("C:\\compat\\msedge.exe");
+    /* Round 27: PowerShell 探针保留默认 C:\Python312\python.exe（桌面线 round37 的 tree pak 在 python312\ 下） */
     ps_init_user_environment(base, stack_hi, stack_lo);
     if (!ps_get_teb()) { kprintf("[python] ps env failed\n"); qemu_exit(0x75); }
     /* Populate USER32 handle table after ps_init_user_environment maps 0x7ff70000. */
