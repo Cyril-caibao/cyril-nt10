@@ -607,7 +607,7 @@ u32 nt10_kobj_release_mutant(u64 handle, u32 *prev_out)
 u32 nt10_kobj_abandon_thread(u32 tid)
 {
     u32 n = 0;
-    if (!tid) return 0;
+    /* tid 0 is the primary kernel thread (also hosts ring3), so it is valid. */
     u64 flags = kobj_irq_save();
     for (u32 i = 0; i < KOBJ_MAX_OBJECTS; i++) {
         nt10_kobj *o = &g_kobjs[i];
@@ -621,7 +621,7 @@ u32 nt10_kobj_abandon_thread(u32 tid)
         n++;
     }
     kobj_irq_restore(flags);
-    if (n) kprintf("[kobj] thread %u exited: abandoned %u mutant(s)\n", tid, n);
+    if (n) kprintf("[kobj] thread %u exited: abandoned %u mutant(s)\n", (u64)tid, (u64)n);
     return n;
 }
 

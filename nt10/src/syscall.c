@@ -2979,7 +2979,7 @@ static u64 sys_terminate_thread(u64 handle, u64 exit_status) {
     u32 tid = (u32)sched_current_tid();
     u32 ab = nt10_kobj_abandon_thread(tid);
     kprintf("[syscall] NtTerminateThread (#0x53): handle=0x%llx exit_status=%llu tid=%u abandoned=%u\n",
-            handle, exit_status, tid, ab);
+            handle, exit_status, (u64)tid, (u64)ab);
     if (handle == (u64)-2 || handle == (u64)-1 || handle == 0 || handle == (u64)tid) {
         sys_terminate_process(0, exit_status);
     }

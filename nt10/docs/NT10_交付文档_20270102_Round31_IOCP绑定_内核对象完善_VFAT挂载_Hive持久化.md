@@ -33,6 +33,7 @@ Round 30 交付时列出 8 个缺口，本轮逐项推进：
 - `src/kernel_net_afd_native.c`：每个 AFD 上下文保存 `tdi_addr_handle`（`0xAFD00000 | 序号`）与 `tdi_conn_handle`（`0xAFDC0000 | 序号`）。
 - 按输入 32 位掩码（1=地址句柄，2=连接句柄）输出 16 字节 `AFD_HANDLE_INFO`；输出缓冲不足返回 `STATUS_BUFFER_TOO_SMALL` 并写所需长度 16。
 - 说明：这些是 NT10 原生 AFD 驱动生成的稳定不透明句柄，不是 TDI 内核对象指针；文档如实标注。
+- 补充修复：`nt10_kobj_abandon_thread` 不再把 tid 0 当作无效线程（主内核线程/ring3 宿主 tid 为 0），`NtTerminateThread` 日志参数改用 64 位输出，避免 kprintf 取参错位。
 
 ### 3. Mutant 线程退出自动 abandoned
 - `src/kernel_net_events.c/.h`：新增 `nt10_kobj_abandon_thread(u32 tid)`，扫描 Mutant 对象，若 `owner_tid==tid` 则清除所有权、置 `abandoned=1`、唤醒单对象与多对象等待者；下一个等待者得到 `STATUS_ABANDONED_WAIT_0 (0x80)` 并取得所有权。
@@ -68,14 +69,15 @@ Round 30 交付时列出 8 个缺口，本轮逐项推进：
 
 | 验证 | 结果 | 日志 |
 |---|---|---|
-| 构建 | 成功（exit 0，无 error） | `logs/build_round31_final.log` |
-| M1 内核自测 | `NT10_SELFTEST_PASS`、`QEMU_M1_PASS`；自测含 Mutant abandon（日志 `[kobj] thread 5 exited: abandoned 1 mutant(s)`） | `logs/run_round31_final_m1.out`、`logs/qemu_m1_serial.log` |
-| 用户态综合测试 | **127 PASS / 0 FAIL**、`R28_KOBJ_DONE PASS`、`PYTHON_ATTEMPT_EXIT status=0`；含 5 个 IOCP 绑定/投递用例、2 个 QUERY_HANDLES 用例、3 个 NtQueryObject File/Key 用例、2 个 NtFlushKey 持久化用例、2 个 VFAT D: 用例 | `logs/run_round31_final_user.out`、`logs/qemu_r31final_serial.log` |
-| SQLmap 回归 | 输出 `1.10.12.501#dev`、`PYTHON_ATTEMPT_EXIT status=0`、`SQLMAP_RUN_FINISHED` | `logs/run_round31_sqlmap.out`、`logs/qemu_r31_sqlmap_serial.log` |
+| 构建 | 成功（exit 0，无 error） | `logs/build_round31_final3.log` |
+| M1 内核自测 | `NT10_SELFTEST_PASS`、`QEMU_M1_PASS`；自测含 Mutant abandon（日志 `[kobj] thread 5 exited: abandoned 1 mutant(s)`） | `logs/run_round31_final3_m1.out`、`logs/qemu_m1_serial.log` |
+| 用户态综合测试 | **128 PASS / 0 FAIL**、`R28_KOBJ_DONE PASS`、`PYTHON_ATTEMPT_EXIT status=0`；含 5 个 IOCP 绑定/投递用例、2 个 QUERY_HANDLES 用例、3 个 NtQueryObject File/Key 用例、3 个 NtFlushKey 持久化用例（含二次覆盖写增长）、2 个 VFAT D: 用例 | `logs/run_round31_final3_user.out`、`logs/qemu_r31final3_serial.log` |
+| SQLmap 回归 | 输出 `1.10.12.501#dev`、`PYTHON_ATTEMPT_EXIT status=0`、`SQLMAP_RUN_FINISHED` | `logs/run_round31_final_sqlmap.out`、`logs/qemu_r31_final_sqlmap_serial.log` |
 | Edge 探针（只读观察） | 仍未启动：`msedge_elf.dll` 进入 DllMain 后 `NtTerminateProcess exit_status=13 ticks_while_CPL3=44`；Win32k/GDI/USER/CSRSS/COM/WinRT/USER32 缺口仍在（属于 DesktopUser 边界，本 Agent 不修改其文件） | `logs/run_round31_edge_probe.out`、`logs/qemu_r31_edge_serial.log` |
 | Nmap 探针（只读观察） | 仍不能运行：`nmap.exe` 为 PE32 i386，`RESULT=UNSUPPORTED_MACHINE`；需要 WoW64/32 位子系统 | `logs/run_round31_nmap_probe.out`、`logs/qemu_r31_nmap_serial.log` |
 | Hive 夹具自动加载 | 日志 `hive auto-load source=sqlmap\nt10_hive.sav bytes=178 status=0x0 keys=19 values=20`，`HIVE_AUTOLOAD_KEY_EXISTS` PASS（夹具已在最终交付前移除） | `logs/qemu_r31auto5_serial.log` |
 | 真实 SYSTEM hive 启动测试（尝试） | `tree.pak` 25.7MB 未被启动器加载（`tree=0x0/0`），未通过；不宣称已完成 | `logs/qemu_r31realhive_serial.log` |
+| `NtTerminateThread(0x53)` 用户态探针 | `NtTerminateThread` 符号解析 OK，调用 `handle=-2, exit=0` 后日志 `NtTerminateThread (#0x53): ... tid=0 abandoned=0`，`PYTHON_ATTEMPT_EXIT status=0` | `logs/run_round31_tt_probe2.out`、`logs/qemu_r31tt2_serial.log` |
 
 ## 四、当前未完成 / 仍未补齐的缺口（如实记录）
 
@@ -88,9 +90,9 @@ Round 30 交付时列出 8 个缺口，本轮逐项推进：
 
 ## 五、构建产物 SHA256
 
-- `nt10krnl.exe`：`cf0683e7f162329cbd868e39025f9a20a865a61c725b047c44f5f54c22817268`
-- `nt10krnl.pdb`：`d20bccff08546201c9c0636908c582949509aad158974b68d4542d0064a5fe1c`
-- `BOOTX64.EFI`：`9b46123bc1b3f076c7989b6a296ce02b4e6dc9a8d4d1f725d1b4db5317972fe0`
-- `nt10krnl-esp.img`：`b6dd2602ce2b182c636d095d878ec9f113e0f237cce219a2694afb0dca759692`
+- `nt10krnl.exe`：`3017c8fe042904c8a815c78b5332141f555b914e812ba05c09e8904e5bd1fe61`
+- `nt10krnl.pdb`：`52c691f6b2d8dd026b2dc34c039723c1ef45b13468c8ab9f9aec5066378837e7`
+- `BOOTX64.EFI`：`6ad2b48a8e4a910edb9322199006da7f24ccf11d533515a18d3528667b26acc0`
+- `nt10krnl-esp.img`：`8957fc9f1b418e80a2cc3884c46b6fdd221d10a2707f3ace4d702c4a5f3cf7e2`
 
 > 改动文件（mainline）：`src/kernel_net_events.c`、`src/kernel_net_events.h`、`src/kernel_net_afd_native.c`、`src/reactos_io_file.c`、`src/reactos_ramfs.c`、`src/syscall.c`，以及测试脚本 `build/tool/sqlmap_root/r28_kobj_test.py`、夹具 `build/tool/sqlmap_root/vfat.img`。未修改只读共享文件。
