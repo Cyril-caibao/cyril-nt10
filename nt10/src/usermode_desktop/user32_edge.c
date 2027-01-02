@@ -2662,6 +2662,10 @@ static u64 __stdcall Nt10NtRaiseException(u64 er, u64 ctx, u32 first)
     if (ctx) rip = *(volatile u64 *)(ctx + 0xF8ULL);
     edge_log_hex("NTRAISE", code, (u64)first, flags);
     edge_log_hex("NTRAISE_RIP", rip, er, ctx);
+    /* Round 28: forward to the real kernel NtRaiseException (0x167) so the
+     * kernel can dispatch KiUserExceptionDispatcher(ER, CONTEXT) instead of
+     * terminating.  Only returns if the kernel could not dispatch. */
+    nt_syscall6(0x167ULL, er, ctx, (u64)first, 0, 0, 0);
     nt_syscall6(0x2CULL, ~0ULL, (u64)code, 0, 0, 0, 0);
     return 0;
 }
